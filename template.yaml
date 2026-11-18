@@ -124,6 +124,129 @@ Resources:
             Method: delete
             Auth:
               Authorizer: ClubAdminAuthorizer
+  # ---------- 신청 시작 전 푸시 알림 (hello-world/addon-api.mjs) ----------
+  # 설정 · 푸시 키 · 알림을 켠 기기 · 보낸 기록. 보낸 기록만 expiresAt 을 가져 30일 뒤 자동 삭제된다.
+  AddonTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  AddonFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: addon-api.lambdaHandler
+      Description: Push notification subscriptions and reminder settings
+      Timeout: 15
+      MemorySize: 256
+      Environment:
+        Variables:
+          ADDON_TABLE: !Ref AddonTable
+          SITE_URL: !Sub 'https://${WebDistribution.DomainName}'
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Query]
+              Resource: !GetAtt AddonTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:Scan]
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+      Events:
+        AddonConfig:
+          Type: Api
+          Properties:
+            Path: /addon/config
+            Method: get
+        PushRecent:
+          Type: Api
+          Properties:
+            Path: /push/recent
+            Method: get
+        PushSubscribe:
+          Type: Api
+          Properties:
+            Path: /push/subscriptions
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        PushUnsubscribe:
+          Type: Api
+          Properties:
+            Path: /push/subscriptions
+            Method: delete
+            Auth:
+              Authorizer: MemberAuthorizer
+        AdminAddonConfig:
+          Type: Api
+          Properties:
+            Path: /admin/addon/config
+            Method: put
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminPushStatus:
+          Type: Api
+          Properties:
+            Path: /admin/push/status
+            Method: get
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminPushTest:
+          Type: Api
+          Properties:
+            Path: /admin/push/test
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  # 1분마다 "지금 보낼 신청 알림"이 있는지 확인한다. 보낸 기록을 조건부로 써서 같은 알림이 두 번 가지 않는다.
+  PushTickFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: addon-api.tickHandler
+      Description: Sends "sign-up opens soon" push notifications (runs every minute)
+      Timeout: 50
+      MemorySize: 256
+      Environment:
+        Variables:
+          ADDON_TABLE: !Ref AddonTable
+          SITE_URL: !Sub 'https://${WebDistribution.DomainName}'
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Query]
+              Resource: !GetAtt AddonTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:Scan]
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+      Events:
+        EveryMinute:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 minute)
+            Description: HI-HIGH sign-up reminder check
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
   WebBucket:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain

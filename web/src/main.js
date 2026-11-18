@@ -1,5 +1,6 @@
 import { config } from './config.js';
 import './styles.css';
+import './addon/addon.css';
 
 // 임원진 로그인: 공통 비밀번호 + 이름. 서버가 준 토큰을 이 기기에 보관한다(7일).
 const ADMIN_TOKEN_KEY = 'hihighAdminToken';
@@ -1368,3 +1369,8 @@ if ('serviceWorker' in navigator) {
       .catch((error) => console.warn('App installation setup failed', error));
   });
 }
+
+// 신청 시작 전 푸시 알림 (web/src/addon/): [알림 받기] 버튼, 임원진 [알림 설정], 삼성 인터넷 → 크롬 안내
+// 이 화면의 자리(.member-bar · 임원진 메뉴)와 로그인 토큰을 그대로 쓴다. 아래 두 줄을 빼면 기능 전체가 꺼진다.
+window.hihighAddonHost = { config: { apiBase: config.apiBaseUrl } };
+import('./addon/addon.js').catch((error) => console.warn('Addon setup failed', error));
