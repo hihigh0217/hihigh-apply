@@ -384,57 +384,54 @@ footer { width: 100%; margin: 72px auto 0; padding: 28px max(24px, calc((100% - 
   .member-bar { flex-wrap: wrap; }
 }
 
-/* ---------- 부원 로그인: 왼쪽 연한 초록 판 + 손 캐릭터, 오른쪽 입력 ---------- */
+/* ---------- 부원 로그인: 연두빛 둥근 카드 한 장 위에 로고 · 휴대폰 번호 · 로그인 ---------- */
 body.gate-open .site-header { display: none; }
-.member-gate { min-height: calc(100vh - 140px); display: grid; align-items: center; padding: 40px 0; }
-.gate-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; max-width: 980px; min-height: 560px; margin: 0 auto; overflow: hidden; border: 1px solid #E2E9DF; border-radius: 28px; background: #FCFCF8; box-shadow: 0 24px 60px rgba(36, 92, 69, .10); }
-
-.gate-art { position: relative; display: grid; place-items: center; overflow: hidden; background: radial-gradient(110% 85% at 50% 38%, #F4F9F1 0%, #E4EFE1 48%, #D3E5D1 100%); }
-.gate-art::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 20% 15%, rgba(217, 244, 154, .35), transparent 35%), radial-gradient(circle at 85% 80%, rgba(57, 120, 94, .10), transparent 40%); }
-.gate-glow { position: absolute; width: 58%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .45) 40%, transparent 70%); animation: gate-breathe 4.2s ease-in-out infinite; }
-.gate-hand { position: relative; width: min(38%, 190px); aspect-ratio: 270.6 / 400; }
-.gate-hand svg, .gate-hand img { display: block; width: 100%; height: 100%; overflow: visible; }
-.gate-floor { display: none; }
-.gate-caption { position: absolute; left: 0; right: 0; bottom: 26px; margin: 0; display: grid; gap: 4px; justify-items: center; color: var(--green-950); }
-.gate-caption b { font-size: 13px; letter-spacing: .32em; }
-.gate-caption span { color: var(--green-800); font-size: 13px; opacity: .8; }
-@keyframes gate-breathe { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
-
-.gate-form { display: flex; flex-direction: column; justify-content: center; padding: 48px clamp(28px, 6vw, 72px); }
-.gate-avatar { width: 40px; height: 40px; display: grid; place-items: center; align-self: center; border-radius: 50%; background: var(--green-100); }
-.gate-avatar svg { width: 22px; height: 22px; fill: none; stroke: var(--green-800); stroke-width: 1.8; stroke-linecap: round; }
-.gate-form h2 { margin: 14px 0 28px; text-align: center; font-size: 32px; font-weight: 800; letter-spacing: -.03em; }
-.gate-lead { margin: 0 0 30px; text-align: center; color: var(--ink-muted); font-size: 14px; word-break: keep-all; }
-#memberPhoneForm > label { display: block; font-size: 14px; font-weight: 800; }
-#memberPhoneForm .phone-field { margin-bottom: 0; }
-.phone-field { display: flex; align-items: stretch; margin-top: 8px; border: 1px solid transparent; border-radius: 12px; background: #F1F3EF; box-shadow: inset 0 2px 4px rgba(15, 43, 23, .06), 0 1px 0 rgba(255, 255, 255, .9); overflow: hidden; transition: border-color .15s, box-shadow .15s, background .15s; }
-.phone-field:focus-within { border-color: var(--green-700); background: var(--surface); box-shadow: 0 0 0 4px var(--green-100); }
-.phone-field { align-items: baseline; }
-.phone-prefix { display: block; padding: 18px 2px 18px 18px; color: var(--green-950); font-size: 22px; font-weight: 700; line-height: 1; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
-.phone-field input { flex: 1; min-width: 0; min-height: 0; height: auto; border: 0; outline: 0; box-shadow: none !important; padding: 18px 14px 18px 8px; font-size: 22px; font-weight: 700; line-height: 1; letter-spacing: .06em; font-variant-numeric: tabular-nums; background: transparent; }
-.phone-help { display: block; margin: 10px 0 22px; color: var(--ink-muted); font-size: 12.5px; line-height: 1.5; word-break: keep-all; }
-.gate-submit { width: 100%; min-height: 50px; border: 0; border-radius: 999px; color: #fff; font-size: 16px; font-weight: 800; background: linear-gradient(180deg, var(--green-700), var(--green-900)); box-shadow: 0 8px 18px rgba(36, 92, 69, .20), inset 0 1px 0 rgba(255, 255, 255, .2); transition: transform .12s, box-shadow .12s; }
-.gate-submit:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 22px rgba(36, 92, 69, .24), inset 0 1px 0 rgba(255, 255, 255, .2); }
-.gate-submit:active:not(:disabled) { transform: translateY(0); }
-#memberPhoneForm .form-message { min-height: 1.4em; margin: 10px 0 0; text-align: center; line-height: 1.5; word-break: keep-all; }
-.gate-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; color: var(--ink-muted); font-size: 12px; }
-.gate-divider::before, .gate-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
-.gate-admin { align-self: center; min-height: 40px; padding: 8px 18px; border: 1px solid var(--line); border-radius: 999px; color: var(--green-950); background: var(--surface); font-size: 14px; font-weight: 700; }
-.gate-admin:hover { background: var(--green-100); }
-
+body.gate-open { background: #D5E2C9; }
+.member-gate { min-height: calc(100vh - 80px); display: grid; align-items: center; padding: 28px 0; }
+.gate-card { position: relative; width: 100%; max-width: 1180px; min-height: min(760px, calc(100vh - 110px)); margin: 0 auto; overflow: hidden; display: flex; flex-direction: column; border-radius: 28px;
+  background: linear-gradient(115deg, #EEF5DD 0%, #E5F0D2 45%, #EAF3D8 46%, #E3EFD0 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 0 0 1px rgba(255, 255, 255, .6), 0 24px 50px rgba(52, 82, 52, .16), 0 4px 12px rgba(52, 82, 52, .08); }
+.gate-card::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 0 62%, rgba(255, 255, 255, .35) 62.2%, rgba(255, 255, 255, 0) 75%); }
+.gate-inner { position: relative; width: min(452px, 100%); margin: auto; padding: 72px 0 40px; display: flex; flex-direction: column; align-items: center; }
+.gate-logo { display: flex; align-items: center; gap: 24px; white-space: nowrap; }
+.gate-hand { display: block; height: 96px; aspect-ratio: 270.6 / 400; }
+.gate-hand img { display: block; width: 100%; height: 100%; }
+.gate-word { font-size: 104px; font-weight: 900; line-height: 1; letter-spacing: -.02em; color: #1E5A41; background: linear-gradient(90deg, #155238, #2F7D4E 55%, #6FA43A); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.member-gate h2 { margin: 24px 0 40px; color: #173E2E; font-size: 40px; font-weight: 900; letter-spacing: -.02em; text-align: center; word-break: keep-all; }
+#memberPhoneForm { width: 100%; }
+#memberPhoneForm label { display: block; margin: 0 0 10px; color: #173E2E; font-size: 18px; font-weight: 800; }
+.phone-field { display: flex; align-items: center; overflow: hidden; transition: border-color .15s, box-shadow .15s, background .15s; }
+.phone-prefix { display: block; color: var(--green-950); font-weight: 700; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.phone-field input { flex: 1; min-width: 0; margin: 0; border: 0; outline: 0; border-radius: 0; box-shadow: none !important; background: transparent; font-weight: 700; line-height: 1.2; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.phone-help { display: block; line-height: 1.5; word-break: keep-all; }
+#memberPhoneForm .phone-field { margin: 0; align-items: center; border: 1px solid transparent; border-radius: 12px; background: rgba(255, 255, 255, .72); box-shadow: 0 0 0 1px rgba(255, 255, 255, .7); }
+#memberPhoneForm .phone-field:focus-within { border-color: var(--green-700); background: #fff; box-shadow: 0 0 0 4px rgba(57, 120, 94, .14); }
+#memberPhoneForm .phone-prefix { padding: 15px 18px 15px 22px; border-right: 1px solid #9AAA9C; margin-right: 4px; font-size: 22px; line-height: 1; padding-top: 0; padding-bottom: 0; }
+#memberPhoneForm .phone-field input { padding: 15px 14px; font-size: 20px; }
+#memberPhoneForm .phone-field input::placeholder { color: #8C9A8E; font-weight: 500; letter-spacing: 0; }
+#memberPhoneForm .phone-help { margin: 12px 0 26px; color: #2C4A3A; font-size: 15px; }
+.gate-submit { width: 100%; min-height: 54px; border: 0; border-radius: 12px; background: #174C38; color: #fff; font-size: 20px; font-weight: 800; transition: background .15s, transform .12s; }
+.gate-submit:hover:not(:disabled) { background: #12402F; }
+.gate-submit:active:not(:disabled) { transform: translateY(1px); }
+#memberPhoneForm .form-message { min-height: 0; margin: 10px 0 0; text-align: center; line-height: 1.5; word-break: keep-all; }
+#memberPhoneForm .form-message:empty { display: none; }
+.gate-keep { margin: 16px 0 14px; color: #2C4A3A; font-size: 15px; text-align: center; }
+.gate-admin { padding: 4px 6px; border: 0; background: none; color: #173E2E; font-size: 16px; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; }
+.gate-admin:hover { color: var(--green-700); }
+.gate-foot { position: relative; margin: 0 0 24px; color: #4F6656; font-size: 15px; font-weight: 800; letter-spacing: .12em; text-align: center; }
 @media (max-width: 800px) {
-  .member-gate { min-height: 0; display: block; padding: 14px 0 32px; }
-  .gate-card { grid-template-columns: minmax(0, 1fr); min-height: 0; border-radius: 22px; }
-  .gate-art { height: 250px; padding-bottom: 58px; }
-  .gate-hand { width: 92px; }
-  .gate-caption { bottom: 14px; }
-  .gate-form { padding: 26px 22px 28px; }
-  .gate-form h2 { margin-top: 10px; font-size: 26px; }
-  .gate-lead { margin-bottom: 22px; }
-  .gate-avatar { display: none; }
+  .member-gate { min-height: 0; display: block; padding: 0; }
+  main:has(> .member-gate:not(.hidden)) { width: 100%; }
+  .gate-card { min-height: 100svh; border-radius: 0; box-shadow: none; }
+  .gate-inner { width: 100%; padding: 56px 22px 32px; margin-top: 0; }
+  .gate-logo { gap: 14px; }
+  .gate-hand { height: 62px; }
+  .gate-word { font-size: clamp(44px, 15vw, 62px); }
+  .member-gate h2 { margin: 22px 0 40px; font-size: 28px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .gate-glow { animation: none !important; }
+@media (max-width: 360px) {
+  .gate-hand { height: 50px; }
+  .member-gate h2 { font-size: 25px; }
 }
 
 /* ================= 부원 화면 (로그인 후): 왼쪽 메뉴 + 홈 · 활동 신청 · 나의 활동 · 나무숲 =================

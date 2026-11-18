@@ -1,5 +1,4 @@
 import { config } from './config.js';
-import { initGateSprout } from './gate-sprout.js';
 import './styles.css';
 import './addon/addon.css';
 
@@ -530,7 +529,6 @@ const setGateMood = (mood) => {
   if (mood) { void gateArt.offsetWidth; gateArt.classList.add(`is-${mood}`); }
 };
 // 왼쪽 그림: 새싹 → 가지 → 하이하이 손 로고 애니메이션(마우스 따라 기울기는 없앰)
-initGateSprout(document.getElementById('gateHand'));
 
 const onPhoneInput = () => {
   const digits = phoneDigits();

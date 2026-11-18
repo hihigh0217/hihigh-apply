@@ -34,28 +34,26 @@
       <main>
         <section id="memberGate" class="member-gate hidden" aria-labelledby="memberGateTitle">
           <div class="gate-card">
-            <div class="gate-art" id="gateArt" aria-hidden="true">
-              <div class="gate-glow"></div>
-              <div class="gate-hand" id="gateHand"><img src="/hihigh-hand-gate.png" alt="" /></div>
-              <div class="gate-floor"></div>
-              <p class="gate-caption"><b>HI-HIGH</b></p>
-            </div>
-            <div class="gate-form">
-              <span class="gate-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4.5 20c1.4-3.6 4.2-5.4 7.5-5.4s6.1 1.8 7.5 5.4"/></svg></span>
-              <h2 id="memberGateTitle">반가워요!</h2>
+            <div class="gate-inner">
+              <div class="gate-logo" id="gateArt" aria-label="HI-HIGH">
+                <span class="gate-hand" id="gateHand" aria-hidden="true"><img src="/hihigh-hand-gate.png" alt="" /></span>
+                <span class="gate-word" aria-hidden="true">HI-HIGH</span>
+              </div>
+              <h2 id="memberGateTitle">활동 신청 시스템</h2>
               <form id="memberPhoneForm">
-                <label for="memberPhone">전화번호</label>
+                <label for="memberPhone">휴대폰 번호</label>
                 <div class="phone-field">
                   <span class="phone-prefix" aria-hidden="true">010</span>
-                  <input id="memberPhone" type="text" inputmode="numeric" pattern="[0-9-]{8,9}" maxlength="9" autocomplete="tel-national" placeholder="1234-5678" aria-label="전화번호 010 뒤 8자리" required />
+                  <input id="memberPhone" type="text" inputmode="numeric" pattern="[0-9-]{8,9}" maxlength="9" autocomplete="tel-national" placeholder="뒤 8자리 입력" aria-label="휴대폰 번호 010 뒤 8자리" required />
                 </div>
-                <small class="phone-help">한 번 로그인하면 이 기기에서는 계속 유지돼요.</small>
+                <small class="phone-help">등록된 휴대폰 번호로 로그인해 주세요.</small>
                 <button class="gate-submit" type="submit">로그인</button>
                 <p id="memberPhoneMessage" class="form-message" role="alert"></p>
+                <p class="gate-keep">이 기기에서 로그인이 유지돼요.</p>
               </form>
-              <div class="gate-divider"><span>또는</span></div>
-              <button class="gate-admin" id="gateAdminButton" type="button">임원진이에요</button>
+              <button class="gate-admin" id="gateAdminButton" type="button">운영진 로그인</button>
             </div>
+            <p class="gate-foot" aria-hidden="true">HI-HIGH</p>
           </div>
         </section>
 
