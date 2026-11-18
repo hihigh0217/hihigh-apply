@@ -33,25 +33,35 @@
 
       <main>
         <section id="memberGate" class="member-gate hidden" aria-labelledby="memberGateTitle">
-          <div class="gate-card">
-            <div class="gate-inner">
-              <div class="gate-logo" id="gateArt" aria-label="HI-HIGH">
-                <span class="gate-hand" id="gateHand" aria-hidden="true"><img src="/hihigh-hand-gate.png" alt="" /></span>
+          <div class="gate-split">
+            <div class="gate-left" id="gateArt">
+              <div class="gate-brand" role="img" aria-label="HI-HIGH">
+                <img class="gate-brand-hand" src="/hihigh-hand-gate.png" alt="" />
                 <svg class="gate-word" viewBox="0 0 488 100" aria-hidden="true"><defs><linearGradient id="gateWordGrad" x1="0" y1="0" x2="488" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#155238"/><stop offset=".55" stop-color="#2F7D4E"/><stop offset="1" stop-color="#6FA43A"/></linearGradient></defs><path d="M10.0 10V90M58.0 10V90M10.0 50H58.0M95.0 10V90M132.0 54H154.0M191.0 10V90M239.0 10V90M191.0 50H239.0M276.0 10V90M382.7 23.2A40 40 0 1 0 393.0 50H359.0M430.0 10V90M478.0 10V90M430.0 50H478.0" fill="none" stroke="url(#gateWordGrad)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </div>
-              <h2 id="memberGateTitle">활동 신청 시스템</h2>
-              <form id="memberPhoneForm">
-                <label for="memberPhone">휴대폰 번호</label>
-                <div class="phone-field">
-                  <span class="phone-prefix" aria-hidden="true">010</span>
-                  <input id="memberPhone" type="text" inputmode="numeric" pattern="[0-9-]{8,9}" maxlength="9" autocomplete="tel-national" placeholder="뒤 8자리 입력" aria-label="휴대폰 번호 010 뒤 8자리" required />
-                </div>
-                <small class="phone-help">등록된 휴대폰 번호로 로그인해 주세요.</small>
-                <button class="gate-submit" type="submit">로그인</button>
-                <p id="memberPhoneMessage" class="form-message" role="alert"></p>
-                <p class="gate-keep">이 기기에서 로그인이 유지돼요.</p>
-              </form>
-              <button class="gate-admin" id="gateAdminButton" type="button">운영진 로그인</button>
+              <div class="gate-scene" id="gateScene" aria-hidden="true"></div>
+            </div>
+            <div class="gate-right">
+              <div class="gate-panel">
+                <p class="gate-eyebrow">MEMBER LOGIN</p>
+                <h2 id="memberGateTitle">활동 신청 시스템</h2>
+                <form id="memberPhoneForm">
+                  <label for="memberPhone">휴대폰 번호</label>
+                  <div class="phone-field">
+                    <span class="phone-prefix" aria-hidden="true">010</span>
+                    <input id="memberPhone" type="text" inputmode="numeric" enterkeyhint="go" pattern="[0-9-]{8,9}" maxlength="9" autocomplete="tel-national" placeholder="뒤 8자리 입력" aria-label="휴대폰 번호 010 뒤 8자리" aria-describedby="memberPhoneHelp" required />
+                  </div>
+                  <small class="phone-help" id="memberPhoneHelp">등록된 휴대폰 번호를 입력해 주세요.</small>
+                  <button class="gate-submit" type="submit">로그인</button>
+                  <p id="memberPhoneMessage" class="form-message" role="alert"></p>
+                  <p class="gate-keep">이 기기에서는 로그인이 유지돼요.</p>
+                </form>
+                <button class="gate-admin" id="gateAdminButton" type="button">운영진 로그인</button>
+              </div>
+              <div class="gate-contact">
+                <p class="gate-contact-note" id="gateContactNote" hidden>문의는 임원진에게 연락해 주세요.</p>
+                <button class="gate-contact-button" id="gateContactButton" type="button" aria-expanded="false" aria-controls="gateContactNote">문의하기</button>
+              </div>
             </div>
           </div>
         </section>

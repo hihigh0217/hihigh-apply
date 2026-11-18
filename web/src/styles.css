@@ -384,53 +384,58 @@ footer { width: 100%; margin: 72px auto 0; padding: 28px max(24px, calc((100% - 
   .member-bar { flex-wrap: wrap; }
 }
 
-/* ---------- 부원 로그인: 연두빛 둥근 카드 한 장 위에 로고 · 휴대폰 번호 · 로그인 ---------- */
-body.gate-open .site-header { display: none; }
-body.gate-open { background: #D5E2C9; }
-.member-gate { min-height: calc(100vh - 30px); display: grid; align-items: center; padding: 36px 0; }
-.gate-card { position: relative; width: 100%; max-width: 920px; min-height: 0; margin: 0 auto; overflow: hidden; display: flex; flex-direction: column; border-radius: 28px;
-  background: linear-gradient(115deg, #EEF5DD 0%, #E5F0D2 45%, #EAF3D8 46%, #E3EFD0 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 0 0 1px rgba(255, 255, 255, .6), 0 24px 50px rgba(52, 82, 52, .16), 0 4px 12px rgba(52, 82, 52, .08); }
-.gate-card::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 0 62%, rgba(255, 255, 255, .35) 62.2%, rgba(255, 255, 255, 0) 75%); }
-.gate-inner { position: relative; width: min(420px, 100%); margin: auto; padding: 50px 0 44px; display: flex; flex-direction: column; align-items: center; }
-.gate-logo { display: flex; align-items: center; gap: 20px; white-space: nowrap; }
-.gate-hand { display: block; height: 74px; aspect-ratio: 270.6 / 400; }
-.gate-hand img { display: block; width: 100%; height: 100%; }
-.gate-word { display: block; height: 58px; width: auto; }
-.member-gate h2 { margin: 20px 0 30px; color: #173E2E; font-size: 30px; font-weight: 900; letter-spacing: -.02em; text-align: center; word-break: keep-all; }
+/* ---------- 부원 로그인: 왼쪽 60% 옅은 연두(로고 + 새싹 모션) · 오른쪽 40% 아이보리(로그인). 카드 없이 화면 끝까지 ---------- */
+body.gate-open { background: #FAF8F1; }
+body.gate-open .site-header, body.gate-open #app > footer { display: none; }
+body.gate-open main { width: 100%; max-width: none; margin: 0; }
+.member-gate { --gate-ivory: #FAF8F1; --gate-mint: #E9F1DD; --gate-ink: #173E2E; --gate-sub: #5E6F63; --gate-btn: #1D4F3B; }
+.gate-split { display: grid; grid-template-columns: 3fr 2fr; min-height: calc(100svh - 30px); }
+.gate-left { position: relative; display: grid; place-items: center; overflow: hidden; background: linear-gradient(160deg, #EEF5E4 0%, var(--gate-mint) 55%, #E3EDD6 100%); }
+.gate-brand { position: absolute; top: 28px; left: 36px; display: flex; align-items: center; gap: 10px; }
+.gate-brand-hand { display: block; height: 40px; width: auto; }
+.gate-brand .gate-word { display: block; height: 26px; width: auto; }
+.gate-scene { width: min(100%, 680px); aspect-ratio: 600 / 420; }
+.gate-scene svg { display: block; width: 100%; height: 100%; }
+.gate-right { position: relative; display: flex; align-items: center; justify-content: center; padding: 48px 40px 72px; background: var(--gate-ivory); }
+.gate-panel { width: min(100%, 400px); display: flex; flex-direction: column; }
+.gate-eyebrow { margin: 0 0 10px; color: #3E7154; font-size: 13px; font-weight: 800; letter-spacing: .22em; text-align: center; }
+.member-gate h2 { margin: 0 0 40px; color: var(--gate-ink); font-size: 32px; font-weight: 800; letter-spacing: -.02em; text-align: center; word-break: keep-all; }
 #memberPhoneForm { width: 100%; }
-#memberPhoneForm label { display: block; margin: 0 0 10px; color: #173E2E; font-size: 18px; font-weight: 800; }
-.phone-field { display: flex; align-items: center; overflow: hidden; transition: border-color .15s, box-shadow .15s, background .15s; }
-.phone-prefix { display: block; color: var(--green-950); font-weight: 700; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
-.phone-field input { flex: 1; min-width: 0; margin: 0; border: 0; outline: 0; border-radius: 0; box-shadow: none !important; background: transparent; font-weight: 700; line-height: 1.2; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
-.phone-help { display: block; line-height: 1.5; word-break: keep-all; }
-#memberPhoneForm .phone-field { margin: 0; align-items: center; border: 1px solid transparent; border-radius: 12px; background: rgba(255, 255, 255, .72); box-shadow: 0 0 0 1px rgba(255, 255, 255, .7); }
-#memberPhoneForm .phone-field:focus-within { border-color: var(--green-700); background: #fff; box-shadow: 0 0 0 4px rgba(57, 120, 94, .14); }
-#memberPhoneForm .phone-prefix { padding: 15px 18px 15px 22px; border-right: 1px solid #9AAA9C; margin-right: 4px; font-size: 22px; line-height: 1; padding-top: 0; padding-bottom: 0; }
-#memberPhoneForm .phone-field input { padding: 15px 14px; font-size: 20px; }
-#memberPhoneForm .phone-field input::placeholder { color: #8C9A8E; font-weight: 500; letter-spacing: 0; }
-#memberPhoneForm .phone-help { margin: 10px 0 22px; color: #2C4A3A; font-size: 15px; }
-.gate-submit { width: 100%; min-height: 54px; border: 0; border-radius: 12px; background: #174C38; color: #fff; font-size: 20px; font-weight: 800; transition: background .15s, transform .12s; }
-.gate-submit:hover:not(:disabled) { background: #12402F; }
+#memberPhoneForm label { display: block; margin: 0 0 10px; color: var(--gate-ink); font-size: 15px; font-weight: 700; }
+.phone-field { display: flex; align-items: center; min-height: 56px; overflow: hidden; border: 1px solid #C9D6C3; border-radius: 12px; background: #fff; transition: border-color .15s, box-shadow .15s; }
+.phone-field:focus-within { border-color: #3E7154; box-shadow: 0 0 0 4px rgba(62, 113, 84, .13); }
+.phone-prefix { display: flex; align-items: center; align-self: stretch; padding: 0 18px 0 20px; border-right: 1px solid #D5DED0; color: var(--gate-ink); font-size: 19px; font-weight: 800; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.phone-field input { flex: 1; min-width: 0; height: 54px; margin: 0; padding: 0 16px; border: 0; outline: 0; border-radius: 0; box-shadow: none !important; background: transparent; color: var(--gate-ink); font-size: 19px; font-weight: 700; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.phone-field input::placeholder { color: #9AA59C; font-weight: 500; letter-spacing: 0; }
+.phone-help { display: block; margin: 10px 0 28px; color: var(--gate-sub); font-size: 13px; line-height: 1.5; word-break: keep-all; }
+.gate-submit { width: 100%; min-height: 54px; border: 0; border-radius: 12px; background: var(--gate-btn); color: #fff; font-size: 17px; font-weight: 800; box-shadow: 0 6px 16px rgba(29, 79, 59, .16); transition: background .15s, transform .12s; }
+.gate-submit:hover:not(:disabled) { background: #163F2F; }
 .gate-submit:active:not(:disabled) { transform: translateY(1px); }
-#memberPhoneForm .form-message { min-height: 0; margin: 10px 0 0; text-align: center; line-height: 1.5; word-break: keep-all; }
+.gate-submit:disabled { opacity: .75; cursor: progress; }
+#memberPhoneForm .form-message { margin: 12px 0 0; font-size: 13px; text-align: center; line-height: 1.5; word-break: keep-all; }
 #memberPhoneForm .form-message:empty { display: none; }
-.gate-keep { margin: 16px 0 14px; color: #2C4A3A; font-size: 15px; text-align: center; }
-.gate-admin { padding: 4px 6px; border: 0; background: none; color: #173E2E; font-size: 16px; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; }
-.gate-admin:hover { color: var(--green-700); }
-@media (max-width: 800px) {
-  .member-gate { min-height: 0; display: block; padding: 0; }
-  main:has(> .member-gate:not(.hidden)) { width: 100%; }
-  .gate-card { min-height: 100svh; border-radius: 0; box-shadow: none; }
-  .gate-inner { width: 100%; padding: 56px 22px 32px; margin-top: 0; }
-  .gate-logo { gap: 14px; }
-  .gate-hand { height: 60px; }
-  .gate-word { height: auto; width: min(220px, 58vw); }
-  .member-gate h2 { margin: 22px 0 40px; font-size: 28px; }
-}
-@media (max-width: 360px) {
-  .gate-hand { height: 50px; }
-  .member-gate h2 { font-size: 25px; }
+.gate-keep { margin: 16px 0 0; color: var(--gate-sub); font-size: 13px; text-align: center; }
+.gate-admin { align-self: center; margin-top: 36px; padding: 6px 8px; border: 0; background: none; color: var(--gate-ink); font-size: 15px; font-weight: 600; }
+.gate-admin:hover { text-decoration: underline; text-underline-offset: 4px; }
+.gate-contact { position: absolute; right: 36px; bottom: 28px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.gate-contact-button { padding: 4px 2px; border: 0; background: none; color: #3B4A40; font-size: 13px; font-weight: 600; }
+.gate-contact-button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.gate-contact-note { margin: 0; padding: 8px 12px; border: 1px solid #DCE4D6; border-radius: 10px; background: #fff; color: var(--gate-sub); font-size: 12.5px; white-space: nowrap; }
+.gate-admin:focus-visible, .gate-contact-button:focus-visible { outline: 2px solid #3E7154; outline-offset: 2px; border-radius: 6px; }
+@media (max-width: 860px) {
+  .gate-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: calc(100svh - 30px); }
+  .gate-left { display: block; padding: 18px 24px 0; }
+  .gate-brand { position: static; gap: 8px; }
+  .gate-brand-hand { height: 32px; }
+  .gate-brand .gate-word { height: 21px; }
+  .gate-scene { width: min(100%, 360px); margin: -6px auto 0; aspect-ratio: 600 / 330; }
+  .gate-right { display: block; padding: 28px 24px 24px; }
+  .gate-panel { width: 100%; max-width: 420px; margin: 0 auto; }
+  .gate-eyebrow { font-size: 12px; margin-bottom: 6px; }
+  .member-gate h2 { font-size: 26px; margin-bottom: 26px; }
+  .phone-help { margin-bottom: 22px; }
+  .gate-admin { margin-top: 22px; }
+  .gate-contact { position: static; align-items: center; margin-top: 20px; }
 }
 
 /* ================= 부원 화면 (로그인 후): 왼쪽 메뉴 + 홈 · 활동 신청 · 나의 활동 · 나무숲 =================

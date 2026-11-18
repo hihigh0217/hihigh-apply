@@ -1,3 +1,4 @@
+import { initGateScene } from './gate-scene.js';
 import { config } from './config.js';
 import './styles.css';
 import './addon/addon.css';
@@ -522,6 +523,14 @@ const submitMemberPhone = async (event) => {
   } finally { phoneSubmitting = false; button.disabled = false; button.textContent = '로그인'; }
 };
 // 로그인 화면 손 캐릭터: 마우스 · 손가락을 따라 살짝 기울고, 입력 중 · 틀림 · 성공에 반응한다
+initGateScene(document.getElementById('gateScene'));
+// 문의하기: 기존 안내(문의는 임원진에게)를 작게 펼쳐 보여 줌
+document.getElementById('gateContactButton')?.addEventListener('click', (event) => {
+  const note = document.getElementById('gateContactNote');
+  const open = note.hidden;
+  note.hidden = !open;
+  event.currentTarget.setAttribute('aria-expanded', String(open));
+});
 const gateArt = document.getElementById('gateArt');
 const setGateMood = (mood) => {
   if (!gateArt) return;
