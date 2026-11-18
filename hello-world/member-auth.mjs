@@ -23,6 +23,9 @@ export const MEMBER_SESSION_DAYS = 180;
 export const MEMBER_MAX_FAILURES = 15;
 export const MEMBER_LOCK_MINUTES = 10;
 export const MAX_ROWS_PER_UPLOAD = 500;
+// 부원 상태: ACTIVE(기본, 값이 없어도 ACTIVE) · RESTING(쉬는 중: 로그인 · 신청 막힘, 기록은 남음)
+export const RESTING = 'RESTING';
+export const isResting = (member) => member?.memberStatus === RESTING;
 
 const jsonResponse = (statusCode, body) => ({
   statusCode,
@@ -125,7 +128,7 @@ export const createMemberStore = (
     do {
       const r = await client.send(new ScanCommand({
         TableName: membersTable, ExclusiveStartKey: start,
-        ProjectionExpression: 'memberId, #n, phoneLast4, createdAt, lastLoginAt',
+        ProjectionExpression: 'memberId, #n, phoneLast4, createdAt, lastLoginAt, memberStatus, restingSince',
         ExpressionAttributeNames: { '#n': 'name' }
       }));
       items.push(...(r.Items || [])); start = r.LastEvaluatedKey;
@@ -155,6 +158,27 @@ export const createMemberStore = (
         ExpressionAttributeValues: { ':one': 1 },
         ReturnValues: 'ALL_NEW'
       }));
+      return r.Attributes;
+    } catch (error) {
+      if (error?.name === 'ConditionalCheckFailedException') return null;
+      throw error;
+    }
+  },
+  // 쉬는 중으로 바꾸면 로그인도 같이 끊는다(loginVersion 증가). 다시 활성화하면 쉬는 중 표시만 지운다
+  async setResting(memberId, resting, at = new Date().toISOString()) {
+    try {
+      const r = await client.send(new UpdateCommand(resting
+        ? {
+          TableName: membersTable, Key: { memberId },
+          UpdateExpression: 'SET memberStatus = :s, restingSince = :t ADD loginVersion :one',
+          ConditionExpression: 'attribute_exists(memberId)',
+          ExpressionAttributeValues: { ':s': RESTING, ':t': at, ':one': 1 }, ReturnValues: 'ALL_NEW'
+        }
+        : {
+          TableName: membersTable, Key: { memberId },
+          UpdateExpression: 'REMOVE memberStatus, restingSince',
+          ConditionExpression: 'attribute_exists(memberId)', ReturnValues: 'ALL_NEW'
+        }));
       return r.Attributes;
     } catch (error) {
       if (error?.name === 'ConditionalCheckFailedException') return null;
@@ -205,6 +229,7 @@ export const createHandler = (store = createMemberStore(), clock = () => Date.no
         await store.addFailure(ip);
         return jsonResponse(404, { message: '명단에서 찾지 못했어요. 번호를 확인하거나 임원진에게 물어봐 주세요.' });
       }
+      if (isResting(member)) return jsonResponse(403, { message: '지금은 쉬는 중인 부원으로 되어 있어요. 다시 활동하려면 임원진에게 말해 주세요.' });
       await store.recordLogin(member.memberId);
       return jsonResponse(200, issueMemberToken(member, key, clock()));
     }
@@ -215,9 +240,60 @@ export const createHandler = (store = createMemberStore(), clock = () => Date.no
 
     if (route === 'GET /admin/members') {
       const members = (await store.list())
-        .map((m) => ({ memberId: m.memberId, name: m.name, phoneLast4: m.phoneLast4 || '', createdAt: m.createdAt, lastLoginAt: m.lastLoginAt || null }))
+        .map((m) => ({ memberId: m.memberId, name: m.name, phoneLast4: m.phoneLast4 || '', createdAt: m.createdAt, lastLoginAt: m.lastLoginAt || null, resting: isResting(m), restingSince: m.restingSince || null }))
         .sort((a, b) => a.name.localeCompare(b.name, 'ko-KR') || a.phoneLast4.localeCompare(b.phoneLast4));
       return jsonResponse(200, { members });
+    }
+
+    // 새 기수 명단 맞추기: 신입(이름 + 전화번호)은 추가, 연임(이미 명단에 있는 부원 번호)은 유지,
+    // 둘 다 아닌 지금 활동 중 부원은 '쉬는 중'으로(지우지 않음). dryRun이면 바꾸지 않고 결과만 미리 보여 준다.
+    // 적용할 때는 미리보기에서 본 '쉬는 중' 인원(expectRest)과 지금 계산이 같을 때만 바꾼다(그 사이 명단이 바뀌면 거절)
+    if (route === 'POST /admin/members/sync') {
+      const rows = Array.isArray(body.add) ? body.add : [];
+      const keepIds = [...new Set(Array.isArray(body.keepIds) ? body.keepIds.map(String) : [])];
+      if (rows.length + keepIds.length === 0) return jsonResponse(400, { message: '신입이나 연임 명단을 넣어 주세요.' });
+      if (rows.length > MAX_ROWS_PER_UPLOAD || keepIds.length > MAX_ROWS_PER_UPLOAD) return jsonResponse(400, { message: `한 번에 ${MAX_ROWS_PER_UPLOAD}명까지 할 수 있어요.` });
+      if (keepIds.some((id) => !/^[a-f0-9]{32}$/.test(id))) return jsonResponse(400, { message: '연임 명단에 잘못된 부원 번호가 있어요.' });
+      const key = await store.getMemberKey();
+      const members = await store.list();
+      const byId = new Map(members.map((m) => [m.memberId, m]));
+      const unknownKeep = keepIds.filter((id) => !byId.has(id));
+      if (unknownKeep.length) return jsonResponse(400, { message: '연임 명단에 지금 명단에 없는 사람이 있어요. 다시 대조해 주세요.' });
+      const now = new Date(clock()).toISOString();
+      const invalid = []; const newcomers = []; const target = new Set(keepIds); const seen = new Set();
+      rows.forEach((row, i) => {
+        const name = normalizeMemberName(row?.name);
+        const phone = normalizePhone(row?.phone);
+        if (name.length < 2 || name.length > 30 || !phone) { invalid.push({ index: i, name: String(row?.name ?? '') }); return; }
+        const memberId = memberIdFor(phone, key);
+        if (seen.has(memberId)) return;
+        seen.add(memberId); target.add(memberId);
+        if (!byId.has(memberId)) newcomers.push({ memberId, name, normalizedName: name.toLocaleLowerCase('ko-KR'), phoneLast4: phoneLast4(phone), loginVersion: 1, createdAt: now, createdBy: adminName });
+      });
+      if (invalid.length) return jsonResponse(400, { message: `신입 명단에 확인이 필요한 줄이 ${invalid.length}개 있어요.`, invalid });
+      const pick = (m) => ({ memberId: m.memberId, name: m.name, phoneLast4: m.phoneLast4 || '' });
+      const byName = (a, b) => a.name.localeCompare(b.name, 'ko-KR');
+      const kept = [...target].filter((id) => byId.has(id)).map((id) => byId.get(id));
+      const plan = {
+        add: newcomers.map(pick).sort(byName),
+        keep: kept.filter((m) => !isResting(m)).map(pick).sort(byName),
+        reactivate: kept.filter((m) => isResting(m)).map(pick).sort(byName),
+        rest: members.filter((m) => !isResting(m) && !target.has(m.memberId)).map(pick).sort(byName),
+        alreadyResting: members.filter((m) => isResting(m) && !target.has(m.memberId)).length
+      };
+      if (body.dryRun) return jsonResponse(200, { dryRun: true, ...plan });
+      if (Number(body.expectRest) !== plan.rest.length) return jsonResponse(409, { message: '대조한 뒤에 명단이 바뀌었어요. [대조하기]를 다시 눌러 주세요.' });
+      for (let i = 0; i < newcomers.length; i += 20) await Promise.all(newcomers.slice(i, i + 20).map((item) => store.addIfMissing(item)));
+      for (let i = 0; i < plan.reactivate.length; i += 20) await Promise.all(plan.reactivate.slice(i, i + 20).map((m) => store.setResting(m.memberId, false)));
+      for (let i = 0; i < plan.rest.length; i += 20) {
+        await Promise.all(plan.rest.slice(i, i + 20).map(async (m) => {
+          await store.setResting(m.memberId, true, now);
+          await removePush(m.memberId).catch((error) => console.warn('push cleanup failed', error?.name));
+        }));
+      }
+      const result = { added: plan.add.length, kept: plan.keep.length, reactivated: plan.reactivate.length, rested: plan.rest.length };
+      console.log(JSON.stringify({ event: 'members_synced', by: adminName, ...result }));
+      return jsonResponse(200, result);
     }
 
     if (route === 'POST /admin/members') {
@@ -256,6 +332,13 @@ export const createHandler = (store = createMemberStore(), clock = () => Date.no
       return jsonResponse(200, { message: '명단에서 뺐어요.' });
     }
 
+    if (route === 'POST /admin/members/{memberId}/activate') {
+      const updated = await store.setResting(memberId, false);
+      if (!updated) return jsonResponse(404, { message: '명단에 없는 부원이에요.' });
+      console.log(JSON.stringify({ event: 'member_reactivated', by: adminName, memberId }));
+      return jsonResponse(200, { message: `${updated.name}님을 다시 활동 중으로 바꿨어요.` });
+    }
+
     if (route === 'POST /admin/members/{memberId}/logout') {
       const updated = await store.forceLogout(memberId);
       if (!updated) return jsonResponse(404, { message: '명단에 없는 부원이에요.' });
@@ -277,8 +360,8 @@ export const createMemberAuthorizer = (store = createMemberStore()) => async (ev
   const payload = verifyMemberToken(headerValue(event?.headers, 'Authorization'), key);
   if (!payload) throw new Error('Unauthorized');
   const member = await store.get(payload.id);
-  // 명단에서 빠졌거나 임원진이 로그인을 끊으면(loginVersion 증가) 그 전 로그인은 무효
-  if (!member || (member.loginVersion || 1) !== payload.lv) throw new Error('Unauthorized');
+  // 명단에서 빠졌거나 쉬는 중이거나 임원진이 로그인을 끊으면(loginVersion 증가) 그 전 로그인은 무효
+  if (!member || isResting(member) || (member.loginVersion || 1) !== payload.lv) throw new Error('Unauthorized');
   return {
     principalId: `member-${member.memberId}`,
     policyDocument: { Version: '2012-10-17', Statement: [{ Action: 'execute-api:Invoke', Effect: 'Allow', Resource: event.methodArn }] },

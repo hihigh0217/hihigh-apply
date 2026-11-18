@@ -1390,16 +1390,130 @@ const renderMembersPreview = () => {
 const formatShortDate = (value) => (value ? new Intl.DateTimeFormat('ko-KR', { year: '2-digit', month: 'numeric', day: 'numeric' }).format(new Date(value)) : '-');
 const renderMembers = () => {
   const q = elements.membersSearch.value.trim();
-  const list = q ? membersState.list.filter((m) => m.name.includes(q)) : membersState.list;
-  const loggedIn = membersState.list.filter((m) => m.lastLoginAt).length;
+  const showResting = $('membersShowResting')?.checked;
+  const active = membersState.list.filter((m) => !m.resting);
+  const restingCount = membersState.list.length - active.length;
+  const base = showResting ? membersState.list : active;
+  const list = q ? base.filter((m) => m.name.includes(q)) : base;
+  const loggedIn = active.filter((m) => m.lastLoginAt).length;
   elements.membersMessage.textContent = membersState.list.length
-    ? `전체 ${membersState.list.length}명 · 로그인해 본 사람 ${loggedIn}명${q ? ` · 찾은 사람 ${list.length}명` : ''}`
-    : '아직 명단이 없어요. [명단 올리기]로 시작해 주세요.';
-  elements.membersBody.innerHTML = list.map((m) => `<tr>
+    ? `활동 중 ${active.length}명 · 쉬는 중 ${restingCount}명 · 로그인해 본 사람 ${loggedIn}명${q ? ` · 찾은 사람 ${list.length}명` : ''}`
+    : '아직 명단이 없어요. [명단 추가]나 [새 기수 명단 맞추기]로 시작해 주세요.';
+  elements.membersBody.innerHTML = list.map((m) => `<tr class="${m.resting ? 'is-resting' : ''}">
     <td>${escapeHtml(m.name)}</td><td>${m.phoneLast4 ? `010-****-${escapeHtml(m.phoneLast4)}` : '-'}</td>
+    <td>${m.resting ? '<span class="member-state resting">쉬는 중</span>' : '<span class="member-state">활동 중</span>'}</td>
     <td>${formatShortDate(m.lastLoginAt)}</td>
-    <td class="members-actions"><button class="secondary-button small" type="button" data-force-logout="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}" ${m.lastLoginAt ? '' : 'disabled'}>로그인 끊기</button><button class="danger-button small" type="button" data-member-remove="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}">명단에서 빼기</button></td>
+    <td class="members-actions">${m.resting
+    ? `<button class="secondary-button small" type="button" data-member-activate="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}">다시 활성화</button>`
+    : `<button class="secondary-button small" type="button" data-force-logout="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}" ${m.lastLoginAt ? '' : 'disabled'}>로그인 끊기</button>`}<button class="danger-button small" type="button" data-member-remove="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}">완전 삭제</button></td>
   </tr>`).join('');
+};
+
+// ---------- 새 기수 명단 맞추기: 신입(이름 · 번호) 추가 + 연임(이름) 유지 + 나머지는 쉬는 중 ----------
+const syncState = { rows: [], keepLines: [], issues: [], resolved: new Map(), plan: null, seq: 0 };
+// 카톡 이름 정리: 괄호 안 · 기수 숫자 · 이모지 · 기호를 떼고 공백 없이 비교
+const compactName = (value) => String(value || '').normalize('NFKC')
+  .replace(/\([^)]*\)|\[[^\]]*\]|\{[^}]*\}/g, ' ')
+  .replace(/\d+\s*기수?/g, ' ')
+  .replace(/[^\p{Script=Hangul}A-Za-z]/gu, '')
+  .toLowerCase();
+const parseKeepNames = (text) => {
+  const seen = new Set(); const names = [];
+  String(text || '').split(/[\r\n,]+/).forEach((raw) => {
+    const label = raw.trim(); const key = compactName(label);
+    if (!key || seen.has(key)) return;
+    seen.add(key); names.push({ label, key });
+  });
+  return names;
+};
+const memberOptionLabel = (m) => `${m.name} (…${m.phoneLast4 || '????'})${m.resting ? ' · 쉬는 중' : ''}`;
+const renderSyncResult = () => {
+  const box = $('membersSyncResult');
+  const { issues, plan } = syncState;
+  const open = issues.filter((it) => !syncState.resolved.has(it.label));
+  const sorted = [...membersState.list].sort((a, b) => a.name.localeCompare(b.name, 'ko-KR'));
+  const issueHtml = issues.length ? `<div><strong>⚠️ 확인이 필요한 연임 이름 ${issues.length}개</strong> · 남은 것 ${open.length}개
+    <ul class="sync-issues">${issues.map((it) => {
+      const choices = it.candidates.length ? it.candidates : sorted;
+      const cur = syncState.resolved.get(it.label) || '';
+      return `<li><div>${escapeHtml(it.label)}<small>${it.candidates.length ? `같은 이름이 ${it.candidates.length}명 있어요` : '명단에서 이 이름을 못 찾았어요'}</small></div>
+        <select data-sync-issue="${escapeHtml(it.label)}" aria-label="${escapeHtml(it.label)} 연결할 부원">
+          <option value="" ${cur ? '' : 'selected'}>누구인지 골라 주세요</option>
+          <option value="skip" ${cur === 'skip' ? 'selected' : ''}>연임 아님 · 무시</option>
+          ${choices.map((m) => `<option value="${escapeHtml(m.memberId)}" ${cur === m.memberId ? 'selected' : ''}>${escapeHtml(memberOptionLabel(m))}</option>`).join('')}
+        </select></li>`;
+    }).join('')}</ul></div>` : '';
+  const counts = plan ? `<div class="sync-counts">
+      <div class="sync-count"><b>${plan.add.length}</b><span>🆕 신입 추가</span></div>
+      <div class="sync-count"><b>${plan.keep.length + plan.reactivate.length}</b><span>✅ 연임 유지${plan.reactivate.length ? ` (쉬다 복귀 ${plan.reactivate.length})` : ''}</span></div>
+      <div class="sync-count rest"><b>${plan.rest.length}</b><span>💤 쉬는 중으로</span></div>
+      <div class="sync-count ${open.length ? 'warn' : ''}"><b>${open.length}</b><span>⚠️ 확인 필요</span></div>
+    </div>
+    <details class="sync-details"><summary>💤 쉬는 중이 될 사람 보기</summary><p>${plan.rest.length ? plan.rest.map((m) => escapeHtml(`${m.name}(…${m.phoneLast4})`)).join(', ') : '없어요.'}</p></details>
+    <details class="sync-details"><summary>🆕 신입 · ✅ 연임 명단 보기</summary><p>신입: ${plan.add.map((m) => escapeHtml(m.name)).join(', ') || '없음'}</p><p>연임: ${[...plan.keep, ...plan.reactivate].map((m) => escapeHtml(m.name)).join(', ') || '없음'}</p></details>` : '';
+  const ready = plan && !open.length;
+  box.innerHTML = `${syncState.parseErrors?.length ? `<ul class="members-errors">${syncState.parseErrors.slice(0, 10).map((e) => `<li>${escapeHtml(e)}</li>`).join('')}</ul>` : ''}${issueHtml}${counts}
+    ${plan ? `<div class="members-upload-actions"><button class="primary-button" id="membersSyncApply" type="button" ${ready ? '' : 'disabled'}>${ready ? '이대로 적용' : '⚠️를 먼저 정리해 주세요'}</button></div>` : ''}`;
+};
+const keepIdsNow = () => {
+  const ids = new Set(syncState.keepMatched);
+  syncState.resolved.forEach((v) => { if (v && v !== 'skip') ids.add(v); });
+  return [...ids];
+};
+const refreshSyncPlan = async () => {
+  const seq = ++syncState.seq;
+  try {
+    const plan = await adminRequest('/admin/members/sync', { method: 'POST', body: JSON.stringify({ add: syncState.rows, keepIds: keepIdsNow(), dryRun: true }) });
+    if (seq !== syncState.seq) return;
+    syncState.plan = plan;
+  } catch (error) {
+    if (seq !== syncState.seq) return;
+    syncState.plan = null;
+    syncState.parseErrors = [...(syncState.parseErrors || []), error.message];
+  }
+  renderSyncResult();
+};
+const checkMembersSync = async (event) => {
+  event.preventDefault();
+  const button = $('membersSyncCheck');
+  button.disabled = true; button.textContent = '대조하는 중…';
+  try {
+    const data = await adminRequest('/admin/members');
+    membersState.list = data.members || []; renderMembers();
+    const parsed = parseMembersText($('membersSyncNew').value);
+    syncState.rows = parsed.rows; syncState.parseErrors = parsed.errors;
+    const newcomerKeys = new Set(parsed.rows.map((r) => compactName(r.name)));
+    syncState.keepMatched = []; syncState.issues = []; syncState.resolved = new Map(); syncState.plan = null;
+    parseKeepNames($('membersSyncKeep').value).forEach(({ label, key }) => {
+      const hits = membersState.list.filter((m) => compactName(m.name) === key);
+      if (hits.length === 1) syncState.keepMatched.push(hits[0].memberId);
+      else if (hits.length === 0 && newcomerKeys.has(key)) { /* 신입 명단에 같은 이름이 있으면 거기서 처리 */ }
+      else syncState.issues.push({ label, candidates: hits });
+    });
+    if (!syncState.rows.length && !syncState.keepMatched.length && !syncState.issues.length) {
+      syncState.parseErrors.push('신입이나 연임 명단을 넣어 주세요.'); renderSyncResult(); return;
+    }
+    await refreshSyncPlan();
+  } catch (error) {
+    $('membersSyncResult').innerHTML = `<p class="form-message">${escapeHtml(error.message)}</p>`;
+  } finally { button.disabled = false; button.textContent = '대조하기'; }
+};
+const applyMembersSync = async () => {
+  const plan = syncState.plan; if (!plan) return;
+  const ok = window.confirm(`🆕 신입 ${plan.add.length}명 추가 · ✅ 연임 ${plan.keep.length + plan.reactivate.length}명 유지 · 💤 ${plan.rest.length}명 쉬는 중으로 바꿀까요?\n쉬는 중인 사람은 로그인만 막히고 기록은 남아요. 나중에 [다시 활성화]로 되돌릴 수 있어요.`);
+  if (!ok) return;
+  const button = $('membersSyncApply'); button.disabled = true; button.textContent = '적용하는 중…';
+  try {
+    const r = await adminRequest('/admin/members/sync', { method: 'POST', body: JSON.stringify({ add: syncState.rows, keepIds: keepIdsNow(), expectRest: plan.rest.length }) });
+    showToast(`신입 ${r.added}명 추가 · 연임 ${r.kept + r.reactivated}명 유지 · ${r.rested}명 쉬는 중으로 바꿨어요.`);
+    $('membersSyncNew').value = ''; $('membersSyncKeep').value = '';
+    Object.assign(syncState, { rows: [], issues: [], resolved: new Map(), plan: null, parseErrors: [] });
+    $('membersSyncResult').innerHTML = ''; $('membersSyncForm').classList.add('hidden');
+    await loadMembers();
+  } catch (error) {
+    showToast(error.message);
+    button.disabled = false; button.textContent = '이대로 적용';
+  }
 };
 const loadMembers = async () => {
   elements.membersMessage.textContent = '명단을 불러오는 중이에요.';
@@ -1564,20 +1678,35 @@ elements.myActivitiesButton.addEventListener('click', openMyActivities);
 $('dashMyTabs').addEventListener('click', (event) => { const t = event.target.closest('[data-my-tab]')?.dataset.myTab; if (t) { dash.tab = t; renderDashMy(); } });
 elements.myActivitiesFilters.addEventListener('click', (event) => { const f = event.target.closest('[data-my-filter]')?.dataset.myFilter; if (f) { myState.filter = f; renderMyActivities(); } });
 elements.memberLogoutButton.addEventListener('click', () => { clearMemberToken(); state.activities = []; elements.activityList.innerHTML = ''; $('homeActivityList').innerHTML = ''; dash.items = []; dash.byActivity = new Map(); dash.forest = null; history.replaceState(null, '', location.pathname); showMemberGate(); showToast('로그아웃했어요.'); });
-elements.membersUploadToggle.addEventListener('click', () => { elements.membersUploadForm.classList.toggle('hidden'); if (!elements.membersUploadForm.classList.contains('hidden')) elements.membersText.focus(); });
+elements.membersUploadToggle.addEventListener('click', () => { $('membersSyncForm').classList.add('hidden'); elements.membersUploadForm.classList.toggle('hidden'); if (!elements.membersUploadForm.classList.contains('hidden')) elements.membersText.focus(); });
 elements.membersUploadCancel.addEventListener('click', () => elements.membersUploadForm.classList.add('hidden'));
 elements.membersText.addEventListener('input', renderMembersPreview);
 elements.membersUploadForm.addEventListener('submit', submitMembersUpload);
 elements.membersSearch.addEventListener('input', renderMembers);
+$('membersShowResting').addEventListener('change', renderMembers);
+$('membersSyncToggle').addEventListener('click', () => { const f = $('membersSyncForm'); f.classList.toggle('hidden'); elements.membersUploadForm.classList.add('hidden'); if (!f.classList.contains('hidden')) $('membersSyncNew').focus(); });
+$('membersSyncCancel').addEventListener('click', () => $('membersSyncForm').classList.add('hidden'));
+$('membersSyncForm').addEventListener('submit', checkMembersSync);
+$('membersSyncResult').addEventListener('change', (event) => {
+  const sel = event.target.closest('[data-sync-issue]'); if (!sel) return;
+  if (sel.value) syncState.resolved.set(sel.dataset.syncIssue, sel.value); else syncState.resolved.delete(sel.dataset.syncIssue);
+  refreshSyncPlan();
+});
+$('membersSyncResult').addEventListener('click', (event) => { if (event.target.closest('#membersSyncApply')) applyMembersSync(); });
 elements.membersBody.addEventListener('click', async (event) => {
   const resetBtn = event.target.closest('[data-force-logout]');
   const removeBtn = event.target.closest('[data-member-remove]');
+  const activateBtn = event.target.closest('[data-member-activate]');
   try {
+    if (activateBtn) {
+      const data = await adminRequest(`/admin/members/${activateBtn.dataset.memberActivate}/activate`, { method: 'POST', body: '{}' });
+      showToast(data.message); await loadMembers();
+    }
     if (resetBtn && window.confirm(`${resetBtn.dataset.name}님 기기의 로그인을 모두 끊을까요? 폰을 잃어버렸을 때 써요. 본인은 번호로 다시 로그인하면 돼요.`)) {
       const data = await adminRequest(`/admin/members/${resetBtn.dataset.forceLogout}/logout`, { method: 'POST', body: '{}' });
       showToast(data.message); await loadMembers();
     }
-    if (removeBtn && window.confirm(`${removeBtn.dataset.name}님을 명단에서 뺄까요? 그 사람은 바로 로그아웃돼요. 신청 기록은 남아요.`)) {
+    if (removeBtn && window.confirm(`${removeBtn.dataset.name}님을 명단에서 완전히 지울까요? 바로 로그아웃되고 나무숲에서도 빠져요. 신청 기록은 남고, 같은 번호로 다시 올리면 이어져요.\n잠깐 쉬는 거라면 [새 기수 명단 맞추기]의 '쉬는 중'을 쓰는 게 좋아요.`)) {
       await adminRequest(`/admin/members/${removeBtn.dataset.memberRemove}`, { method: 'DELETE' });
       showToast('명단에서 뺐어요.'); await loadMembers();
     }

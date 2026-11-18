@@ -36,6 +36,7 @@ export const buildForest = ({ members, applications, activities, now }) => {
     done.get(app.memberId).add(app.activityId);
   }
   const rows = members
+    .filter((m) => m.memberStatus !== 'RESTING') // 쉬는 중인 부원은 나무숲에서 뺀다(기록은 남음)
     .map((m) => ({ memberId: m.memberId, name: m.name, count: done.get(m.memberId)?.size || 0, ...(m.fruit ? { fruit: m.fruit } : {}) }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ko-KR'));
   let rank = 0; let prev = null;
@@ -55,7 +56,7 @@ export const createHandler = (
     try {
       if (!cache || now() - cache.at > CACHE_MS) {
         const [members, applications, activities] = await Promise.all([
-          scanAll(client, tables.members, 'memberId, #n, fruit', { '#n': 'name' }),
+          scanAll(client, tables.members, 'memberId, #n, fruit, memberStatus', { '#n': 'name' }),
           scanAll(client, tables.applications, 'activityId, memberId, #s, attendanceStatus', { '#s': 'status' }),
           scanAll(client, tables.activities, 'activityId, activityDate, startTime, activityStatus')
         ]);

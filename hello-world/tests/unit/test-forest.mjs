@@ -37,3 +37,8 @@ test('핸들러: 부원 번호는 응답에 없고 내 줄에만 me 표시', asy
   assert.ok(!res.body.includes('m1') && !res.body.includes('memberId'));
   assert.deepEqual(body.members.filter((r) => r.me).map((r) => r.name), ['다라']);
 });
+
+test('쉬는 중인 부원은 나무숲에서 빠짐', () => {
+  const rows = buildForest({ members: [{ memberId: 'a', name: '가' }, { memberId: 'b', name: '나', memberStatus: 'RESTING' }], applications: [], activities: [], now: 0 });
+  assert.deepEqual(rows.map((r) => r.name), ['가']);
+});
