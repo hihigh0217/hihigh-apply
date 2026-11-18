@@ -35,7 +35,7 @@ Globals:
             Headers:
               - Authorization
             ReauthorizeEvery: 0
-        # Members: name + birth date roster + 4-digit PIN. Checked on every request.
+        # Members: roster of name + phone, login by phone only. Checked on every request.
         MemberAuthorizer:
           FunctionArn: !GetAtt MemberAuthorizerFunction.Arn
           FunctionPayloadType: REQUEST
@@ -328,7 +328,7 @@ Resources:
         Project: VolunteerClub
         Environment: !Ref EnvName
 
-  # Member roster. Key = HMAC(server secret, name|birth date); the raw birth date is never stored.
+  # Member roster. Key = HMAC(server secret, phone number); the raw phone number is never stored (only last 4 digits).
   MembersTable:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Delete
@@ -352,7 +352,7 @@ Resources:
     Properties:
       CodeUri: hello-world/
       Handler: member-auth.lambdaHandler
-      Description: Member login (roster + PIN) and admin roster management
+      Description: Member login (roster name + phone, login by phone) and admin roster management
       Timeout: 15
       Environment:
         Variables:
@@ -364,7 +364,7 @@ Resources:
               Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Scan]
               Resource: !GetAtt MembersTable.Arn
             - Effect: Allow
-              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
               Resource: !GetAtt AdminSettingsTable.Arn
       Events:
         MemberLogin:
@@ -393,10 +393,10 @@ Resources:
             Method: delete
             Auth:
               Authorizer: ClubAdminAuthorizer
-        ResetMemberPin:
+        ForceMemberLogout:
           Type: Api
           Properties:
-            Path: /admin/members/{memberId}/pin-reset
+            Path: /admin/members/{memberId}/logout
             Method: post
             Auth:
               Authorizer: ClubAdminAuthorizer
@@ -972,7 +972,7 @@ Outputs:
     Description: TEST ONLY - invoked by seed-demo.ps1
     Value: !Ref DemoSeedFunction
   MembersTableName:
-    Description: Member roster table (no raw birth dates stored)
+    Description: Member roster table (no raw phone numbers stored)
     Value: !Ref MembersTable
   AdminAuditTableName:
     Description: Table with the admin change log

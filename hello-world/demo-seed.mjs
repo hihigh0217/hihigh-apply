@@ -4,7 +4,7 @@ import { randomUUID, scryptSync } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { BatchWriteCommand, DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { applicantKeyFor } from './applicant-key.mjs';
-import { createMemberStore, memberIdFor, memberSecretFor, normalizeMemberName, parseBirth } from './member-auth.mjs';
+import { createMemberStore, memberIdFor, memberSecretFor, normalizeMemberName, normalizePhone } from './member-auth.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const DAY = 24 * 60 * 60 * 1000;
@@ -85,13 +85,12 @@ export const createHandler = (
   applicationsTable = process.env.APPLICATIONS_TABLE
 ) => async (event) => {
   if (event?.httpMethod) return { statusCode: 404, body: '' }; // API로는 절대 열지 않는다
-  const name = normalizeMemberName(event?.name);
-  const birth = parseBirth(event?.birth);
-  if (!name || !birth) return { ok: false, message: 'name, birth를 넣어 주세요 (예: {"name":"테스트1","birth":"050314"})' };
+  const phone = normalizePhone(event?.phone);
+  if (!phone) return { ok: false, message: 'phone을 넣어 주세요 (예: {"phone":"01012345678"})' };
   const key = await memberStore.getMemberKey();
-  const memberId = memberIdFor(name, birth, key);
+  const memberId = memberIdFor(phone, key);
   const member = await memberStore.get(memberId);
-  if (!member) return { ok: false, message: '그 이름 · 생년월일이 명단에 없어요. 임원진 화면 [명단]에서 먼저 올려 주세요.' };
+  if (!member) return { ok: false, message: '그 전화번호가 명단에 없어요. 임원진 화면 [명단]에서 먼저 올려 주세요.' };
   const { activities, applications } = buildDemoItems({ memberId, memberName: member.name, secret: memberSecretFor(memberId, key) });
   await batchPut(client, activitiesTable, activities);
   await batchPut(client, applicationsTable, applications);

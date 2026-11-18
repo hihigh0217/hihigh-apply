@@ -25,16 +25,6 @@ const readMemberSession = () => {
 };
 const saveMemberToken = (token) => { try { localStorage.setItem(MEMBER_TOKEN_KEY, token); } catch { /* 저장 불가 브라우저 */ } };
 const clearMemberToken = () => { try { localStorage.removeItem(MEMBER_TOKEN_KEY); } catch { /* 무시 */ } };
-// 이 기기에서 로그인했던 사람(부원 번호 · 이름). 로그아웃해도 남아서 다음엔 PIN만 입력한다. 생년월일은 저장하지 않는다.
-const MEMBER_DEVICE_KEY = 'hihighMemberDevice';
-const readMemberDevice = () => {
-  try {
-    const v = JSON.parse(localStorage.getItem(MEMBER_DEVICE_KEY) || 'null');
-    return v && /^[a-f0-9]{32}$/.test(v.memberId) && v.name ? v : null;
-  } catch { return null; }
-};
-const saveMemberDevice = (memberId, name) => { try { if (memberId) localStorage.setItem(MEMBER_DEVICE_KEY, JSON.stringify({ memberId, name })); } catch { /* 무시 */ } };
-const clearMemberDevice = () => { try { localStorage.removeItem(MEMBER_DEVICE_KEY); } catch { /* 무시 */ } };
 const saveAdminToken = (token) => { try { localStorage.setItem(ADMIN_TOKEN_KEY, token); } catch { /* 저장 불가 브라우저 */ } };
 const clearAdminToken = () => { try { localStorage.removeItem(ADMIN_TOKEN_KEY); } catch { /* 무시 */ } };
 
@@ -57,9 +47,7 @@ const ids = [
   'applicationDialog', 'applicationForm', 'applicationDialogTitle', 'applicationDialogDescription',
   'applicationWho', 'applicationFormMessage', 'cancelDialog', 'cancelForm',
   'cancelDialogDescription', 'cancelWho', 'cancelFormMessage', 'resultDialog',
-  'memberGate', 'memberIdentityForm', 'memberName', 'memberBirth', 'memberIdentityMessage', 'memberPinForm',
-  'memberPinGuide', 'memberPinLabel', 'memberPin', 'memberPinConfirmField', 'memberPinConfirm', 'memberPinBackButton',
-  'memberPinMessage', 'memberWho', 'memberLogoutButton', 'myActivitiesButton', 'myActivitiesDialog', 'myActivitiesTitle',
+  'memberGate', 'memberPhoneForm', 'memberPhone', 'memberPhoneMessage', 'memberWho', 'memberLogoutButton', 'myActivitiesButton', 'myActivitiesDialog', 'myActivitiesTitle',
   'myActivitiesMessage', 'myActivitiesSummary', 'myActivitiesList', 'myActivitiesFilters', 'myTree', 'memberTreeChip', 'adminMembersPanel', 'membersUploadToggle', 'membersUploadForm',
   'membersText', 'membersPreview', 'membersUploadCancel', 'membersUploadSubmit', 'membersSearch', 'membersMessage', 'membersBody',
   'rosterDialog', 'rosterTitle', 'rosterDescription', 'rosterMessage', 'rosterContent',
@@ -123,38 +111,11 @@ const apiRequest = async (path, options = {}) => {
 };
 
 // ---------- 부원 로그인 ----------
-const memberLogin = { name: '', birth: '', isNew: false, memberId: null };
-
-const showPinStep = ({ name, isNew, deviceMode }) => {
-  elements.memberPinForm.reset();
-  elements.memberPinMessage.textContent = '';
-  elements.memberPinGuide.textContent = isNew
-    ? `${name}님, 처음이시네요. 앞으로 쓸 PIN 4자리를 정해 주세요.`
-    : deviceMode ? `${name}님, PIN 4자리만 입력해 주세요.` : `${name}님, PIN 4자리를 입력해 주세요.`;
-  elements.memberPinLabel.textContent = isNew ? '새 PIN 4자리' : 'PIN 4자리';
-  elements.memberPinConfirmField.classList.toggle('hidden', !isNew);
-  elements.memberPinConfirm.required = isNew;
-  elements.memberPinBackButton.textContent = deviceMode ? '다른 사람으로 로그인' : '이름 · 생년월일 다시 입력';
-  elements.memberIdentityForm.classList.add('hidden');
-  elements.memberPinForm.classList.remove('hidden');
-};
-
 const showMemberGate = (message = '') => {
   elements.memberView.classList.add('hidden');
   // 임원진 화면을 보고 있으면 그 화면을 그대로 둔다(돌아올 때 로그인 화면이 보임)
   if (elements.adminView.classList.contains('hidden')) elements.memberGate.classList.remove('hidden');
-  const device = readMemberDevice();
-  if (device) {
-    // 전에 이 기기에서 로그인한 사람: 이름 · 생년월일 없이 PIN만
-    Object.assign(memberLogin, { name: device.name, birth: '', isNew: false, memberId: device.memberId });
-    showPinStep({ name: device.name, isNew: false, deviceMode: true });
-    elements.memberPinMessage.textContent = message;
-    return;
-  }
-  memberLogin.memberId = null;
-  elements.memberPinForm.classList.add('hidden');
-  elements.memberIdentityForm.classList.remove('hidden');
-  elements.memberIdentityMessage.textContent = message;
+  elements.memberPhoneMessage.textContent = message;
 };
 
 const showMemberView = () => {
@@ -175,7 +136,7 @@ const memberRequest = async (path, options = {}) => {
   } catch (error) {
     if (error.status === 401 || error.status === 403) {
       clearMemberToken();
-      showMemberGate('PIN이 초기화됐거나 로그인이 끝났어요. 다시 로그인해 주세요.');
+      showMemberGate('로그인이 끝났어요. 전화번호로 다시 로그인해 주세요.');
       throw new Error('다시 로그인해 주세요.');
     }
     throw error;
@@ -318,46 +279,35 @@ const openMyActivities = async () => {
   }
 };
 
-const submitMemberIdentity = async (event) => {
-  event.preventDefault();
-  const button = event.submitter;
-  button.disabled = true; elements.memberIdentityMessage.textContent = '';
+// 010 뒤 8자리만. 숫자 아닌 건 지우고, 8자리가 차면 바로 로그인
+const phoneDigits = () => elements.memberPhone.value.replace(/\D/g, '').slice(0, 8);
+let phoneSubmitting = false;
+const submitMemberPhone = async (event) => {
+  event?.preventDefault();
+  if (phoneSubmitting) return;
+  const digits = phoneDigits();
+  elements.memberPhoneMessage.textContent = '';
+  if (digits.length !== 8) { elements.memberPhoneMessage.textContent = '010 뒤 8자리를 입력해 주세요.'; return; }
+  phoneSubmitting = true;
+  const button = elements.memberPhoneForm.querySelector('button[type="submit"]');
+  button.disabled = true; button.textContent = '확인 중…';
   try {
-    memberLogin.name = elements.memberName.value.trim();
-    memberLogin.birth = elements.memberBirth.value.trim();
-    const data = await apiRequest('/member/login', { method: 'POST', body: JSON.stringify({ name: memberLogin.name, birth: memberLogin.birth }) });
-    memberLogin.isNew = Boolean(data.isNew);
-    memberLogin.memberId = null;
-    showPinStep({ name: data.name, isNew: memberLogin.isNew, deviceMode: false });
-    elements.memberPin.focus();
-  } catch (error) {
-    elements.memberIdentityMessage.textContent = error.message;
-  } finally { button.disabled = false; }
-};
-
-const submitMemberPin = async (event) => {
-  event.preventDefault();
-  const button = event.submitter;
-  const pin = elements.memberPin.value;
-  elements.memberPinMessage.textContent = '';
-  if (!/^\d{4}$/.test(pin)) { elements.memberPinMessage.textContent = 'PIN은 숫자 4자리예요.'; return; }
-  if (memberLogin.isNew && pin !== elements.memberPinConfirm.value) { elements.memberPinMessage.textContent = '두 PIN이 서로 달라요.'; return; }
-  button.disabled = true;
-  try {
-    const body = memberLogin.memberId
-      ? { memberId: memberLogin.memberId, pin }
-      : { name: memberLogin.name, birth: memberLogin.birth, pin };
-    const data = await apiRequest('/member/login', { method: 'POST', body: JSON.stringify(body) });
+    const data = await apiRequest('/member/login', { method: 'POST', body: JSON.stringify({ phone: `010${digits}` }) });
     saveMemberToken(data.token);
-    saveMemberDevice(data.memberId, data.name);
-    memberLogin.birth = '';
-    elements.memberIdentityForm.reset(); elements.memberPinForm.reset();
+    elements.memberPhoneForm.reset();
     showMemberView();
     showToast(`${data.name}님, 반가워요!`);
   } catch (error) {
-    if (error.data?.needsIdentity) { clearMemberDevice(); showMemberGate(error.message); return; }
-    elements.memberPinMessage.textContent = error.message;
-  } finally { button.disabled = false; }
+    elements.memberPhoneMessage.textContent = error.message;
+    elements.memberPhone.select();
+  } finally { phoneSubmitting = false; button.disabled = false; button.textContent = '로그인'; }
+};
+const onPhoneInput = () => {
+  const digits = phoneDigits();
+  // 1234-5678 처럼 보이게(입력은 숫자만)
+  const pretty = digits.length > 4 ? `${digits.slice(0, 4)}-${digits.slice(4)}` : digits;
+  if (elements.memberPhone.value !== pretty) elements.memberPhone.value = pretty;
+  if (digits.length === 8) submitMemberPhone();
 };
 
 const showAdminLogin = (message = '') => {
@@ -1123,31 +1073,30 @@ const submitActivityDelete = async (event) => {
 
 // ---------- 임원진: 부원 명단 ----------
 const membersState = { list: [], rows: [] };
-const thisYear = () => new Date().getFullYear();
-const parseBirthText = (value) => {
-  const raw = String(value || '').trim();
-  let m = raw.match(/^(\d{4})[-./\s](\d{1,2})[-./\s](\d{1,2})\.?$/) || raw.match(/^(\d{4})(\d{2})(\d{2})$/);
-  let y; let mo; let d;
-  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
-  else if ((m = raw.match(/^(\d{2})(\d{2})(\d{2})$/))) { const yy = +m[1]; y = yy + 2000 > thisYear() ? 1900 + yy : 2000 + yy; mo = +m[2]; d = +m[3]; }
-  else return null;
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  if (y < 1900 || y > thisYear() || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
-  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+// 010-1234-5678 · 01012345678 · 1234 5678 · 12345678 → '01012345678' (서버와 같은 규칙)
+const normalizePhoneText = (value) => {
+  let digits = String(value || '').replace(/\D/g, '');
+  if (digits.startsWith('82')) digits = `0${digits.slice(2)}`;
+  if (digits.length === 8) digits = `010${digits}`;
+  return /^01[016789]\d{7,8}$/.test(digits) ? digits : null;
 };
 const parseMembersText = (text) => {
   const rows = []; const errors = [];
   String(text || '').split(/\r?\n/).forEach((line, index) => {
     const t = line.trim(); if (!t) return;
     let parts = t.split(/\t|,/).map((x) => x.trim()).filter(Boolean);
-    if (parts.length === 1) { const w = t.split(/\s+/); parts = w.length >= 2 ? [w.slice(0, -1).join(' '), w.at(-1)] : w; }
+    if (parts.length === 1) { const m = t.match(/^(.*?)\s+([+\d][\d\s-]*)$/); parts = m ? [m[1], m[2]] : [t]; }
     if (index === 0 && parts[0] === '이름') return;
     const name = (parts[0] || '').normalize('NFKC').trim().replace(/\s+/g, ' ');
-    const birth = parseBirthText(parts[1]);
+    const phone = normalizePhoneText(parts[1]);
     if (name.length < 2 || name.length > 30) errors.push(`${index + 1}번째 줄 "${t}": 이름을 확인해 주세요`);
-    else if (!birth) errors.push(`${index + 1}번째 줄 "${t}": 생년월일을 읽을 수 없어요`);
-    else rows.push({ name, birth });
+    else if (!phone) errors.push(`${index + 1}번째 줄 "${t}": 전화번호를 읽을 수 없어요`);
+    else rows.push({ name, phone });
   });
+  const seen = new Map();
+  rows.forEach((r) => seen.set(r.phone, (seen.get(r.phone) || 0) + 1));
+  const dup = [...seen.values()].filter((n) => n > 1).length;
+  if (dup) errors.push(`같은 번호가 두 번 이상 있는 경우 ${dup}건: 한 명만 올라가요`);
   return { rows, errors };
 };
 const renderMembersPreview = () => {
@@ -1163,15 +1112,14 @@ const formatShortDate = (value) => (value ? new Intl.DateTimeFormat('ko-KR', { y
 const renderMembers = () => {
   const q = elements.membersSearch.value.trim();
   const list = q ? membersState.list.filter((m) => m.name.includes(q)) : membersState.list;
-  const withPin = membersState.list.filter((m) => m.hasPin).length;
+  const loggedIn = membersState.list.filter((m) => m.lastLoginAt).length;
   elements.membersMessage.textContent = membersState.list.length
-    ? `전체 ${membersState.list.length}명 · 로그인 시작한 사람 ${withPin}명${q ? ` · 찾은 사람 ${list.length}명` : ''}`
+    ? `전체 ${membersState.list.length}명 · 로그인해 본 사람 ${loggedIn}명${q ? ` · 찾은 사람 ${list.length}명` : ''}`
     : '아직 명단이 없어요. [명단 올리기]로 시작해 주세요.';
   elements.membersBody.innerHTML = list.map((m) => `<tr>
-    <td>${escapeHtml(m.name)}</td><td>${m.birthYear ? `${m.birthYear}년생` : '-'}</td>
-    <td>${m.hasPin ? '<span class="pill ok">설정함</span>' : '<span class="pill">아직</span>'}</td>
+    <td>${escapeHtml(m.name)}</td><td>${m.phoneLast4 ? `010-****-${escapeHtml(m.phoneLast4)}` : '-'}</td>
     <td>${formatShortDate(m.lastLoginAt)}</td>
-    <td class="members-actions"><button class="secondary-button small" type="button" data-pin-reset="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}" ${m.hasPin ? '' : 'disabled'}>PIN 초기화</button><button class="danger-button small" type="button" data-member-remove="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}">명단에서 빼기</button></td>
+    <td class="members-actions"><button class="secondary-button small" type="button" data-force-logout="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}" ${m.lastLoginAt ? '' : 'disabled'}>로그인 끊기</button><button class="danger-button small" type="button" data-member-remove="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}">명단에서 빼기</button></td>
   </tr>`).join('');
 };
 const loadMembers = async () => {
@@ -1307,9 +1255,8 @@ elements.adminActivityFilter.addEventListener('change', loadAdminApplications);
 elements.adminStatusFilter.addEventListener('change', loadAdminApplications);
 elements.adminRoleFilter.addEventListener('change', loadAdminApplications);
 elements.adminChangePasswordButton.addEventListener('click', openChangePassword);
-elements.memberIdentityForm.addEventListener('submit', submitMemberIdentity);
-elements.memberPinForm.addEventListener('submit', submitMemberPin);
-elements.memberPinBackButton.addEventListener('click', () => { if (memberLogin.memberId) clearMemberDevice(); memberLogin.memberId = null; showMemberGate(); });
+elements.memberPhoneForm.addEventListener('submit', submitMemberPhone);
+elements.memberPhone.addEventListener('input', onPhoneInput);
 elements.myActivitiesButton.addEventListener('click', openMyActivities);
 elements.myActivitiesFilters.addEventListener('click', (event) => { const f = event.target.closest('[data-my-filter]')?.dataset.myFilter; if (f) { myState.filter = f; renderMyActivities(); } });
 elements.memberLogoutButton.addEventListener('click', () => { clearMemberToken(); state.activities = []; elements.activityList.innerHTML = ''; showMemberGate(); showToast('로그아웃했어요.'); });
@@ -1319,11 +1266,11 @@ elements.membersText.addEventListener('input', renderMembersPreview);
 elements.membersUploadForm.addEventListener('submit', submitMembersUpload);
 elements.membersSearch.addEventListener('input', renderMembers);
 elements.membersBody.addEventListener('click', async (event) => {
-  const resetBtn = event.target.closest('[data-pin-reset]');
+  const resetBtn = event.target.closest('[data-force-logout]');
   const removeBtn = event.target.closest('[data-member-remove]');
   try {
-    if (resetBtn && window.confirm(`${resetBtn.dataset.name}님 PIN을 초기화할까요? 그 사람은 다음 로그인 때 PIN을 새로 정해요.`)) {
-      const data = await adminRequest(`/admin/members/${resetBtn.dataset.pinReset}/pin-reset`, { method: 'POST', body: '{}' });
+    if (resetBtn && window.confirm(`${resetBtn.dataset.name}님 기기의 로그인을 모두 끊을까요? 폰을 잃어버렸을 때 써요. 본인은 번호로 다시 로그인하면 돼요.`)) {
+      const data = await adminRequest(`/admin/members/${resetBtn.dataset.forceLogout}/logout`, { method: 'POST', body: '{}' });
       showToast(data.message); await loadMembers();
     }
     if (removeBtn && window.confirm(`${removeBtn.dataset.name}님을 명단에서 뺄까요? 그 사람은 바로 로그아웃돼요. 신청 기록은 남아요.`)) {

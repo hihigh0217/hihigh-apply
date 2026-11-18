@@ -1,23 +1,25 @@
-// 부원 로그인 (명단 + 이름 · 생년월일 + PIN 4자리) 과 임원진 명단 관리
-// - POST /member/login                       { name, birth, pin? }  → { needsPin, isNew } 또는 { token, name }
-// - GET  /admin/members                      (임원진)                → 명단
-// - POST /admin/members                      (임원진) { rows: [{ name, birth }] } → 추가 결과
-// - DELETE /admin/members/{memberId}         (임원진)                → 명단에서 삭제(그 기기 로그인도 끊김)
-// - POST /admin/members/{memberId}/pin-reset (임원진)                → PIN 초기화
+// 부원 로그인 (명단 = 이름 + 전화번호, 로그인 = 전화번호만) 과 임원진 명단 관리
+// - POST   /admin/... 는 임원진(ClubAdminAuthorizer)만
+// - POST   /member/login                         { phone }               → { token, name }
+// - GET    /admin/members                        (임원진)                 → 명단
+// - POST   /admin/members                        (임원진) { rows: [{ name, phone }] } → 추가 결과
+// - DELETE /admin/members/{memberId}             (임원진)                 → 명단에서 삭제(그 사람 로그인도 끊김)
+// - POST   /admin/members/{memberId}/logout      (임원진)                 → 그 사람 기기 로그인 끊기(폰 분실 등)
 // - memberAuthorizerHandler: 부원 화면 API 권한 확인
-// 생년월일은 원문을 저장하지 않는다. memberId = HMAC(서버 비밀, 이름|생년월일) 로만 쓴다.
+// 전화번호는 원문을 저장하지 않는다. memberId = HMAC(서버 비밀, 전화번호), 화면 표시는 뒤 4자리만.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import {
   DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, ScanCommand, UpdateCommand
 } from '@aws-sdk/lib-dynamodb';
-import { createStore as createSettingsStore, hashPassword, passwordMatches } from './admin-auth.mjs';
+import { createStore as createSettingsStore } from './admin-auth.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
 export const MEMBER_KEY = 'MEMBER_KEY';
 export const MEMBER_SESSION_DAYS = 180;
-export const MEMBER_MAX_FAILURES = 5;
+// 전화번호만으로 로그인하므로, 남의 번호를 막 넣어보는 걸 막기 위해 같은 곳(IP)에서 틀린 횟수를 센다
+export const MEMBER_MAX_FAILURES = 15;
 export const MEMBER_LOCK_MINUTES = 10;
 export const MAX_ROWS_PER_UPLOAD = 500;
 
@@ -31,33 +33,17 @@ const jsonResponse = (statusCode, body) => ({
 // 신청 · 취소(application.mjs, cancellation.mjs)와 똑같은 규칙
 export const normalizeMemberName = (value) => String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ');
 
-const isRealDate = (y, m, d) => {
-  const date = new Date(Date.UTC(y, m - 1, d));
-  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+// 010-1234-5678 · 01012345678 · 1234 5678 · 12345678(8자리면 010 붙임) · +82 10-1234-5678 → '01012345678'
+export const normalizePhone = (value) => {
+  let digits = String(value ?? '').replace(/\D/g, '');
+  if (digits.startsWith('82')) digits = `0${digits.slice(2)}`;
+  if (digits.length === 8) digits = `010${digits}`;
+  return /^01[016789]\d{7,8}$/.test(digits) ? digits : null;
 };
 
-// 990101 · 19990101 · 1999-01-01 · 1999.1.1 · 1999/01/01 → '1999-01-01'
-export const parseBirth = (value, thisYear = new Date().getUTCFullYear()) => {
-  const raw = String(value ?? '').trim();
-  let y; let m; let d;
-  let match = raw.match(/^(\d{4})[-./\s](\d{1,2})[-./\s](\d{1,2})\.?$/);
-  if (match) { [, y, m, d] = match.map(Number); }
-  else if ((match = raw.match(/^(\d{4})(\d{2})(\d{2})$/))) { [, y, m, d] = match.map(Number); }
-  else if ((match = raw.match(/^(\d{2})(\d{2})(\d{2})$/))) {
-    const yy = Number(match[1]);
-    y = yy + 2000 > thisYear ? 1900 + yy : 2000 + yy;
-    m = Number(match[2]); d = Number(match[3]);
-  } else return null;
-  if (y < 1900 || y > thisYear || !isRealDate(y, m, d)) return null;
-  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-};
+export const phoneLast4 = (phone) => phone.slice(-4);
 
-export const isValidPin = (value) => typeof value === 'string' && /^\d{4}$/.test(value);
-
-export const memberIdFor = (name, birthIso, key) => createHmac('sha256', key)
-  .update(`${normalizeMemberName(name).toLocaleLowerCase('ko-KR')}|${birthIso}`)
-  .digest('hex')
-  .slice(0, 32);
+export const memberIdFor = (phone, key) => createHmac('sha256', key).update(`phone|${phone}`).digest('hex').slice(0, 32);
 
 // 신청 · 취소에 쓰는 이 부원만의 비밀값(사용자가 입력하지 않음). 동명이인도 서로 다른 값이 된다.
 export const memberSecretFor = (memberId, key) => `m:${createHmac('sha256', key).update(`secret|${memberId}`).digest('hex').slice(0, 32)}`;
@@ -80,28 +66,29 @@ export const verifyMemberToken = (token, key, now = Date.now()) => {
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   try {
     const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
-    if (p.t !== 'm' || typeof p.id !== 'string' || typeof p.pv !== 'number' || typeof p.exp !== 'number' || p.exp <= now) return null;
+    if (p.t !== 'm' || typeof p.id !== 'string' || typeof p.lv !== 'number' || typeof p.exp !== 'number' || p.exp <= now) return null;
     return p;
   } catch { return null; }
 };
 
 // 엑셀에서 복사한 두 칸(탭) · 쉼표 · 공백 구분 모두 받는다. 첫 줄이 '이름'이면 제목줄로 보고 건너뛴다.
-export const parseRosterText = (text, thisYear) => {
+export const parseRosterText = (text) => {
   const rows = []; const errors = [];
   String(text ?? '').split(/\r?\n/).forEach((line, index) => {
     const trimmed = line.trim();
     if (!trimmed) return;
     let parts = trimmed.split(/\t|,/).map((p) => p.trim()).filter(Boolean);
     if (parts.length === 1) {
-      const words = trimmed.split(/\s+/);
-      parts = words.length >= 2 ? [words.slice(0, -1).join(' '), words.at(-1)] : words;
+      // "김성현 010 1234 5678" 처럼 공백만 있으면: 숫자가 시작되는 곳부터 전화번호
+      const m = trimmed.match(/^(.*?)\s+([+\d][\d\s-]*)$/);
+      parts = m ? [m[1], m[2]] : [trimmed];
     }
     if (index === 0 && /^이름$/.test(parts[0])) return;
     const name = normalizeMemberName(parts[0]);
-    const birth = parseBirth(parts[1], thisYear);
+    const phone = normalizePhone(parts[1]);
     if (name.length < 2 || name.length > 30) errors.push({ line: index + 1, text: trimmed, reason: '이름은 2~30자' });
-    else if (!birth) errors.push({ line: index + 1, text: trimmed, reason: '생년월일을 읽을 수 없어요' });
-    else rows.push({ name, birth });
+    else if (!phone) errors.push({ line: index + 1, text: trimmed, reason: '전화번호를 읽을 수 없어요' });
+    else rows.push({ name, phone });
   });
   return { rows, errors };
 };
@@ -125,6 +112,9 @@ export const createMemberStore = (
   settings = createSettingsStore(client)
 ) => ({
   getMemberKey: () => settings.getSecret(MEMBER_KEY),
+  // 같은 곳(IP)에서 틀린 횟수: 임원진 로그인과 같은 설정 표를 쓰되 열쇠 이름을 나눈다
+  getFailures: (ip) => settings.getFailures(`member:${ip}`),
+  addFailure: (ip) => settings.addFailure(`member:${ip}`),
   async get(memberId) {
     const r = await client.send(new GetCommand({ TableName: membersTable, Key: { memberId }, ConsistentRead: true }));
     return r.Item || null;
@@ -134,14 +124,14 @@ export const createMemberStore = (
     do {
       const r = await client.send(new ScanCommand({
         TableName: membersTable, ExclusiveStartKey: start,
-        ProjectionExpression: 'memberId, #n, birthYear, pinHash, createdAt, lastLoginAt',
+        ProjectionExpression: 'memberId, #n, phoneLast4, createdAt, lastLoginAt',
         ExpressionAttributeNames: { '#n': 'name' }
       }));
       items.push(...(r.Items || [])); start = r.LastEvaluatedKey;
     } while (start);
     return items;
   },
-  // 이미 있는 사람은 건드리지 않는다(PIN 보존). 새로 넣었으면 true
+  // 같은 번호가 이미 있으면 건드리지 않는다. 새로 넣었으면 true
   async addIfMissing(item) {
     try {
       await client.send(new PutCommand({ TableName: membersTable, Item: item, ConditionExpression: 'attribute_not_exists(memberId)' }));
@@ -154,29 +144,14 @@ export const createMemberStore = (
   async remove(memberId) {
     await client.send(new DeleteCommand({ TableName: membersTable, Key: { memberId } }));
   },
-  // hash는 hashPassword() 결과 그대로 { passwordSalt, passwordHash }
-  async setPin(memberId, { passwordSalt: pinSalt, passwordHash: pinHash }, { onlyIfEmpty }) {
-    if (!pinSalt || !pinHash) throw new Error('setPin: hash missing');
-    try {
-      await client.send(new UpdateCommand({
-        TableName: membersTable, Key: { memberId },
-        UpdateExpression: 'SET pinSalt = :s, pinHash = :h, failCount = :z, lastLoginAt = :t',
-        ConditionExpression: onlyIfEmpty ? 'attribute_exists(memberId) AND attribute_not_exists(pinHash)' : 'attribute_exists(memberId)',
-        ExpressionAttributeValues: { ':s': pinSalt, ':h': pinHash, ':z': 0, ':t': new Date().toISOString() }
-      }));
-      return true;
-    } catch (error) {
-      if (error?.name === 'ConditionalCheckFailedException') return false;
-      throw error;
-    }
-  },
-  async resetPin(memberId) {
+  // loginVersion을 올리면 그 전에 받은 로그인은 모두 무효
+  async forceLogout(memberId) {
     try {
       const r = await client.send(new UpdateCommand({
         TableName: membersTable, Key: { memberId },
-        UpdateExpression: 'REMOVE pinSalt, pinHash, lockedUntil SET failCount = :z ADD pinVersion :one',
+        UpdateExpression: 'ADD loginVersion :one',
         ConditionExpression: 'attribute_exists(memberId)',
-        ExpressionAttributeValues: { ':z': 0, ':one': 1 },
+        ExpressionAttributeValues: { ':one': 1 },
         ReturnValues: 'ALL_NEW'
       }));
       return r.Attributes;
@@ -185,27 +160,19 @@ export const createMemberStore = (
       throw error;
     }
   },
-  async recordFailure(memberId, failCount, lockedUntil) {
-    await client.send(new UpdateCommand({
-      TableName: membersTable, Key: { memberId },
-      UpdateExpression: lockedUntil ? 'SET failCount = :c, lockedUntil = :l' : 'SET failCount = :c',
-      ConditionExpression: 'attribute_exists(memberId)',
-      ExpressionAttributeValues: lockedUntil ? { ':c': failCount, ':l': lockedUntil } : { ':c': failCount }
-    })).catch(() => {});
-  },
   async recordLogin(memberId) {
     await client.send(new UpdateCommand({
       TableName: membersTable, Key: { memberId },
-      UpdateExpression: 'SET failCount = :z, lastLoginAt = :t REMOVE lockedUntil',
+      UpdateExpression: 'SET lastLoginAt = :t',
       ConditionExpression: 'attribute_exists(memberId)',
-      ExpressionAttributeValues: { ':z': 0, ':t': new Date().toISOString() }
+      ExpressionAttributeValues: { ':t': new Date().toISOString() }
     })).catch(() => {});
   }
 });
 
 const issueMemberToken = (member, key, now = Date.now()) => {
   const exp = now + MEMBER_SESSION_DAYS * 24 * 60 * 60 * 1000;
-  return { token: signMemberToken({ id: member.memberId, n: member.name, pv: member.pinVersion || 1, exp }, key), name: member.name, memberId: member.memberId };
+  return { token: signMemberToken({ id: member.memberId, n: member.name, lv: member.loginVersion || 1, exp }, key), name: member.name };
 };
 
 // ---------- API ----------
@@ -216,42 +183,17 @@ export const createHandler = (store = createMemberStore(), clock = () => Date.no
 
   try {
     if (route === 'POST /member/login') {
+      const ip = event.requestContext?.identity?.sourceIp || 'unknown';
+      if (await store.getFailures(ip) >= MEMBER_MAX_FAILURES) {
+        return jsonResponse(429, { message: `여러 번 틀려서 ${MEMBER_LOCK_MINUTES}분 동안 잠겼어요. 잠시 후 다시 해 주세요.` });
+      }
+      const phone = normalizePhone(body.phone);
+      if (!phone) return jsonResponse(400, { message: '전화번호 010 뒤 8자리를 확인해 주세요.' });
       const key = await store.getMemberKey();
-      let member;
-      if (body.memberId !== undefined) {
-        // 이 기기에서 전에 로그인한 사람: 기기에 기억한 부원 번호 + PIN만으로 로그인
-        if (typeof body.memberId !== 'string' || !/^[a-f0-9]{32}$/.test(body.memberId)) return jsonResponse(400, { message: '이름 · 생년월일로 다시 로그인해 주세요.', needsIdentity: true });
-        member = await store.get(body.memberId);
-        if (!member || !member.pinHash) {
-          return jsonResponse(404, { message: '이 기기의 로그인 기억이 더 이상 맞지 않아요. 이름 · 생년월일로 다시 로그인해 주세요.', needsIdentity: true });
-        }
-      } else {
-        const name = normalizeMemberName(body.name);
-        const birth = parseBirth(body.birth);
-        if (name.length < 2 || !birth) return jsonResponse(400, { message: '이름과 생년월일(예: 050314)을 확인해 주세요.' });
-        member = await store.get(memberIdFor(name, birth, key));
-        if (!member) return jsonResponse(404, { message: '명단에서 찾지 못했어요. 이름 · 생년월일을 확인하거나 임원진에게 물어봐 주세요.' });
-      }
-      if (member.lockedUntil && member.lockedUntil > clock()) {
-        return jsonResponse(429, { message: `PIN을 여러 번 틀려서 ${MEMBER_LOCK_MINUTES}분 동안 잠겼어요. 잠시 후 다시 해 주세요.` });
-      }
-
-      const pin = body.pin === undefined || body.pin === null || body.pin === '' ? null : String(body.pin);
-      if (!member.pinHash) {
-        if (pin === null) return jsonResponse(200, { needsPin: true, isNew: true, name: member.name });
-        if (!isValidPin(pin)) return jsonResponse(400, { message: 'PIN은 숫자 4자리로 정해 주세요.' });
-        if (!(await store.setPin(member.memberId, hashPassword(pin), { onlyIfEmpty: true }))) {
-          return jsonResponse(409, { message: '방금 다른 기기에서 PIN을 정했어요. 그 PIN으로 로그인해 주세요.' });
-        }
-        return jsonResponse(200, issueMemberToken(member, key, clock()));
-      }
-
-      if (pin === null) return jsonResponse(200, { needsPin: true, isNew: false, name: member.name });
-      if (!passwordMatches(pin, { passwordSalt: member.pinSalt, passwordHash: member.pinHash })) {
-        const failCount = (member.failCount || 0) + 1;
-        const lock = failCount >= MEMBER_MAX_FAILURES ? clock() + MEMBER_LOCK_MINUTES * 60 * 1000 : null;
-        await store.recordFailure(member.memberId, lock ? 0 : failCount, lock);
-        return jsonResponse(401, { message: lock ? `PIN을 여러 번 틀려서 ${MEMBER_LOCK_MINUTES}분 동안 잠겼어요.` : `PIN이 맞지 않아요. (${failCount}/${MEMBER_MAX_FAILURES})` });
+      const member = await store.get(memberIdFor(phone, key));
+      if (!member) {
+        await store.addFailure(ip);
+        return jsonResponse(404, { message: '명단에서 찾지 못했어요. 번호를 확인하거나 임원진에게 물어봐 주세요.' });
       }
       await store.recordLogin(member.memberId);
       return jsonResponse(200, issueMemberToken(member, key, clock()));
@@ -263,8 +205,8 @@ export const createHandler = (store = createMemberStore(), clock = () => Date.no
 
     if (route === 'GET /admin/members') {
       const members = (await store.list())
-        .map((m) => ({ memberId: m.memberId, name: m.name, birthYear: m.birthYear, hasPin: Boolean(m.pinHash), createdAt: m.createdAt, lastLoginAt: m.lastLoginAt || null }))
-        .sort((a, b) => a.name.localeCompare(b.name, 'ko-KR') || String(a.birthYear).localeCompare(String(b.birthYear)));
+        .map((m) => ({ memberId: m.memberId, name: m.name, phoneLast4: m.phoneLast4 || '', createdAt: m.createdAt, lastLoginAt: m.lastLoginAt || null }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'ko-KR') || a.phoneLast4.localeCompare(b.phoneLast4));
       return jsonResponse(200, { members });
     }
 
@@ -279,12 +221,12 @@ export const createHandler = (store = createMemberStore(), clock = () => Date.no
       const seen = new Set();
       rows.forEach((row, i) => {
         const name = normalizeMemberName(row?.name);
-        const birth = parseBirth(row?.birth);
-        if (name.length < 2 || name.length > 30 || !birth) { result.invalid.push({ index: i, name: String(row?.name ?? '') }); return; }
-        const memberId = memberIdFor(name, birth, key);
+        const phone = normalizePhone(row?.phone);
+        if (name.length < 2 || name.length > 30 || !phone) { result.invalid.push({ index: i, name: String(row?.name ?? '') }); return; }
+        const memberId = memberIdFor(phone, key);
         if (seen.has(memberId)) { result.existing += 1; return; }
         seen.add(memberId);
-        valid.push({ memberId, name, normalizedName: name.toLocaleLowerCase('ko-KR'), birthYear: Number(birth.slice(0, 4)), pinVersion: 1, failCount: 0, createdAt, createdBy: adminName });
+        valid.push({ memberId, name, normalizedName: name.toLocaleLowerCase('ko-KR'), phoneLast4: phoneLast4(phone), loginVersion: 1, createdAt, createdBy: adminName });
       });
       for (let i = 0; i < valid.length; i += 20) {
         const done = await Promise.all(valid.slice(i, i + 20).map((item) => store.addIfMissing(item)));
@@ -303,11 +245,11 @@ export const createHandler = (store = createMemberStore(), clock = () => Date.no
       return jsonResponse(200, { message: '명단에서 뺐어요.' });
     }
 
-    if (route === 'POST /admin/members/{memberId}/pin-reset') {
-      const updated = await store.resetPin(memberId);
+    if (route === 'POST /admin/members/{memberId}/logout') {
+      const updated = await store.forceLogout(memberId);
       if (!updated) return jsonResponse(404, { message: '명단에 없는 부원이에요.' });
-      console.log(JSON.stringify({ event: 'member_pin_reset', by: adminName, memberId }));
-      return jsonResponse(200, { message: `${updated.name}님 PIN을 초기화했어요. 다음 로그인 때 새로 정해요.` });
+      console.log(JSON.stringify({ event: 'member_force_logout', by: adminName, memberId }));
+      return jsonResponse(200, { message: `${updated.name}님 기기의 로그인을 모두 끊었어요.` });
     }
 
     return jsonResponse(404, { message: '없는 주소예요.' });
@@ -323,8 +265,8 @@ export const createMemberAuthorizer = (store = createMemberStore()) => async (ev
   const payload = verifyMemberToken(headerValue(event?.headers, 'Authorization'), key);
   if (!payload) throw new Error('Unauthorized');
   const member = await store.get(payload.id);
-  // 명단에서 빠졌거나 PIN이 초기화되면(pinVersion 증가) 그 전 로그인은 무효
-  if (!member || (member.pinVersion || 1) !== payload.pv || !member.pinHash) throw new Error('Unauthorized');
+  // 명단에서 빠졌거나 임원진이 로그인을 끊으면(loginVersion 증가) 그 전 로그인은 무효
+  if (!member || (member.loginVersion || 1) !== payload.lv) throw new Error('Unauthorized');
   return {
     principalId: `member-${member.memberId}`,
     policyDocument: { Version: '2012-10-17', Statement: [{ Action: 'execute-api:Invoke', Effect: 'Allow', Resource: event.methodArn }] },

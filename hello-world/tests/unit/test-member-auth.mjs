@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  createHandler, createMemberAuthorizer, memberIdFor, memberSecretFor, parseBirth, parseRosterText,
+  createHandler, createMemberAuthorizer, createMemberStore, memberIdFor, memberSecretFor, normalizePhone, parseRosterText,
   signMemberToken, verifyMemberToken, MEMBER_MAX_FAILURES
 } from '../../member-auth.mjs';
 import { signToken } from '../../admin-auth.mjs';
@@ -10,136 +10,111 @@ import { memberFromEvent } from '../../member-context.mjs';
 const KEY = 'a'.repeat(64);
 const memoryStore = () => {
   const s = {
-    members: new Map(),
+    members: new Map(), failures: new Map(),
     async getMemberKey() { return KEY; },
+    async getFailures(ip) { return s.failures.get(ip) || 0; },
+    async addFailure(ip) { s.failures.set(ip, (s.failures.get(ip) || 0) + 1); },
     async get(id) { return s.members.get(id) || null; },
     async list() { return [...s.members.values()]; },
     async addIfMissing(item) { if (s.members.has(item.memberId)) return false; s.members.set(item.memberId, { ...item }); return true; },
     async remove(id) { s.members.delete(id); },
-    async setPin(id, hash, { onlyIfEmpty }) { const m = s.members.get(id); if (!m || (onlyIfEmpty && m.pinHash)) return false; m.pinSalt = hash.passwordSalt; m.pinHash = hash.passwordHash; return true; },
-    async resetPin(id) { const m = s.members.get(id); if (!m) return null; delete m.pinHash; delete m.pinSalt; m.pinVersion = (m.pinVersion || 1) + 1; return m; },
-    async recordFailure(id, c, l) { const m = s.members.get(id); m.failCount = c; if (l) m.lockedUntil = l; },
-    async recordLogin(id) { const m = s.members.get(id); m.failCount = 0; delete m.lockedUntil; }
+    async forceLogout(id) { const m = s.members.get(id); if (!m) return null; m.loginVersion = (m.loginVersion || 1) + 1; return m; },
+    async recordLogin(id) { const m = s.members.get(id); if (m) m.lastLoginAt = 'now'; }
   };
   return s;
 };
-const ev = (method, resource, body, extra = {}) => ({ httpMethod: method, resource, body: JSON.stringify(body ?? {}), ...extra });
+const ev = (method, resource, body, extra = {}) => ({ httpMethod: method, resource, body: JSON.stringify(body ?? {}), requestContext: { identity: { sourceIp: '1.1.1.1' } }, ...extra });
 const asAdmin = { requestContext: { authorizer: { adminName: '회장' } } };
 
-test('생년월일 여러 형식', () => {
-  assert.equal(parseBirth('050314', 2026), '2005-03-14');
-  assert.equal(parseBirth('990101', 2026), '1999-01-01');
-  assert.equal(parseBirth('19990101', 2026), '1999-01-01');
-  assert.equal(parseBirth('1999.1.1', 2026), '1999-01-01');
-  assert.equal(parseBirth('2005-02-30', 2026), null);
-  assert.equal(parseBirth('abc', 2026), null);
+test('전화번호 여러 형식 → 01012345678', () => {
+  for (const v of ['010-1234-5678', '01012345678', '1234-5678', '12345678', '010 1234 5678', '+82 10-1234-5678']) {
+    assert.equal(normalizePhone(v), '01012345678', v);
+  }
+  assert.equal(normalizePhone('1234567'), null);
+  assert.equal(normalizePhone('02-123-4567'), null);
+  assert.equal(normalizePhone(''), null);
 });
 
 test('명단 붙여넣기: 탭 · 쉼표 · 공백, 제목줄 건너뛰기, 오류 줄 표시', () => {
-  const { rows, errors } = parseRosterText('이름\t생년월일\n김성현\t2005-03-14\n이하늘, 040822\n박 민수 20060105\n최\t050101\n정다은\t05-13-01', 2026);
-  assert.deepEqual(rows.map((r) => r.name), ['김성현', '이하늘', '박 민수']);
+  const { rows, errors } = parseRosterText('이름\t전화번호\n김성현\t010-1234-5678\n이하늘, 01098765432\n박 민수 010 5555 6666\n최\t01011112222\n정다은\t02-123-4567');
+  assert.deepEqual(rows.map((r) => [r.name, r.phone]), [['김성현', '01012345678'], ['이하늘', '01098765432'], ['박 민수', '01055556666']]);
   assert.equal(errors.length, 2);
 });
 
-test('memberId는 생년월일 원문 없이 같은 사람이면 항상 같고, 동명이인은 다름', () => {
-  assert.equal(memberIdFor('김성현', '2005-03-14', KEY), memberIdFor(' 김성현 ', '2005-03-14', KEY));
-  assert.notEqual(memberIdFor('김성현', '2005-03-14', KEY), memberIdFor('김성현', '2004-03-14', KEY));
-  assert.match(memberIdFor('김성현', '2005-03-14', KEY), /^[a-f0-9]{32}$/);
+test('memberId는 번호 원문 없이 같은 번호면 항상 같고, 번호가 다르면 다름', () => {
+  assert.equal(memberIdFor('01012345678', KEY), memberIdFor(normalizePhone('010-1234-5678'), KEY));
+  assert.notEqual(memberIdFor('01012345678', KEY), memberIdFor('01012345679', KEY));
+  assert.match(memberIdFor('01012345678', KEY), /^[a-f0-9]{32}$/);
 });
 
 test('임원진 토큰은 부원 토큰으로 통하지 않음', () => {
   const adminLike = signToken({ n: '회장', v: 1, exp: Date.now() + 1e6 }, KEY);
   assert.equal(verifyMemberToken(adminLike, KEY), null);
-  const t = signMemberToken({ id: 'x'.repeat(32), n: '김성현', pv: 1, exp: Date.now() + 1e6 }, KEY);
+  const t = signMemberToken({ id: 'x'.repeat(32), n: '김성현', lv: 1, exp: Date.now() + 1e6 }, KEY);
   assert.equal(verifyMemberToken(t, KEY).n, '김성현');
 });
 
-test('명단 올리기 → 처음 로그인 PIN 정하기 → 다음엔 PIN 확인', async () => {
+test('명단 올리기 → 전화번호 8자리만으로 바로 로그인', async () => {
   const store = memoryStore(); const h = createHandler(store);
-  const up = JSON.parse((await h(ev('POST', '/admin/members', { rows: [{ name: '김성현', birth: '050314' }, { name: '김성현', birth: '2005-03-14' }, { name: '이하늘', birth: '040822' }, { name: 'x', birth: '1' }] }, asAdmin))).body);
+  const up = JSON.parse((await h(ev('POST', '/admin/members', { rows: [{ name: '김성현', phone: '010-1234-5678' }, { name: '김성현 중복', phone: '01012345678' }, { name: '이하늘', phone: '01098765432' }, { name: 'x', phone: '1' }] }, asAdmin))).body);
   assert.deepEqual([up.added, up.existing, up.invalid.length], [2, 1, 1]);
 
-  const first = JSON.parse((await h(ev('POST', '/member/login', { name: '김성현', birth: '050314' }))).body);
-  assert.deepEqual([first.needsPin, first.isNew], [true, true]);
-  assert.equal((await h(ev('POST', '/member/login', { name: '김성현', birth: '050314', pin: '12a4' }))).statusCode, 400);
-  const set = JSON.parse((await h(ev('POST', '/member/login', { name: '김성현', birth: '050314', pin: '1234' }))).body);
-  assert.ok(set.token);
-
-  const again = JSON.parse((await h(ev('POST', '/member/login', { name: '김성현', birth: '050314' }))).body);
-  assert.deepEqual([again.needsPin, again.isNew], [true, false]);
-  assert.equal((await h(ev('POST', '/member/login', { name: '김성현', birth: '050314', pin: '9999' }))).statusCode, 401);
-  assert.equal((await h(ev('POST', '/member/login', { name: '김성현', birth: '050314', pin: '1234' }))).statusCode, 200);
+  const res = await h(ev('POST', '/member/login', { phone: '12345678' }));
+  assert.equal(res.statusCode, 200);
+  const body = JSON.parse(res.body);
+  assert.ok(body.token);
+  assert.equal(body.name, '김성현');
+  assert.equal((await h(ev('POST', '/member/login', { phone: '1234' }))).statusCode, 400);
 });
 
-test('명단에 없으면 404, 임원진 아니면 명단 API 거절', async () => {
+test('명단에 없는 번호는 404, 같은 곳에서 많이 틀리면 잠김', async () => {
+  const store = memoryStore(); const h = createHandler(store);
+  await h(ev('POST', '/admin/members', { rows: [{ name: '김성현', phone: '01012345678' }] }, asAdmin));
+  assert.equal((await h(ev('POST', '/member/login', { phone: '00000000' }))).statusCode, 404);
+  for (let i = 1; i < MEMBER_MAX_FAILURES; i += 1) await h(ev('POST', '/member/login', { phone: `0000000${i % 10}` }));
+  assert.equal((await h(ev('POST', '/member/login', { phone: '12345678' }))).statusCode, 429);
+  // 다른 곳(IP)은 영향 없음
+  const other = { ...ev('POST', '/member/login', { phone: '12345678' }), requestContext: { identity: { sourceIp: '2.2.2.2' } } };
+  assert.equal((await h(other)).statusCode, 200);
+});
+
+test('임원진이 아니면 명단 API 거절', async () => {
   const h = createHandler(memoryStore());
-  assert.equal((await h(ev('POST', '/member/login', { name: '모르는사람', birth: '050314' }))).statusCode, 404);
   assert.equal((await h(ev('GET', '/admin/members'))).statusCode, 401);
 });
 
-test('PIN 5번 틀리면 잠김', async () => {
-  let now = 1_000_000;
-  const store = memoryStore(); const h = createHandler(store, () => now);
-  await h(ev('POST', '/admin/members', { rows: [{ name: '김성현', birth: '050314' }] }, asAdmin));
-  await h(ev('POST', '/member/login', { name: '김성현', birth: '050314', pin: '1234' }));
-  for (let i = 0; i < MEMBER_MAX_FAILURES; i += 1) await h(ev('POST', '/member/login', { name: '김성현', birth: '050314', pin: '0000' }));
-  assert.equal((await h(ev('POST', '/member/login', { name: '김성현', birth: '050314', pin: '1234' }))).statusCode, 429);
-  now += 11 * 60 * 1000;
-  assert.equal((await h(ev('POST', '/member/login', { name: '김성현', birth: '050314', pin: '1234' }))).statusCode, 200);
-});
-
-test('권한 확인: 로그인 정보로 이름 · 비밀값 주입, PIN 초기화 · 명단 삭제하면 그 로그인은 무효', async () => {
+test('권한 확인: 로그인 정보로 이름 · 비밀값 주입, 로그인 끊기 · 명단 삭제하면 무효', async () => {
   const store = memoryStore(); const h = createHandler(store); const auth = createMemberAuthorizer(store);
-  await h(ev('POST', '/admin/members', { rows: [{ name: '김성현', birth: '050314' }] }, asAdmin));
-  const { token } = JSON.parse((await h(ev('POST', '/member/login', { name: '김성현', birth: '050314', pin: '1234' }))).body);
+  await h(ev('POST', '/admin/members', { rows: [{ name: '김성현', phone: '01012345678' }] }, asAdmin));
+  const { token } = JSON.parse((await h(ev('POST', '/member/login', { phone: '12345678' }))).body);
   const ok = await auth({ headers: { authorization: token }, methodArn: 'arn' });
-  const id = memberIdFor('김성현', '2005-03-14', KEY);
+  const id = memberIdFor('01012345678', KEY);
   assert.equal(ok.context.memberName, '김성현');
   assert.equal(ok.context.memberSecret, memberSecretFor(id, KEY));
   assert.deepEqual(memberFromEvent({ requestContext: { authorizer: ok.context } }), { id, name: '김성현', secret: memberSecretFor(id, KEY) });
 
-  await h(ev('POST', '/admin/members/{memberId}/pin-reset', {}, { ...asAdmin, pathParameters: { memberId: id } }));
+  await h(ev('POST', '/admin/members/{memberId}/logout', {}, { ...asAdmin, pathParameters: { memberId: id } }));
   await assert.rejects(auth({ headers: { Authorization: token }, methodArn: 'arn' }), /Unauthorized/);
 
-  const relog = await h(ev('POST', '/member/login', { name: '김성현', birth: '050314', pin: '5678' }));
-  const t2 = JSON.parse(relog.body).token;
+  const t2 = JSON.parse((await h(ev('POST', '/member/login', { phone: '01012345678' }))).body).token;
   assert.ok(await auth({ headers: { Authorization: t2 }, methodArn: 'arn' }));
   await h(ev('DELETE', '/admin/members/{memberId}', {}, { ...asAdmin, pathParameters: { memberId: id } }));
   await assert.rejects(auth({ headers: { Authorization: t2 }, methodArn: 'arn' }), /Unauthorized/);
 });
 
-test('명단 목록에는 생년월일 원문이 없음', async () => {
+test('명단 목록에는 전화번호 원문이 없음(뒤 4자리만)', async () => {
   const store = memoryStore(); const h = createHandler(store);
-  await h(ev('POST', '/admin/members', { rows: [{ name: '김성현', birth: '050314' }] }, asAdmin));
+  await h(ev('POST', '/admin/members', { rows: [{ name: '김성현', phone: '01012345678' }] }, asAdmin));
   const body = (await h(ev('GET', '/admin/members', null, asAdmin))).body;
-  assert.ok(!body.includes('0314') && !body.includes('03-14'));
-  assert.equal(JSON.parse(body).members[0].birthYear, 2005);
+  assert.ok(!body.includes('1234') && !body.includes('0101'));
+  assert.equal(JSON.parse(body).members[0].phoneLast4, '5678');
+  for (const m of store.members.values()) assert.ok(!JSON.stringify(m).includes('01012345678'));
 });
 
-test('실제 저장소 setPin: hashPassword 결과를 그대로 DynamoDB 값으로 보냄', async () => {
-  const { createMemberStore } = await import('../../member-auth.mjs');
-  const { hashPassword } = await import('../../admin-auth.mjs');
-  const sent = [];
-  const client = { send: async (cmd) => { sent.push(cmd.input); return {}; } };
-  const store = createMemberStore(client, 'members', { getSecret: async () => KEY });
-  await store.setPin('a'.repeat(32), hashPassword('1234'), { onlyIfEmpty: true });
-  const v = sent[0].ExpressionAttributeValues;
-  assert.ok(v[':s'] && v[':h'], 'salt · hash 값이 비어 있으면 안 됨');
-});
-
-test('기억한 기기: 부원 번호 + PIN만으로 로그인, 틀리면 잠금 규칙 그대로, 명단에서 빠지면 이름부터 다시', async () => {
-  const store = memoryStore(); const h = createHandler(store);
-  await h(ev('POST', '/admin/members', { rows: [{ name: '김성현', birth: '050314' }] }, asAdmin));
-  const first = JSON.parse((await h(ev('POST', '/member/login', { name: '김성현', birth: '050314', pin: '1234' }))).body);
-  assert.match(first.memberId, /^[a-f0-9]{32}$/);
-  const ask = JSON.parse((await h(ev('POST', '/member/login', { memberId: first.memberId }))).body);
-  assert.deepEqual([ask.needsPin, ask.isNew], [true, false]);
-  assert.equal((await h(ev('POST', '/member/login', { memberId: first.memberId, pin: '0000' }))).statusCode, 401);
-  const ok = JSON.parse((await h(ev('POST', '/member/login', { memberId: first.memberId, pin: '1234' }))).body);
-  assert.ok(ok.token);
-  await h(ev('DELETE', '/admin/members/{memberId}', {}, { ...asAdmin, pathParameters: { memberId: first.memberId } }));
-  const gone = await h(ev('POST', '/member/login', { memberId: first.memberId, pin: '1234' }));
-  assert.equal(gone.statusCode, 404);
-  assert.equal(JSON.parse(gone.body).needsIdentity, true);
-  assert.equal((await h(ev('POST', '/member/login', { memberId: 'nope', pin: '1234' }))).statusCode, 400);
+test('실제 저장소: 틀린 횟수는 설정 표에 부원용 열쇠로 따로 셈', async () => {
+  const calls = [];
+  const settings = { getSecret: async () => KEY, getFailures: async (k) => { calls.push(k); return 0; }, addFailure: async (k) => calls.push(k) };
+  const store = createMemberStore({ send: async () => ({}) }, 'members', settings);
+  await store.getFailures('9.9.9.9'); await store.addFailure('9.9.9.9');
+  assert.deepEqual(calls, ['member:9.9.9.9', 'member:9.9.9.9']);
 });
