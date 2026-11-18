@@ -72,7 +72,7 @@ main { width: min(1280px, calc(100% - 48px)); margin: 0 auto; }
 
 .section-heading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 20px; }
 .section-heading .eyebrow { display: none; }
-.section-heading h2, .admin-topbar h1 { margin: 0; font-size: clamp(26px, 3vw, 34px); letter-spacing: -.045em; }
+.section-heading h2 { margin: 0; font-size: clamp(26px, 3vw, 34px); letter-spacing: -.045em; }
 .notice { padding: 18px; border: 1px solid #e3e8df; border-radius: 13px; color: var(--ink-muted); background: #f4f7f1; text-align: center; }
 .activity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
 .activity-card { padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: none; transition: border-color .2s ease, transform .2s ease; }
@@ -105,27 +105,12 @@ main { width: min(1280px, calc(100% - 48px)); margin: 0 auto; }
 .full { width: 100%; }
 
 .admin-view { min-height: 70vh; }
-.admin-topbar { display: flex; justify-content: space-between; align-items: end; margin: 34px 0 28px; }
-.login-card { max-width: 820px; margin: 0 auto; padding: 42px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); }
-.login-card h2 { margin: 18px 0 8px; font-size: 30px; }
-.login-card p { color: var(--ink-muted); line-height: 1.65; }
-.login-icon { width: 52px; height: 52px; display: grid; place-items: center; border: 2px solid var(--green-800); border-radius: 50%; color: var(--green-900); font-weight: 900; background: var(--green-100); }
 label { display: block; color: #485049; font-size: 13px; font-weight: 800; }
 label + label { margin-top: 16px; }
 input, select { width: 100%; margin-top: 8px; padding: 12px 13px; border: 1px solid #cfd4cb; border-radius: 10px; outline: none; color: inherit; background: #fff; }
 input:focus, select:focus { border-color: var(--green-700); box-shadow: 0 0 0 3px rgba(47, 116, 67, .12); }
 label small { display: block; margin-top: 7px; color: var(--ink-muted); font-weight: 500; }
-.login-card .primary-button { margin-top: 22px; }
 .form-message { min-height: 20px; margin: 10px 0 0; color: var(--red) !important; font-size: 13px; }
-.dashboard-summary { display: grid; grid-template-columns: 1fr 1fr auto; gap: 14px; }
-.dashboard-summary article { padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
-.dashboard-summary article span, .dashboard-summary article strong { display: block; }
-.dashboard-summary article span { color: var(--ink-muted); font-size: 13px; }
-.dashboard-summary article strong { margin-top: 5px; color: var(--green-900); font-size: 30px; }
-.dashboard-summary article.urgent strong { color: var(--red); }
-.admin-tabs { width: fit-content; margin: 24px 0 18px; padding: 4px; display: flex; gap: 4px; border-radius: 11px; background: #eef1eb; }
-.admin-tabs button { min-height: 40px; padding: 8px 18px; border: 0; border-radius: 8px; color: var(--ink-muted); background: transparent; font-weight: 800; }
-.admin-tabs button.active { color: #fff; background: var(--green-900); }
 .admin-filters { margin: 18px 0; padding: 18px; display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 12px; align-items: end; border: 1px solid #dfe5dc; border-radius: 16px; background: #f3f6f0; }
 .admin-list-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: -4px 0 14px; }
 .admin-list-actions p { margin: 0; color: var(--ink-muted); font-size: 13px; }
@@ -233,11 +218,6 @@ footer { width: 100%; margin: 72px auto 0; padding: 28px max(24px, calc((100% - 
   .activity-meta div:not(:last-child)::after { display: none; }
   .card-actions { grid-template-columns: 1fr 1fr; }
   .card-actions .primary-button { grid-column: 1 / -1; }
-  .login-card { padding: 25px; grid-template-columns: 1fr; gap: 18px; }
-  .dashboard-summary { grid-template-columns: 1fr 1fr; }
-  .dashboard-summary button { grid-column: 1 / -1; }
-  .admin-tabs { width: 100%; }
-  .admin-tabs button { flex: 1; }
   .admin-filters { grid-template-columns: 1fr 1fr; }
   .admin-filters label:first-child { grid-column: 1 / -1; }
   .admin-list-actions { align-items: stretch; flex-direction: column; }
@@ -274,20 +254,7 @@ footer { width: 100%; margin: 72px auto 0; padding: 28px max(24px, calc((100% - 
 .member-apply-who { margin: 4px 0 14px; padding: 12px 14px; border-radius: 10px; background: var(--green-100); color: var(--green-950); font-weight: 700; word-break: keep-all; }
 
 /* ---------- 임원진: 소개 사이트 관리자모드처럼 왼쪽 메뉴 + 오른쪽 내용 ---------- */
-.admin-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
-.admin-side { position: sticky; top: 48px; padding: 18px 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
-.admin-mode { display: grid; gap: 4px; padding: 4px 6px 16px; border-bottom: 1px solid var(--line-soft); }
-.admin-mode-badge { width: fit-content; padding: 3px 8px; border-radius: 6px; background: var(--green-950); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
-.admin-mode b { font-size: 17px; }
-.admin-mode small { color: var(--ink-muted); font-size: 13px; word-break: keep-all; }
-.admin-tabs.admin-menu { width: auto; margin: 12px 0 0; padding: 0; display: grid; gap: 14px; background: transparent; border-radius: 0; }
-.admin-menu-group { display: grid; gap: 2px; }
-.admin-menu-group h2 { margin: 0 0 4px; padding: 0 10px; color: var(--ink-muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
-.admin-tabs.admin-menu button { min-height: 40px; padding: 8px 10px; border-radius: 9px; text-align: left; color: #2b302c; font-weight: 700; }
-.admin-tabs.admin-menu button:hover { background: var(--green-100); }
-.admin-tabs.admin-menu button.active { color: #fff; background: var(--green-900); }
 .admin-content { min-width: 0; }
-.admin-content .dashboard-summary { grid-template-columns: 1fr 1fr; margin-bottom: 18px; }
 
 /* 명단 */
 .members-upload { display: grid; gap: 12px; margin: 0 0 18px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
@@ -345,16 +312,7 @@ footer { width: 100%; margin: 72px auto 0; padding: 28px max(24px, calc((100% - 
 .pill.ok { background: var(--green-100); color: var(--green-900); }
 
 @media (max-width: 800px) {
-  .admin-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .admin-side { position: static; padding: 10px; }
-  .admin-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 2px 4px 10px; }
-  .admin-mode small { flex-basis: 100%; }
   /* 폰: 메뉴를 가로로 밀어서 보는 한 줄 */
-  .admin-tabs.admin-menu { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
-  .admin-tabs.admin-menu::-webkit-scrollbar { display: none; }
-  .admin-menu-group { display: flex; gap: 6px; }
-  .admin-menu-group h2 { display: none; }
-  .admin-tabs.admin-menu button { flex: none; white-space: nowrap; min-height: 38px; padding: 8px 12px; background: var(--line-soft); }
   .members-upload-actions button { flex: 1; }
   /* 폰: 표 대신 한 사람씩 카드처럼(이름 · 번호 한 줄, 버튼 아래 줄) */
   .members-table { min-width: 0; }
@@ -742,3 +700,143 @@ body.member-app main { width: 100%; max-width: none; }
 .push-slot { display: flex; justify-content: flex-end; gap: 8px; margin: 2px 0 0; }
 .push-slot:empty { display: none; }
 .push-slot + .addon-note { margin: 10px 0 14px; }
+
+/* ================= 임원진 화면: 부원 화면과 같은 틀(왼쪽 메뉴 + 아이보리 본문) =================
+   부원 화면의 .app-shell · .app-side · .side-brand · .app-top · .app-user · .view-head 를 그대로 쓰고,
+   여기서는 .admin-view 안쪽만 덧붙인다(부원 화면에는 영향 없음) */
+body.admin-app { background: var(--ivory); }
+body.admin-app .site-header, body.admin-app #app > footer { display: none; }
+body.admin-app main { width: 100%; max-width: none; margin: 0; }
+.admin-view { min-height: calc(100vh - 30px); font-family: 'Pretendard Variable', Pretendard, 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif; color: var(--ink); }
+
+/* 메뉴: 그룹 제목은 작고 차분하게, 고른 항목은 옅은 세이지 + 짙은 초록 */
+.admin-view .admin-menu { display: grid; gap: 18px; padding: 0 0 24px; overflow-y: auto; }
+.admin-view .admin-menu-group { display: grid; gap: 2px; }
+.admin-view .admin-menu-group h2 { margin: 0 0 4px; padding: 0 24px; color: #8A938B; font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+.admin-view .admin-menu button { display: flex; align-items: center; min-height: 44px; padding: 10px 24px; border: 0; border-radius: 0; background: transparent; color: var(--ink); font-size: 15px; font-weight: 500; text-align: left; transition: background-color .15s; }
+.admin-view .admin-menu button:hover { background: #F2F5EE; }
+.admin-view .admin-menu button.active { background: #EAF0E4; color: var(--green-950); font-weight: 700; }
+
+/* 오른쪽 위: 이름 · 부원 화면 보기 · 로그아웃 */
+.admin-view .admin-user { gap: 8px; font-weight: 600; }
+.admin-view .admin-user-name { margin-right: 4px; white-space: nowrap; }
+.admin-view .user-logout { white-space: nowrap; font-weight: 500; }
+
+/* 제목: 지금 메뉴 이름 */
+.admin-view .admin-head { margin: 10px 0 18px; }
+.admin-view .admin-head h1 { font-size: clamp(26px, 2.6vw, 32px); font-weight: 700; letter-spacing: -.02em; }
+
+/* 공통 본문 요소 */
+.admin-view .admin-content { max-width: 1180px; }
+.admin-view .admin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
+.admin-view .admin-meta { margin: 0; color: #6A746C; font-size: 14px; line-height: 1.5; word-break: keep-all; }
+.admin-view .admin-meta:empty { display: none; }
+.admin-view .admin-note { margin: 14px 0; color: #6A746C; font-size: 13px; line-height: 1.7; word-break: keep-all; }
+.admin-view .admin-action { min-height: 40px; padding: 8px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.admin-view .primary-button, .admin-view .secondary-button, .admin-view .danger-button { font-weight: 600; }
+.admin-view .primary-button { background: #1D4F3B; }
+.admin-view .notice { padding: 12px 14px; border: 0; border-radius: 10px; background: #F2F4EE; color: #6A746C; font-size: 13px; text-align: left; }
+.admin-view h3 { font-weight: 700; }
+.mini-button { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 5px 11px; border: 1px solid #D8DFD3; border-radius: 8px; background: #fff; color: #2F3A32; font-size: 13px; font-weight: 500; white-space: nowrap; transition: background-color .15s, border-color .15s; }
+.mini-button:hover { background: #F2F5EE; }
+.mini-button.danger { border-color: #EBCFCF; color: #A3484E; }
+.mini-button.danger:hover { background: #FBF1F1; border-color: #DDB3B5; }
+
+/* 신청자 관리: 작은 요약 */
+.admin-view .admin-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.admin-view .admin-summary span { padding: 6px 12px; border-radius: 999px; background: #EEF3EA; color: #3E5A47; font-size: 13px; }
+.admin-view .admin-summary b { margin: 0 1px; font-size: 14px; }
+.admin-view .admin-summary .urgent { background: #FBEDED; color: #8E3A40; }
+.admin-view .admin-filters { margin: 0 0 14px; padding: 14px; border: 1px solid #E6EAE2; border-radius: 14px; background: #fff; }
+.admin-view .admin-filters label { font-size: 13px; font-weight: 600; color: #4A544C; }
+.admin-view table th { font-size: 13px; font-weight: 600; color: #6A746C; }
+
+/* 활동 관리: 이름 · 날짜 · 장소 | 신청 현황 | 작은 버튼 */
+.admin-view .admin-activity-list { gap: 10px; margin-top: 0; }
+.admin-view .admin-activity-card { grid-template-columns: minmax(0, 1fr) auto auto; gap: 20px; padding: 16px 20px; border: 1px solid #E6EAE2; border-radius: 14px; background: #fff; box-shadow: none; }
+.admin-view .admin-activity-badges { gap: 6px; }
+.admin-view .admin-activity-badges .type-badge, .admin-view .admin-activity-badges .manage-pill { padding: 3px 9px; font-size: 11.5px; font-weight: 600; }
+.admin-view .admin-activity-card h3 { margin: 7px 0 3px; font-size: 17px; font-weight: 700; word-break: keep-all; }
+.admin-view .admin-activity-card p { font-size: 13px; color: #6A746C; }
+.admin-view .admin-activity-counts { display: flex; gap: 8px; }
+.admin-view .aa-count { display: grid; justify-items: center; min-width: 78px; padding: 8px 10px; border-radius: 10px; background: #F4F7F1; }
+.admin-view .aa-count em { color: #6A746C; font-size: 12px; font-style: normal; }
+.admin-view .aa-count b { color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.3; }
+.admin-view .aa-count b small { color: #8A938B; font-size: 12px; font-weight: 500; }
+.admin-view .aa-count i { color: #6A746C; font-size: 11.5px; font-style: normal; }
+.admin-view .admin-activity-actions { display: flex; gap: 6px; }
+.admin-view .admin-activity-card.cancelled { background: #FCFAF9; border-color: #EFE1E1; }
+
+/* 임원진 로그인: 부원 로그인 오른쪽 폼과 같은 모양 */
+.admin-gate { display: grid; place-items: center; min-height: calc(100svh - 30px); padding: 40px 24px; background: #FAF8F1; }
+.admin-gate-panel { width: min(100%, 400px); display: flex; flex-direction: column; }
+.admin-gate-brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 30px; }
+.admin-gate-brand img { height: 40px; width: auto; }
+.admin-gate-brand span { font-family: Fredoka, 'Trebuchet MS', sans-serif; font-size: 32px; font-weight: 600; letter-spacing: -.025em; line-height: 1; color: #1E5A41; background: linear-gradient(90deg, #155238, #2F7D4E 55%, #6FA43A); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.admin-gate h2 { margin: 0 0 10px; color: #173E2E; font-size: 30px; font-weight: 700; letter-spacing: -.01em; text-align: center; }
+.admin-gate-lead { margin: 0 0 28px; color: #5E6F63; font-size: 13.5px; font-weight: 400; line-height: 1.6; text-align: center; word-break: keep-all; }
+.admin-gate-form { display: flex; flex-direction: column; }
+.admin-gate-form label { margin: 0 0 8px; color: #173E2E; font-size: 15px; font-weight: 600; }
+.admin-gate-form input { width: 100%; min-height: 54px; margin: 0 0 18px; padding: 0 16px; border: 1px solid #C9D6C3; border-radius: 12px; background: #fff; color: #173E2E; font-size: 17px; font-weight: 500; }
+.admin-gate-form input:focus { border-color: #3E7154; box-shadow: 0 0 0 4px rgba(62, 113, 84, .13); outline: 0; }
+.admin-gate-form .gate-submit { margin-top: 6px; }
+.admin-gate-form .form-message { margin: 12px 0 0; font-size: 13px; text-align: center; }
+.admin-gate-form .form-message:empty { display: none; }
+.admin-gate .gate-admin { margin-top: 28px; }
+
+@media (max-width: 860px) {
+  .admin-view .admin-user { font-size: 13px; gap: 6px; }
+  .admin-view .admin-user::before { display: none; }
+  .admin-view .admin-user-name { display: none; }
+  .admin-view .user-logout { display: inline-flex; padding: 5px 10px; font-size: 12.5px; }
+  .admin-view .admin-head { margin: 8px 0 14px; }
+  .admin-view .admin-head h1 { font-size: 24px; }
+  .admin-view .admin-menu { padding-top: 4px; }
+  /* 활동 카드: 이름 → 신청 현황 → 버튼 순서로 아래로 */
+  .admin-view .admin-activity-card { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 16px; }
+  .admin-view .admin-activity-counts { display: grid; grid-template-columns: 1fr 1fr; }
+  .admin-view .aa-count { grid-template-columns: auto 1fr auto; justify-items: start; align-items: baseline; gap: 6px; min-width: 0; }
+  .admin-view .admin-activity-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+  .admin-view .admin-toolbar { align-items: stretch; }
+  .admin-view .admin-toolbar .admin-meta { flex-basis: 100%; }
+  .admin-view .members-head-actions { width: 100%; }
+  .admin-view .members-head-actions .admin-action { flex: 1; }
+}
+.admin-view .admin-menu { flex: 1; min-height: 0; }
+.admin-view .table-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-view #adminApplicationsPanel td { vertical-align: middle; }
+@media (max-width: 860px) {
+  /* 신청자 표: 폰에서는 한 사람씩 카드처럼(가로로 잘리지 않게) */
+  .admin-view #adminApplicationsPanel .table-wrap { overflow: visible; border: 0; background: transparent; }
+  .admin-view #adminApplicationsPanel table { min-width: 0; }
+  .admin-view #adminApplicationsPanel thead { display: none; }
+  .admin-view #adminApplicationsPanel tbody tr { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 8px 10px; margin: 0 0 8px; padding: 12px 14px; border: 1px solid #E6EAE2; border-radius: 12px; background: #fff; }
+  .admin-view #adminApplicationsPanel tbody td { padding: 0; border: 0; }
+  .admin-view #adminApplicationsPanel tbody td:nth-child(1) { grid-column: 1 / -1; }
+  .admin-view #adminApplicationsPanel tbody td:nth-child(2) { color: #6A746C; font-size: 13px; }
+  .admin-view #adminApplicationsPanel tbody td:nth-child(3) { font-weight: 700; }
+  .admin-view #adminApplicationsPanel tbody td:nth-child(6) { grid-column: 1 / -1; color: #8A938B; font-size: 12px; }
+  .admin-view #adminApplicationsPanel tbody td:nth-child(7) { grid-column: 1 / -1; }
+  .admin-view #adminApplicationsPanel tbody tr.application-group-heading { display: block; margin: 14px 0 6px; padding: 0; border: 0; background: transparent; }
+  .admin-view #adminApplicationsPanel tbody tr.application-group-heading td { display: flex; gap: 8px; }
+}
+.admin-view .admin-menu { align-content: start; }
+.admin-view .admin-menu-group h2 { margin-top: 2px; }
+.admin-view #adminApplicationsPanel td:not(:first-child):not(:last-child) { white-space: nowrap; }
+.admin-view #adminApplicationsPanel td:first-child { min-width: 180px; }
+.admin-view .status-pill { white-space: nowrap; }
+.admin-view { --gate-btn: #1D4F3B; --gate-ink: #173E2E; --gate-sub: #5E6F63; }
+/* 활동 횟수 · MVP: 조건 한 줄, 요약은 작게 */
+.admin-view .monthly-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 0 0 12px; padding: 14px; border: 1px solid #E6EAE2; border-radius: 14px; background: #fff; }
+.admin-view .monthly-filters label { flex: 1 1 160px; font-size: 13px; font-weight: 600; color: #4A544C; }
+.admin-view .monthly-filters button { flex: none; min-height: 44px; }
+.admin-view .monthly-summary { gap: 8px; margin: 14px 0; }
+.admin-view .monthly-summary article { min-height: 0; padding: 12px 14px; gap: 4px; border-color: #E6EAE2; border-radius: 12px; }
+.admin-view .monthly-summary article span { font-weight: 600; }
+.admin-view .monthly-summary article strong { font-size: 17px; font-weight: 700; }
+.admin-view .monthly-summary .mvp-card strong { font-size: 16px; }
+@media (max-width: 860px) {
+  .admin-view .monthly-filters button { flex: 1 1 140px; }
+  .admin-view .monthly-summary { grid-template-columns: 1fr 1fr; }
+  .admin-view .monthly-summary .mvp-card { grid-column: 1 / -1; }
+}

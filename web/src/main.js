@@ -791,13 +791,15 @@ const showAdminDashboard = async () => {
 };
 
 const openAdminView = async () => {
-  elements.memberView.classList.add('hidden'); elements.memberGate.classList.add('hidden'); document.body.classList.remove('gate-open', 'member-app'); elements.adminView.classList.remove('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' });
+  elements.memberView.classList.add('hidden'); elements.memberGate.classList.add('hidden'); document.body.classList.remove('gate-open', 'member-app'); document.body.classList.add('admin-app'); elements.adminView.classList.remove('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' });
   if (readAdminSession()) { try { await showAdminDashboard(); return; } catch { /* adminRequest가 로그인 화면으로 돌린다 */ return; } }
   showAdminLogin();
 };
 
 const closeAdminView = () => {
   elements.adminView.classList.add('hidden');
+  document.body.classList.remove('admin-app'); setAdminMenu(false);
+  document.title = '[테스트] HI-HIGH 활동 신청 시스템';
   if (readMemberSession()) { elements.memberGate.classList.add('hidden'); elements.memberView.classList.remove('hidden'); document.body.classList.add('member-app'); }
   else showMemberGate();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -864,7 +866,7 @@ const renderAdminActivityOptions = () => {
 };
 
 const loadAdminApplications = async () => {
-  elements.adminMessage.textContent = '신청자 목록을 불러오는 중입니다.'; elements.adminApplicationsBody.innerHTML = '';
+  elements.adminMessage.textContent = '불러오는 중이에요…'; elements.adminApplicationsBody.innerHTML = '';
   try {
     const applications = [];
     let nextToken = '';
@@ -890,7 +892,7 @@ const renderAdminApplications = () => {
   const applications = state.adminApplications;
   elements.adminCount.textContent = String(applications.length);
   elements.replacementCount.textContent = String(applications.filter((item) => item.status === 'REPLACEMENT_NEEDED' && !isActivityCancelled(item.activityId)).length);
-  elements.adminMessage.textContent = applications.length ? `신청 ${applications.length}건을 조회했습니다.` : '조건에 맞는 신청이 없습니다.';
+  elements.adminMessage.textContent = applications.length ? `신청 ${applications.length}건` : '조건에 맞는 신청이 없어요.';
 
   const grouped = new Map([
     ['CONFIRMED', []],
@@ -912,11 +914,11 @@ const renderAdminApplications = () => {
     const activity = adminActivityById(application.activityId) || publicActivityById(application.activityId);
     const activityCancelled = application.displayStatus === 'ACTIVITY_CANCELLED';
     const replacementAction = application.status === 'REPLACEMENT_NEEDED' && !activityCancelled
-      ? `<button class="secondary-button compact-button" type="button" data-assign-replacement="${escapeHtml(application.applicationId)}">대타 확정</button>`
+      ? `<button class="mini-button" type="button" data-assign-replacement="${escapeHtml(application.applicationId)}">대타 확정</button>`
       : '';
-    const editNameAction = `<button class="secondary-button compact-button" type="button" data-edit-application-name="${escapeHtml(application.applicationId)}">이름 수정</button>`;
+    const editNameAction = `<button class="mini-button" type="button" data-edit-application-name="${escapeHtml(application.applicationId)}">이름 수정</button>`;
     const cancelApplicationAction = ['CONFIRMED', 'WAITLISTED'].includes(application.status) && !activityCancelled
-      ? `<button class="danger-outline-button compact-button" type="button" data-cancel-application="${escapeHtml(application.applicationId)}">신청 취소 처리</button>`
+      ? `<button class="mini-button danger" type="button" data-cancel-application="${escapeHtml(application.applicationId)}">신청 취소 처리</button>`
       : '';
     const attendanceStatus = application.attendanceStatus === 'ABSENT' ? 'ABSENT' : 'ATTENDED';
     const attendanceControl = application.status === 'CONFIRMED' && !activityCancelled
@@ -1218,16 +1220,25 @@ const submitReplacement = async (event) => {
 };
 
 const renderAdminActivities = () => {
-  elements.adminActivitiesMessage.textContent = state.adminActivities.length ? `활동 ${state.adminActivities.length}개를 관리할 수 있습니다.` : '등록된 활동이 없습니다.';
-  elements.adminActivitiesList.innerHTML = state.adminActivities.map((activity) => `<article class="admin-activity-card ${activity.activityStatus === 'CANCELLED' ? 'cancelled' : ''}">
-    <div class="admin-activity-main"><div class="admin-activity-badges"><span class="type-badge ${activity.type === 'BUCKET' ? 'bucket' : ''}">${escapeHtml(typeLabel(activity.type))}</span><span class="manage-pill ${activity.publicStatus === 'PUBLIC' ? 'public' : 'private'}">${activity.publicStatus === 'PUBLIC' ? '공개' : '비공개'}</span>${activity.activityStatus === 'CANCELLED' ? '<span class="manage-pill cancelled">활동 취소</span>' : ''}</div><h3>${escapeHtml(activity.name)}</h3><p>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(activity.startTime)} · ${escapeHtml(activity.place)}</p></div>
-    <div class="admin-activity-counts"><span>일반 <strong>${activity.confirmedCount || 0}/${activity.memberCapacity}</strong> · ${escapeHtml(recruitmentLabel(activity.memberRecruitmentStatus))}</span><span>기자단 <strong>${activity.reporterCount || 0}/${activity.reporterCapacity}</strong> · ${escapeHtml(recruitmentLabel(activity.reporterRecruitmentStatus))}</span></div>
-    <div class="admin-activity-actions">
-      <button class="secondary-button" type="button" data-edit-activity="${escapeHtml(activity.activityId)}">수정</button>
-      <button class="${activity.activityStatus === 'CANCELLED' ? 'secondary-button' : 'danger-outline-button'}" type="button" data-cancel-activity="${escapeHtml(activity.activityId)}">${activity.activityStatus === 'CANCELLED' ? '취소 해제' : '활동 취소'}</button>
-      <button class="danger-outline-button" type="button" data-delete-activity="${escapeHtml(activity.activityId)}">삭제</button>
+  elements.adminActivitiesMessage.textContent = state.adminActivities.length ? `활동 ${state.adminActivities.length}개` : '등록된 활동이 없어요. [새 활동 등록]으로 시작해 주세요.';
+  // 한 줄 목록: 이름 · 날짜 · 장소 | 신청 현황(일반 · 기자단) | 작은 작업 버튼(위험한 것만 붉은색)
+  elements.adminActivitiesList.innerHTML = state.adminActivities.map((activity) => {
+    const cancelled = activity.activityStatus === 'CANCELLED';
+    const count = (label, n, cap, status) => `<span class="aa-count"><em>${label}</em><b>${n || 0}<small>/${cap}</small></b><i>${escapeHtml(recruitmentLabel(status))}</i></span>`;
+    return `<article class="admin-activity-card ${cancelled ? 'cancelled' : ''}">
+    <div class="admin-activity-main">
+      <div class="admin-activity-badges"><span class="type-badge ${activity.type === 'BUCKET' ? 'bucket' : ''}">${escapeHtml(typeLabel(activity.type))}</span><span class="manage-pill ${activity.publicStatus === 'PUBLIC' ? 'public' : 'private'}">${activity.publicStatus === 'PUBLIC' ? '공개' : '비공개'}</span>${cancelled ? '<span class="manage-pill cancelled">활동 취소</span>' : ''}</div>
+      <h3>${escapeHtml(activity.name)}</h3>
+      <p>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(activity.startTime)} · ${escapeHtml(activity.place)}</p>
     </div>
-  </article>`).join('');
+    <div class="admin-activity-counts">${count('일반', activity.confirmedCount, activity.memberCapacity, activity.memberRecruitmentStatus)}${count('기자단', activity.reporterCount, activity.reporterCapacity, activity.reporterRecruitmentStatus)}</div>
+    <div class="admin-activity-actions">
+      <button class="mini-button" type="button" data-edit-activity="${escapeHtml(activity.activityId)}">수정</button>
+      <button class="mini-button ${cancelled ? '' : 'danger'}" type="button" data-cancel-activity="${escapeHtml(activity.activityId)}">${cancelled ? '취소 해제' : '활동 취소'}</button>
+      <button class="mini-button danger" type="button" data-delete-activity="${escapeHtml(activity.activityId)}">삭제</button>
+    </div>
+  </article>`;
+  }).join('');
 };
 
 const toggleActivityCancellation = async (activityId) => {
@@ -1254,7 +1265,7 @@ const toggleActivityCancellation = async (activityId) => {
 };
 
 const loadAdminActivities = async () => {
-  elements.adminActivitiesMessage.textContent = '활동 목록을 불러오는 중입니다.';
+  elements.adminActivitiesMessage.textContent = '불러오는 중이에요…';
   try {
     const data = await adminRequest('/admin/activities');
     state.adminActivities = data.activities || [];
@@ -1398,7 +1409,7 @@ const renderMembers = () => {
   elements.membersBody.innerHTML = list.map((m) => `<tr>
     <td>${escapeHtml(m.name)}</td><td>${m.phoneLast4 ? `010-****-${escapeHtml(m.phoneLast4)}` : '-'}</td>
     <td>${formatShortDate(m.lastLoginAt)}</td>
-    <td class="members-actions"><button class="secondary-button small" type="button" data-force-logout="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}" ${m.lastLoginAt ? '' : 'disabled'}>로그인 끊기</button><button class="danger-button small" type="button" data-member-remove="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}">명단에서 빼기</button></td>
+    <td class="members-actions"><button class="mini-button" type="button" data-force-logout="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}" ${m.lastLoginAt ? '' : 'disabled'}>로그인 끊기</button><button class="mini-button danger" type="button" data-member-remove="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}">명단에서 빼기</button></td>
   </tr>`).join('');
 };
 
@@ -1541,7 +1552,18 @@ const submitMembersUpload = async (event) => {
   finally { button.disabled = membersState.rows.length === 0; if (!membersState.rows.length) button.textContent = '올리기'; }
 };
 
+const ADMIN_TITLES = { applications: '신청자 관리', activities: '활동 관리', members: '명단', monthly: '활동 횟수 · MVP' };
+const setAdminTitle = (title) => { const h = $('adminPageTitle'); if (h) h.textContent = title; document.title = `${title} · HI-HIGH 임원진`; };
+// 임원진 메뉴 열고 닫기(폰)
+const setAdminMenu = (open) => {
+  $('adminSide')?.classList.toggle('open', open);
+  const scrim = $('adminScrim'); if (scrim) scrim.hidden = !open;
+  $('adminMenuButton')?.setAttribute('aria-expanded', String(open));
+};
 const switchAdminTab = (tab) => {
+  setAdminTitle(ADMIN_TITLES[tab] || '임원진 관리');
+  setAdminMenu(false);
+  window.scrollTo({ top: 0 });
   document.querySelectorAll('[data-admin-tab]').forEach((button) => button.classList.toggle('active', button.dataset.adminTab === tab));
   elements.adminApplicationsPanel.classList.toggle('hidden', tab !== 'applications');
   elements.adminActivitiesPanel.classList.toggle('hidden', tab !== 'activities');
@@ -1625,6 +1647,14 @@ elements.newActivityButton.addEventListener('click', () => openActivityForm());
 elements.refreshActivitiesButton.addEventListener('click', loadActivities);
 elements.adminOpenButton.addEventListener('click', openAdminView);
 elements.backToMemberButton.addEventListener('click', closeAdminView);
+$('adminLoginBackButton')?.addEventListener('click', closeAdminView);
+$('adminMenuButton')?.addEventListener('click', () => setAdminMenu(!$('adminSide').classList.contains('open')));
+$('adminScrim')?.addEventListener('click', () => setAdminMenu(false));
+// 알림 설정(addon이 메뉴에 넣는 버튼)을 누르면 제목도 바꾸고 폰 메뉴를 닫는다
+$('adminSide')?.addEventListener('click', (event) => {
+  if (event.target.closest('[data-addon-tab]')) { setAdminTitle('알림 설정'); setAdminMenu(false); }
+  if (event.target.closest('#adminChangePasswordButton')) setAdminMenu(false);
+});
 elements.homeButton.addEventListener('click', closeAdminView);
 elements.adminLoginForm.addEventListener('submit', loginAdmin);
 elements.adminRefreshButton.addEventListener('click', loadAdminApplications);
