@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Hi-high 테스트",
+  "short_name": "Hi-high 테스트",
+  "lang": "ko",
+  "description": "하이하이 동아리 활동 신청과 참여 관리",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#245C45",
+  "icons": [
+    { "src": "/icons/hihigh-192.jpg", "sizes": "192x192", "type": "image/jpeg", "purpose": "any" },
+    { "src": "/icons/hihigh-512.jpg", "sizes": "512x512", "type": "image/jpeg", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,1003 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Volunteer club activity application API (TEST copy - fully separate from the live stack)
+
+Parameters:
+  EnvName:
+    Type: String
+    Default: test
+    AllowedPattern: '^[a-z0-9-]+$'
+    Description: Environment name. Use test-* only, never dev (live)
+  ActivitiesTableName:
+    Type: String
+    Default: hihigh-test-activities
+    Description: DynamoDB activities table name (the test stack creates this table itself)
+  ApplicationsTableName:
+    Type: String
+    Default: hihigh-test-applications
+    Description: DynamoDB applications table name
+
+Globals:
+  Api:
+    Cors:
+      AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+      AllowHeaders: "'Content-Type,Authorization'"
+      AllowOrigin: "'*'"
+    Auth:
+      AddDefaultAuthorizerToCorsPreflight: false
+      Authorizers:
+        # Shared admin password. Token is checked on every request (no cache),
+        # so changing the password logs out all devices immediately.
+        ClubAdminAuthorizer:
+          FunctionArn: !GetAtt AdminAuthorizerFunction.Arn
+          FunctionPayloadType: REQUEST
+          Identity:
+            Headers:
+              - Authorization
+            ReauthorizeEvery: 0
+        # Members: name + birth date roster + 4-digit PIN. Checked on every request.
+        MemberAuthorizer:
+          FunctionArn: !GetAtt MemberAuthorizerFunction.Arn
+          FunctionPayloadType: REQUEST
+          Identity:
+            Headers:
+              - Authorization
+            ReauthorizeEvery: 0
+    GatewayResponses:
+      DEFAULT_4XX:
+        ResponseParameters:
+          Headers:
+            Access-Control-Allow-Origin: "'*'"
+      DEFAULT_5XX:
+        ResponseParameters:
+          Headers:
+            Access-Control-Allow-Origin: "'*'"
+  Function:
+    Runtime: nodejs24.x
+    Architectures:
+      - x86_64
+    MemorySize: 128
+    Timeout: 5
+    Environment:
+      Variables:
+        ACTIVITIES_TABLE: !Ref ActivitiesTableName
+
+Resources:
+  # TEST: the live stack uses a hand-made activities table; here the template creates it (key activityId). Deleted with the stack.
+  ActivitiesTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      TableName: !Ref ActivitiesTableName
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: activityId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: activityId
+          KeyType: HASH
+      Tags:
+        - Key: Project
+          Value: VolunteerClub
+        - Key: Environment
+          Value: !Ref EnvName
+
+  ActivityAdjustmentsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: adjustmentId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: adjustmentId
+          KeyType: HASH
+
+  AdminAdjustmentsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: admin-adjustments.lambdaHandler
+      Environment:
+        Variables:
+          ADJUSTMENTS_TABLE: !Ref ActivityAdjustmentsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:UpdateItem]
+              Resource: !GetAtt ActivityAdjustmentsTable.Arn
+      Events:
+        CreateAdjustment:
+          Type: Api
+          Properties:
+            Path: /admin/stats/adjustments
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        CancelAdjustment:
+          Type: Api
+          Properties:
+            Path: /admin/stats/adjustments
+            Method: delete
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+  WebBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: Project
+          Value: VolunteerClub
+        - Key: Environment
+          Value: !Ref EnvName
+
+  WebOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-web-oac'
+        Description: Private S3 access for the volunteer club website
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  WebCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub '${AWS::StackName}-web-cache'
+        DefaultTTL: 86400
+        MaxTTL: 31536000
+        MinTTL: 0
+        ParametersInCacheKeyAndForwardedToOrigin:
+          CookiesConfig:
+            CookieBehavior: none
+          EnableAcceptEncodingBrotli: true
+          EnableAcceptEncodingGzip: true
+          HeadersConfig:
+            HeaderBehavior: none
+          QueryStringsConfig:
+            QueryStringBehavior: none
+
+  WebResponseHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${AWS::StackName}-web-security-headers'
+        SecurityHeadersConfig:
+          ContentTypeOptions:
+            Override: true
+          FrameOptions:
+            FrameOption: DENY
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: true
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000
+            IncludeSubdomains: true
+            Override: true
+          XSSProtection:
+            ModeBlock: true
+            Protection: true
+            Override: true
+
+  WebDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: Volunteer club application website
+        Enabled: true
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_100
+        DefaultRootObject: index.html
+        Origins:
+          - Id: WebBucketOrigin
+            DomainName: !GetAtt WebBucket.RegionalDomainName
+            OriginAccessControlId: !Ref WebOriginAccessControl
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: WebBucketOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+            - GET
+            - HEAD
+            - OPTIONS
+          CachedMethods:
+            - GET
+            - HEAD
+            - OPTIONS
+          CachePolicyId: !Ref WebCachePolicy
+          ResponseHeadersPolicyId: !Ref WebResponseHeadersPolicy
+          Compress: true
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 0
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 0
+
+  WebBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${WebBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${WebDistribution}'
+
+  # Admin login settings: shared password hash, token signing key, login-failure counters (TTL)
+  AdminSettingsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+      Tags:
+        - Key: Project
+          Value: VolunteerClub
+        - Key: Environment
+          Value: !Ref EnvName
+
+  # Who changed what (admin name + method + path), kept about 13 months
+  AdminAuditTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: auditId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: auditId
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+      Tags:
+        - Key: Project
+          Value: VolunteerClub
+        - Key: Environment
+          Value: !Ref EnvName
+
+  AdminAuthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: admin-auth.lambdaHandler
+      Description: Shared admin password login, password change, emergency reset (direct invoke)
+      Environment:
+        Variables:
+          ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+              Resource: !GetAtt AdminSettingsTable.Arn
+      Events:
+        AdminLogin:
+          Type: Api
+          Properties:
+            Path: /admin/login
+            Method: post
+        AdminPasswordChange:
+          Type: Api
+          Properties:
+            Path: /admin/password
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  # Member roster. Key = HMAC(server secret, name|birth date); the raw birth date is never stored.
+  MembersTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: memberId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: memberId
+          KeyType: HASH
+      Tags:
+        - Key: Project
+          Value: VolunteerClub
+        - Key: Environment
+          Value: !Ref EnvName
+
+  MemberAuthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: member-auth.lambdaHandler
+      Description: Member login (roster + PIN) and admin roster management
+      Timeout: 15
+      Environment:
+        Variables:
+          MEMBERS_TABLE: !Ref MembersTable
+          ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Scan]
+              Resource: !GetAtt MembersTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt AdminSettingsTable.Arn
+      Events:
+        MemberLogin:
+          Type: Api
+          Properties:
+            Path: /member/login
+            Method: post
+        ListMembers:
+          Type: Api
+          Properties:
+            Path: /admin/members
+            Method: get
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        UploadMembers:
+          Type: Api
+          Properties:
+            Path: /admin/members
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        RemoveMember:
+          Type: Api
+          Properties:
+            Path: /admin/members/{memberId}
+            Method: delete
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        ResetMemberPin:
+          Type: Api
+          Properties:
+            Path: /admin/members/{memberId}/pin-reset
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  MemberAuthorizerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: member-auth.memberAuthorizerHandler
+      Description: Checks the member token on every member request
+      Environment:
+        Variables:
+          MEMBERS_TABLE: !Ref MembersTable
+          ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem]
+              Resource: !GetAtt MembersTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt AdminSettingsTable.Arn
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  AdminAuthorizerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: admin-auth.authorizerHandler
+      Description: Checks the admin token on every admin request and records changes
+      Environment:
+        Variables:
+          ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
+          ADMIN_AUDIT_TABLE: !Ref AdminAuditTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt AdminSettingsTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:PutItem]
+              Resource: !GetAtt AdminAuditTable.Arn
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  ApplicationsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      TableName: !Ref ApplicationsTableName
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: activityId
+          AttributeType: S
+        - AttributeName: applicantKey
+          AttributeType: S
+        - AttributeName: memberId
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: activityId
+          KeyType: HASH
+        - AttributeName: applicantKey
+          KeyType: RANGE
+      # "My activities": find one member's applications by memberId (only applications made after member login have it)
+      GlobalSecondaryIndexes:
+        - IndexName: MemberIndex
+          KeySchema:
+            - AttributeName: memberId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: INCLUDE
+            NonKeyAttributes: [activityId, applicantRole, status, attendanceStatus]
+      Tags:
+        - Key: Project
+          Value: VolunteerClub
+        - Key: Environment
+          Value: !Ref EnvName
+
+  MyActivitiesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: my-activities.lambdaHandler
+      Description: Logged-in member's own activity history
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:Query]
+              Resource: !Sub '${ApplicationsTable.Arn}/index/MemberIndex'
+            - Effect: Allow
+              Action: [dynamodb:BatchGetItem]
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+      Events:
+        MyActivities:
+          Type: Api
+          Properties:
+            Path: /me/activities
+            Method: get
+            Auth:
+              Authorizer: MemberAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  # TEST ONLY: fills demo activities + my applications. No API route; invoked by seed-demo.ps1. Remove before moving to live.
+  DemoSeedFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: demo-seed.lambdaHandler
+      Description: TEST ONLY demo data seeder (direct invoke)
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+          MEMBERS_TABLE: !Ref MembersTable
+          ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:BatchWriteItem, dynamodb:PutItem]
+              Resource:
+                - !GetAtt ApplicationsTable.Arn
+                - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+            - Effect: Allow
+              Action: [dynamodb:GetItem]
+              Resource: !GetAtt MembersTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt AdminSettingsTable.Arn
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  GetActivitiesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: app.lambdaHandler
+      Description: Returns public volunteer club activities from DynamoDB
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref ActivitiesTableName
+      Events:
+        GetActivities:
+          Type: Api
+          Properties:
+            Path: /activities
+            Method: get
+            Auth:
+              Authorizer: MemberAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  GetPublicApplicationsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: public-applications.lambdaHandler
+      Description: Returns names and statuses for a public activity
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+              Resource: !GetAtt ApplicationsTable.Arn
+      Events:
+        GetPublicApplications:
+          Type: Api
+          Properties:
+            Path: /activities/{activityId}/applications
+            Method: get
+            Auth:
+              Authorizer: MemberAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  CreateApplicationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: application.lambdaHandler
+      Description: Creates a confirmed or waitlisted activity application
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:UpdateItem
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+              Resource: !GetAtt ApplicationsTable.Arn
+      Events:
+        CreateApplication:
+          Type: Api
+          Properties:
+            Path: /applications
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  CancelApplicationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: cancellation.lambdaHandler
+      Description: Cancels an application and promotes the earliest member waitlist entry
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+                - dynamodb:UpdateItem
+              Resource: !GetAtt ApplicationsTable.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:UpdateItem
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+      Events:
+        CancelApplication:
+          Type: Api
+          Properties:
+            Path: /applications/cancel
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  GetAdminApplicationsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: admin-applications.lambdaHandler
+      Description: Returns applicant and replacement-needed data to authenticated club admins
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource: !GetAtt ApplicationsTable.Arn
+      Events:
+        GetAdminApplications:
+          Type: Api
+          Properties:
+            Path: /admin/applications
+            Method: get
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  CancelAdminApplicationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: admin-application-cancellation.lambdaHandler
+      Description: Cancels an application on behalf of an applicant and keeps activity counts consistent
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+                - dynamodb:UpdateItem
+              Resource: !GetAtt ApplicationsTable.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:UpdateItem
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+      Events:
+        CancelAdminApplication:
+          Type: Api
+          Properties:
+            Path: /admin/applications/cancel
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  UpdateAdminApplicationNameFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: admin-application-name.lambdaHandler
+      Description: Updates an applicant display name for authenticated club admins
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:UpdateItem
+              Resource: !GetAtt ApplicationsTable.Arn
+      Events:
+        UpdateAdminApplicationName:
+          Type: Api
+          Properties:
+            Path: /admin/applications/name
+            Method: put
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  UpdateAdminAttendanceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: admin-attendance.lambdaHandler
+      Description: Records attendance for a confirmed application
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:UpdateItem
+              Resource: !GetAtt ApplicationsTable.Arn
+      Events:
+        UpdateAdminAttendance:
+          Type: Api
+          Properties:
+            Path: /admin/applications/attendance
+            Method: put
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  UpdateAdminActivityStatusFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: admin-activity-status.lambdaHandler
+      Description: Cancels or restores an activity without deleting its application records
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:UpdateItem
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+      Events:
+        UpdateAdminActivityStatus:
+          Type: Api
+          Properties:
+            Path: /admin/activities/{activityId}/cancellation
+            Method: put
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  GetAdminMonthlyStatsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: admin-monthly-stats.lambdaHandler
+      Description: Builds the monthly attendance leaderboard for authenticated club admins
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+          ADJUSTMENTS_TABLE: !Ref ActivityAdjustmentsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:Scan
+              Resource: !GetAtt ActivityAdjustmentsTable.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:Scan
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+            - Effect: Allow
+              Action:
+                - dynamodb:Scan
+              Resource: !GetAtt ApplicationsTable.Arn
+      Events:
+        GetAdminMonthlyStats:
+          Type: Api
+          Properties:
+            Path: /admin/stats/monthly
+            Method: get
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  AdminReplacementFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: admin-replacement.lambdaHandler
+      Description: Assigns a confirmed substitute to a replacement-needed application
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt ApplicationsTable.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:UpdateItem
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+      Events:
+        AssignAdminReplacement:
+          Type: Api
+          Properties:
+            Path: /admin/applications/replacement
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  AdminActivitiesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: admin-activities.lambdaHandler
+      Description: Lists, creates, and updates activities for authenticated club admins
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Scan
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+              Resource: !GetAtt ApplicationsTable.Arn
+      Events:
+        ListAdminActivities:
+          Type: Api
+          Properties:
+            Path: /admin/activities
+            Method: get
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        CreateAdminActivity:
+          Type: Api
+          Properties:
+            Path: /admin/activities
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        UpdateAdminActivity:
+          Type: Api
+          Properties:
+            Path: /admin/activities/{activityId}
+            Method: put
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        DeleteAdminActivity:
+          Type: Api
+          Properties:
+            Path: /admin/activities/{activityId}
+            Method: delete
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+Outputs:
+  WebBucketName:
+    Description: Private S3 bucket for the built web application
+    Value: !Ref WebBucket
+  WebDistributionId:
+    Description: CloudFront distribution ID for cache invalidations
+    Value: !Ref WebDistribution
+  WebUrl:
+    Description: Public HTTPS URL for the volunteer club web application
+    Value: !Sub 'https://${WebDistribution.DomainName}'
+  ActivitiesApiUrl:
+    Description: GET activities API endpoint
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/activities'
+  PublicApplicationsApiUrl:
+    Description: GET public activity applications API endpoint
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/activities/{activityId}/applications'
+  ApplicationsApiUrl:
+    Description: POST applications API endpoint
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/applications'
+  CancelApplicationApiUrl:
+    Description: POST application cancellation API endpoint
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/applications/cancel'
+  AdminApplicationsApiUrl:
+    Description: Authenticated GET admin applications API endpoint
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/admin/applications'
+  AdminAttendanceApiUrl:
+    Description: Authenticated attendance update API endpoint
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/admin/applications/attendance'
+  AdminMonthlyStatsApiUrl:
+    Description: Authenticated monthly attendance statistics API endpoint
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/admin/stats/monthly'
+  AdminReplacementApiUrl:
+    Description: Authenticated POST admin replacement API endpoint
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/admin/applications/replacement'
+  AdminActivitiesApiUrl:
+    Description: Authenticated admin activities API endpoint
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/admin/activities'
+  AdminAuthFunctionName:
+    Description: Function to invoke for an emergency admin password reset (reset-admin-password.ps1)
+    Value: !Ref AdminAuthFunction
+  DemoSeedFunctionName:
+    Description: TEST ONLY - invoked by seed-demo.ps1
+    Value: !Ref DemoSeedFunction
+  MembersTableName:
+    Description: Member roster table (no raw birth dates stored)
+    Value: !Ref MembersTable
+  AdminAuditTableName:
+    Description: Table with the admin change log
+    Value: !Ref AdminAuditTable
+  ApplicationsTableName:
+    Description: Applications DynamoDB table name
+    Value: !Ref ApplicationsTable
+  GetActivitiesFunctionArn:
+    Description: Get activities Lambda function ARN
+    Value: !GetAtt GetActivitiesFunction.Arn
+  GetPublicApplicationsFunctionArn:
+    Description: Get public activity applications Lambda function ARN
+    Value: !GetAtt GetPublicApplicationsFunction.Arn
+  CreateApplicationFunctionArn:
+    Description: Create application Lambda function ARN
+    Value: !GetAtt CreateApplicationFunction.Arn
+  CancelApplicationFunctionArn:
+    Description: Cancel application Lambda function ARN
+    Value: !GetAtt CancelApplicationFunction.Arn
+  GetAdminApplicationsFunctionArn:
+    Description: Admin applications Lambda function ARN
+    Value: !GetAtt GetAdminApplicationsFunction.Arn
+  AdminReplacementFunctionArn:
+    Description: Admin replacement Lambda function ARN
+    Value: !GetAtt AdminReplacementFunction.Arn
+  AdminActivitiesFunctionArn:
+    Description: Admin activities Lambda function ARN
+    Value: !GetAtt AdminActivitiesFunction.Arn

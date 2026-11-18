@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createHandler, summarize } from '../../my-activities.mjs';
+import { buildDemoItems } from '../../demo-seed.mjs';
+import { createAdjustmentsHandler } from '../../admin-adjustments.mjs';
+
+const NOW = Date.parse('2026-11-18T03:00:00+09:00');
+const MEMBER = 'f'.repeat(32);
+
+test('데모 데이터 → 내 활동: 참여 3 · 불참 1 · 취소 1 · 예정 1, 신청 안 한 활동은 안 보임', () => {
+  const { activities, applications } = buildDemoItems({ memberId: MEMBER, memberName: '테스트1', secret: 'm:x', now: NOW });
+  const mine = applications.filter((a) => a.memberId === MEMBER);
+  const byId = new Map(activities.map((a) => [a.activityId, a]));
+  const { summary, items } = summarize(mine, byId, NOW);
+  assert.equal(items.length, 6);
+  assert.deepEqual(items.map((i) => i.state), ['UPCOMING', 'CANCELLED', 'PARTICIPATED', 'PARTICIPATED', 'ABSENT', 'PARTICIPATED']);
+  assert.equal(summary.participated, 3);
+  assert.equal(summary.upcoming, 1);
+  assert.equal(summary.bucket, 1);
+  assert.equal(summary.volunteer, 2);
+  assert.ok(applications.some((a) => !a.memberId), '다른 친구 신청도 들어감');
+});
+
+test('같은 활동에 일반 · 기자단 둘 다 있어도 1회', () => {
+  const act = { activityId: 'ACT-1', name: 'a', type: 'VOLUNTEER', activityDate: '2026-11-01', startTime: '10:00' };
+  const apps = [{ activityId: 'ACT-1', applicantRole: 'MEMBER', status: 'CONFIRMED' }, { activityId: 'ACT-1', applicantRole: 'REPORTER', status: 'CONFIRMED' }];
+  assert.equal(summarize(apps, new Map([['ACT-1', act]]), NOW).summary.participated, 1);
+});
+
+test('취소된 활동(activityStatus CANCELLED)은 내역에서 빠짐', () => {
+  const act = { activityId: 'ACT-1', name: 'a', type: 'VOLUNTEER', activityDate: '2026-11-01', startTime: '10:00', activityStatus: 'CANCELLED' };
+  assert.equal(summarize([{ activityId: 'ACT-1', status: 'CONFIRMED' }], new Map([['ACT-1', act]]), NOW).items.length, 0);
+});
+
+test('핸들러: 로그인 정보의 memberId로만 조회', async () => {
+  const sent = [];
+  const client = { send: async (cmd) => {
+    sent.push(cmd);
+    if (cmd.constructor.name === 'QueryCommand') return { Items: [{ activityId: 'ACT-1', status: 'CONFIRMED', applicantRole: 'MEMBER' }] };
+    return { Responses: { acts: [{ activityId: 'ACT-1', name: '연탄', type: 'VOLUNTEER', activityDate: '2026-11-01', startTime: '10:00' }] } };
+  } };
+  const h = createHandler(client, 'acts', 'apps', () => NOW);
+  assert.equal((await h({ requestContext: { authorizer: {} } })).statusCode, 401);
+  const res = await h({ requestContext: { authorizer: { memberId: MEMBER, memberName: '테스트1' } } });
+  const body = JSON.parse(res.body);
+  assert.equal(sent[0].input.IndexName, 'MemberIndex');
+  assert.equal(sent[0].input.ExpressionAttributeValues[':m'], MEMBER);
+  assert.equal(body.summary.participated, 1);
+  assert.equal(body.name, '테스트1');
+});
+
+test('보정 기록: 공통 비번 로그인(adminName)으로도 저장되고 처리자는 그 이름', async () => {
+  const sent = [];
+  const h = createAdjustmentsHandler({ send: async (c) => { sent.push(c.input); return {}; } }, 'adj', () => new Date('2026-11-18T00:00:00Z'));
+  const res = await h({ httpMethod: 'POST', body: JSON.stringify({ adjustmentId: '11111111-2222-3333-4444-555555555555', name: '테스트1', activityDate: '2026-11-01', count: 1, reason: 'OT 참여' }), requestContext: { authorizer: { adminName: '김성현' } } });
+  assert.ok(res.statusCode < 300, res.body);
+  assert.ok(JSON.stringify(sent).includes('김성현'));
+});

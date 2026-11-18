@@ -1,0 +1,1370 @@
+import { config } from './config.js';
+import './styles.css';
+
+// 임원진 로그인: 공통 비밀번호 + 이름. 서버가 준 토큰을 이 기기에 보관한다(7일).
+const ADMIN_TOKEN_KEY = 'hihighAdminToken';
+const readAdminSession = () => {
+  try {
+    const token = localStorage.getItem(ADMIN_TOKEN_KEY);
+    if (!token) return null;
+    const payload = JSON.parse(atob(token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')));
+    if (!payload.exp || payload.exp <= Date.now()) { localStorage.removeItem(ADMIN_TOKEN_KEY); return null; }
+    return { token, name: decodeURIComponent(escape(payload.n || '')) };
+  } catch { return null; }
+};
+// 부원 로그인 토큰(180일). 서버가 이름을 서명해 주므로 신청 때 이름 · 비번을 적지 않는다.
+const MEMBER_TOKEN_KEY = 'hihighMemberToken';
+const readMemberSession = () => {
+  try {
+    const token = localStorage.getItem(MEMBER_TOKEN_KEY);
+    if (!token) return null;
+    const payload = JSON.parse(decodeURIComponent(escape(atob(token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')))));
+    if (!payload.exp || payload.exp <= Date.now()) { localStorage.removeItem(MEMBER_TOKEN_KEY); return null; }
+    return { token, name: payload.n || '' };
+  } catch { return null; }
+};
+const saveMemberToken = (token) => { try { localStorage.setItem(MEMBER_TOKEN_KEY, token); } catch { /* 저장 불가 브라우저 */ } };
+const clearMemberToken = () => { try { localStorage.removeItem(MEMBER_TOKEN_KEY); } catch { /* 무시 */ } };
+// 이 기기에서 로그인했던 사람(부원 번호 · 이름). 로그아웃해도 남아서 다음엔 PIN만 입력한다. 생년월일은 저장하지 않는다.
+const MEMBER_DEVICE_KEY = 'hihighMemberDevice';
+const readMemberDevice = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem(MEMBER_DEVICE_KEY) || 'null');
+    return v && /^[a-f0-9]{32}$/.test(v.memberId) && v.name ? v : null;
+  } catch { return null; }
+};
+const saveMemberDevice = (memberId, name) => { try { if (memberId) localStorage.setItem(MEMBER_DEVICE_KEY, JSON.stringify({ memberId, name })); } catch { /* 무시 */ } };
+const clearMemberDevice = () => { try { localStorage.removeItem(MEMBER_DEVICE_KEY); } catch { /* 무시 */ } };
+const saveAdminToken = (token) => { try { localStorage.setItem(ADMIN_TOKEN_KEY, token); } catch { /* 저장 불가 브라우저 */ } };
+const clearAdminToken = () => { try { localStorage.removeItem(ADMIN_TOKEN_KEY); } catch { /* 무시 */ } };
+
+const state = {
+  activities: [],
+  adminActivities: [],
+  adminApplications: [],
+  monthlyStats: null,
+  selectedRole: 'MEMBER',
+  selectedType: 'ALL',
+  selectedActivity: null,
+  editingActivityId: null,
+  replacementTarget: null,
+  deletingActivityId: null
+};
+
+const ids = [
+  'memberView', 'adminView', 'activityStatus', 'activityList', 'roleFilters', 'typeFilters',
+  'refreshActivitiesButton', 'adminOpenButton', 'homeButton', 'backToMemberButton',
+  'applicationDialog', 'applicationForm', 'applicationDialogTitle', 'applicationDialogDescription',
+  'applicationWho', 'applicationFormMessage', 'cancelDialog', 'cancelForm',
+  'cancelDialogDescription', 'cancelWho', 'cancelFormMessage', 'resultDialog',
+  'memberGate', 'memberIdentityForm', 'memberName', 'memberBirth', 'memberIdentityMessage', 'memberPinForm',
+  'memberPinGuide', 'memberPinLabel', 'memberPin', 'memberPinConfirmField', 'memberPinConfirm', 'memberPinBackButton',
+  'memberPinMessage', 'memberWho', 'memberLogoutButton', 'myActivitiesButton', 'myActivitiesDialog', 'myActivitiesTitle',
+  'myActivitiesMessage', 'myActivitiesSummary', 'myActivitiesList', 'myActivitiesFilters', 'myTree', 'memberTreeChip', 'adminMembersPanel', 'membersUploadToggle', 'membersUploadForm',
+  'membersText', 'membersPreview', 'membersUploadCancel', 'membersUploadSubmit', 'membersSearch', 'membersMessage', 'membersBody',
+  'rosterDialog', 'rosterTitle', 'rosterDescription', 'rosterMessage', 'rosterContent',
+  'resultIcon', 'resultTitle', 'resultMessage', 'resultDetails', 'toast', 'adminLoginPanel',
+  'adminLoginForm', 'adminName', 'adminPassword', 'adminLoginMessage', 'adminDashboard',
+  'adminCount', 'replacementCount', 'adminActivityFilter', 'adminStatusFilter', 'adminRoleFilter',
+  'adminRefreshButton', 'adminLogoutButton', 'adminMessage', 'adminApplicationsBody',
+  'adminApplicationsPanel', 'adminActivitiesPanel', 'adminMonthlyPanel', 'newActivityButton', 'adminActivitiesMessage',
+  'adminActivitiesList', 'activityDialog', 'activityForm', 'activityDialogTitle', 'activityName',
+  'activityType', 'activityDate', 'activityStartTime', 'activityPlace', 'activityMemberCapacity',
+  'activityReporterCapacity', 'activityMemberOpenAt', 'activityPublicStatus',
+  'activityMemberRecruitmentStatus', 'activityReporterRecruitmentStatus', 'activityFormMessage',
+  'newPasswordDialog', 'newPasswordForm', 'currentAdminPassword', 'newAdminPassword', 'newAdminPasswordConfirm',
+  'newPasswordMessage', 'cancelNewPasswordButton', 'adminChangePasswordButton', 'adminSignedInName'
+  , 'exportCsvButton', 'replacementDialog', 'replacementForm', 'replacementDescription',
+  'replacementName', 'replacementPassword', 'replacementFormMessage', 'activityDeleteDialog',
+  'activityDeleteForm', 'activityDeleteDescription', 'activityDeleteConfirmation',
+  'activityDeleteFormMessage', 'monthlyStatsMonth',
+  'monthlyStatsRefreshButton', 'monthlyStatsCsvButton', 'monthlyStatsSummary',
+  'monthlyStatsMessage', 'monthlyStatsBody', 'statsMode', 'statsStartDate', 'statsEndDate',
+  'statsMonthField', 'statsStartField', 'statsEndField', 'adjustmentsPanel',
+  'adjustmentForm', 'adjustmentMessage', 'adjustmentBody'
+];
+const elements = Object.fromEntries(ids.map((id) => [id, document.getElementById(id)]));
+
+const roleLabel = (role) => role === 'REPORTER' ? '기자단' : '일반 부원';
+const typeLabel = (type) => ({ VOLUNTEER: '봉사', BUCKET: '버킷', 봉사: '봉사', 버킷: '버킷' })[type] || type || '활동';
+const statusLabel = (status) => ({ CONFIRMED: '확정', WAITLISTED: '대기', CANCELLED: '취소', REPLACEMENT_NEEDED: '대타 필요', ACTIVITY_CANCELLED: '활동 취소' })[status] || status || '-';
+const attendanceLabel = (status) => status === 'ABSENT' ? '불참' : '참여';
+const recruitmentLabel = (status) => status === 'CLOSED' ? '모집 마감' : '모집 중';
+
+const escapeHtml = (value) => String(value ?? '')
+  .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  .replaceAll('"', '&quot;').replaceAll("'", '&#039;');
+
+const formatDate = (value) => {
+  if (!value) return '날짜 미정';
+  return new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })
+    .format(new Date(`${value}T00:00:00+09:00`));
+};
+
+const formatDateTime = (value) => {
+  if (!value) return '-';
+  return new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    .format(new Date(value));
+};
+
+const apiRequest = async (path, options = {}) => {
+  const response = await fetch(`${config.apiBaseUrl}${path}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...(options.headers || {}) }
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.message || `요청을 처리하지 못했습니다. (${response.status})`);
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
+  return data;
+};
+
+// ---------- 부원 로그인 ----------
+const memberLogin = { name: '', birth: '', isNew: false, memberId: null };
+
+const showPinStep = ({ name, isNew, deviceMode }) => {
+  elements.memberPinForm.reset();
+  elements.memberPinMessage.textContent = '';
+  elements.memberPinGuide.textContent = isNew
+    ? `${name}님, 처음이시네요. 앞으로 쓸 PIN 4자리를 정해 주세요.`
+    : deviceMode ? `${name}님, PIN 4자리만 입력해 주세요.` : `${name}님, PIN 4자리를 입력해 주세요.`;
+  elements.memberPinLabel.textContent = isNew ? '새 PIN 4자리' : 'PIN 4자리';
+  elements.memberPinConfirmField.classList.toggle('hidden', !isNew);
+  elements.memberPinConfirm.required = isNew;
+  elements.memberPinBackButton.textContent = deviceMode ? '다른 사람으로 로그인' : '이름 · 생년월일 다시 입력';
+  elements.memberIdentityForm.classList.add('hidden');
+  elements.memberPinForm.classList.remove('hidden');
+};
+
+const showMemberGate = (message = '') => {
+  elements.memberView.classList.add('hidden');
+  // 임원진 화면을 보고 있으면 그 화면을 그대로 둔다(돌아올 때 로그인 화면이 보임)
+  if (elements.adminView.classList.contains('hidden')) elements.memberGate.classList.remove('hidden');
+  const device = readMemberDevice();
+  if (device) {
+    // 전에 이 기기에서 로그인한 사람: 이름 · 생년월일 없이 PIN만
+    Object.assign(memberLogin, { name: device.name, birth: '', isNew: false, memberId: device.memberId });
+    showPinStep({ name: device.name, isNew: false, deviceMode: true });
+    elements.memberPinMessage.textContent = message;
+    return;
+  }
+  memberLogin.memberId = null;
+  elements.memberPinForm.classList.add('hidden');
+  elements.memberIdentityForm.classList.remove('hidden');
+  elements.memberIdentityMessage.textContent = message;
+};
+
+const showMemberView = () => {
+  const session = readMemberSession();
+  elements.memberWho.textContent = session ? `${session.name}님` : '';
+  elements.memberGate.classList.add('hidden');
+  elements.memberView.classList.remove('hidden');
+  elements.memberTreeChip.classList.add('hidden');
+  loadActivities();
+  loadTreeChip();
+};
+
+const memberRequest = async (path, options = {}) => {
+  const session = readMemberSession();
+  if (!session) { showMemberGate('로그인이 끝났어요. 다시 로그인해 주세요.'); throw new Error('로그인이 필요해요.'); }
+  try {
+    return await apiRequest(path, { ...options, headers: { ...(options.headers || {}), Authorization: session.token } });
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      clearMemberToken();
+      showMemberGate('PIN이 초기화됐거나 로그인이 끝났어요. 다시 로그인해 주세요.');
+      throw new Error('다시 로그인해 주세요.');
+    }
+    throw error;
+  }
+};
+
+// ---------- 내 활동 ----------
+const MY_STATE = {
+  PARTICIPATED: ['참여', 'ok'], UPCOMING: ['참여 예정', 'soon'], ABSENT: ['불참', 'bad'],
+  WAITLISTED: ['대기 중', 'wait'], MISSED: ['대기로 끝남', 'muted'], CANCELLED: ['취소', 'muted'], UNKNOWN: ['확인 중', 'muted']
+};
+const formatMyDate = (date, time) => {
+  const [y, m, d] = String(date).split('-').map(Number);
+  const day = ['일', '월', '화', '수', '목', '금', '토'][new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${m}월 ${d}일 (${day}) ${String(time || '').slice(0, 5)}`;
+};
+// ---------- 나무 자라기: 참여 횟수(내 활동과 같은 규칙)에 따라 단계가 올라간다. 기준은 여기 한 곳에서만 바꾼다(8회면 마지막 단계) ----------
+const TREE_STAGES = [
+  { min: 0, name: '씨앗', line: '첫 활동을 신청하면 싹이 터요.' },
+  { min: 1, name: '새싹', line: '첫 걸음을 뗐어요!' },
+  { min: 2, name: '어린 싹', line: '쑥쑥 자라는 중이에요.' },
+  { min: 3, name: '묘목', line: '줄기가 단단해지고 있어요.' },
+  { min: 4, name: '나무', line: '어엿한 나무가 됐어요.' },
+  { min: 6, name: '큰 나무', line: '그늘을 만들어 주는 나무예요.' },
+  { min: 8, name: '열매 나무', line: 'HI-HIGH의 든든한 열매 나무!' }
+];
+const treeStageOf = (count) => {
+  let index = 0;
+  TREE_STAGES.forEach((stage, i) => { if (count >= stage.min) index = i; });
+  const next = TREE_STAGES[index + 1] || null;
+  const cur = TREE_STAGES[index];
+  const progress = next ? (count - cur.min) / (next.min - cur.min) : 1;
+  return { index, ...cur, next, remain: next ? next.min - count : 0, progress };
+};
+// 단계별 그림(직접 그린 단순 도형). 단계가 오를수록 줄기 · 잎 · 열매가 늘어난다
+const treeSvg = (index) => {
+  const leaf = 'fill="var(--green-700)"';
+  const dark = 'fill="var(--green-900)"';
+  const trunk = 'fill="#8a6a4a"';
+  const ground = '<ellipse cx="60" cy="104" rx="46" ry="9" fill="var(--green-200)"/><path d="M38 104c6-8 38-8 44 0z" fill="#b89a74"/>';
+  const parts = [
+    '<ellipse cx="60" cy="97" rx="7" ry="5" fill="#8a6a4a"/><path d="M60 93c1-3 3-4 5-4" stroke="var(--green-700)" stroke-width="2" fill="none" stroke-linecap="round"/>',
+    '<path d="M60 100V84" stroke="var(--green-700)" stroke-width="3" stroke-linecap="round"/><ellipse cx="53" cy="83" rx="7" ry="4" transform="rotate(-25 53 83)" ' + leaf + '/><ellipse cx="67" cy="81" rx="7" ry="4" transform="rotate(25 67 81)" ' + leaf + '/>',
+    '<path d="M60 100V68" stroke="var(--green-700)" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="51" cy="86" rx="9" ry="5" transform="rotate(-25 51 86)" ' + leaf + '/><ellipse cx="69" cy="80" rx="9" ry="5" transform="rotate(25 69 80)" ' + leaf + '/><ellipse cx="52" cy="70" rx="8" ry="4.5" transform="rotate(-30 52 70)" ' + dark + '/><ellipse cx="67" cy="66" rx="8" ry="4.5" transform="rotate(30 67 66)" ' + dark + '/>',
+    '<rect x="57" y="62" width="6" height="40" rx="3" ' + trunk + '/><circle cx="60" cy="54" r="18" ' + leaf + '/><circle cx="50" cy="60" r="10" ' + dark + '/><circle cx="71" cy="58" r="9" ' + dark + '/>',
+    '<path d="M55 103l2-38h6l2 38z" ' + trunk + '/><path d="M60 78l-12-10M61 74l11-9" stroke="#8a6a4a" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="44" r="26" ' + leaf + '/><circle cx="42" cy="56" r="14" ' + dark + '/><circle cx="79" cy="54" r="14" ' + dark + '/><circle cx="60" cy="30" r="14" ' + dark + '/>',
+    '<path d="M54 103l3-44h6l3 44z" ' + trunk + '/><path d="M60 78l-16-12M61 72l15-11" stroke="#8a6a4a" stroke-width="3.5" stroke-linecap="round"/><circle cx="60" cy="40" r="30" ' + leaf + '/><circle cx="36" cy="54" r="17" ' + dark + '/><circle cx="85" cy="52" r="17" ' + dark + '/><circle cx="48" cy="24" r="15" ' + dark + '/><circle cx="74" cy="22" r="15" ' + leaf + '/>',
+    '<path d="M54 103l3-44h6l3 44z" ' + trunk + '/><path d="M60 78l-16-12M61 72l15-11" stroke="#8a6a4a" stroke-width="3.5" stroke-linecap="round"/><circle cx="60" cy="40" r="30" ' + leaf + '/><circle cx="36" cy="54" r="17" ' + dark + '/><circle cx="85" cy="52" r="17" ' + dark + '/><circle cx="48" cy="24" r="15" ' + dark + '/><circle cx="74" cy="22" r="15" ' + leaf + '/>'
+      + [[44, 40], [70, 34], [58, 56], [82, 46], [36, 58], [60, 22]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.5" fill="var(--red)"/>`).join('')
+  ];
+  return `<svg viewBox="0 0 120 116" role="img" aria-hidden="true">${ground}${parts[Math.min(index, parts.length - 1)]}</svg>`;
+};
+const renderTree = (count) => {
+  const t = treeStageOf(count);
+  elements.myTree.innerHTML = `
+    <div class="my-tree-art">${treeSvg(t.index)}</div>
+    <div class="my-tree-text">
+      <p class="eyebrow">MY TREE · ${t.index + 1}단계</p>
+      <strong>${escapeHtml(t.name)}</strong>
+      <span>${escapeHtml(t.line)}</span>
+      <div class="my-tree-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(t.progress * 100)}"><i style="width:${Math.round(t.progress * 100)}%"></i></div>
+      <small>${t.next ? `${t.remain}번 더 참여하면 ${escapeHtml(t.next.name)}` : '가장 큰 단계예요. 고마워요!'}</small>
+    </div>`;
+  elements.myTree.classList.remove('hidden');
+  elements.memberTreeChip.textContent = `${t.name} · ${count}회`;
+  elements.memberTreeChip.classList.remove('hidden');
+};
+// 첫 화면 이름 옆 작은 표시(조용히 불러오고, 실패해도 아무것도 안 띄움)
+const loadTreeChip = async () => {
+  try { const data = await memberRequest('/me/activities'); renderTree(data.summary?.participated || 0); } catch { /* 무시 */ }
+};
+
+// 많아져도 길게 늘어지지 않게: 다가오는 활동은 위에 따로, 지난 활동은 달별로 접어 둔다(최근 달만 펼침)
+const myState = { items: [], filter: 'ALL' };
+const MY_FILTERS = {
+  ALL: () => true,
+  DONE: (i) => i.state === 'PARTICIPATED',
+  UPCOMING: (i) => i.state === 'UPCOMING' || i.state === 'WAITLISTED',
+  OTHER: (i) => ['ABSENT', 'CANCELLED', 'MISSED'].includes(i.state)
+};
+const myItemHtml = (item) => {
+  const [label, tone] = MY_STATE[item.state] || MY_STATE.UNKNOWN;
+  return `<li class="my-item ${tone === 'muted' ? 'is-muted' : ''}">
+    <div class="my-item-main"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(formatMyDate(item.activityDate, item.startTime))} · ${escapeHtml(item.place || '')}</span></div>
+    <div class="my-item-tags"><span class="my-type">${escapeHtml(typeLabel(item.type))}${item.role === 'REPORTER' ? ' · 기자단' : ''}</span><span class="my-state ${tone}">${label}</span></div>
+  </li>`;
+};
+const renderMyActivities = () => {
+  elements.myActivitiesFilters.querySelectorAll('[data-my-filter]').forEach((b) => b.classList.toggle('active', b.dataset.myFilter === myState.filter));
+  const items = myState.items.filter(MY_FILTERS[myState.filter]);
+  if (!items.length) { elements.myActivitiesList.innerHTML = '<p class="roster-empty">해당하는 활동이 없어요.</p>'; return; }
+  const upcoming = items.filter((i) => i.state === 'UPCOMING' || i.state === 'WAITLISTED').reverse(); // 가까운 날 먼저
+  const past = items.filter((i) => !(i.state === 'UPCOMING' || i.state === 'WAITLISTED'));
+  const months = new Map();
+  past.forEach((i) => { const k = i.activityDate.slice(0, 7); if (!months.has(k)) months.set(k, []); months.get(k).push(i); });
+  let html = upcoming.length
+    ? `<section class="my-group my-upcoming"><h3>다가오는 활동 <span>${upcoming.length}개</span></h3><ol class="my-list">${upcoming.map(myItemHtml).join('')}</ol></section>`
+    : '';
+  [...months.entries()].forEach(([month, list], index) => {
+    const [y, m] = month.split('-').map(Number);
+    const done = list.filter((i) => i.state === 'PARTICIPATED').length;
+    html += `<details class="my-group my-month" ${index === 0 ? 'open' : ''}>
+      <summary><b>${y}년 ${m}월</b><span>참여 ${done}회${list.length > done ? ` · 기타 ${list.length - done}` : ''}</span></summary>
+      <ol class="my-list">${list.map(myItemHtml).join('')}</ol>
+    </details>`;
+  });
+  elements.myActivitiesList.innerHTML = html;
+};
+
+const openMyActivities = async () => {
+  elements.myTree.classList.add('hidden');
+  elements.myActivitiesFilters.classList.add('hidden');
+  elements.myActivitiesSummary.innerHTML = '';
+  elements.myActivitiesList.innerHTML = '';
+  elements.myActivitiesMessage.textContent = '활동 내역을 불러오는 중이에요.';
+  elements.myActivitiesMessage.classList.remove('hidden');
+  elements.myActivitiesDialog.showModal();
+  try {
+    const data = await memberRequest('/me/activities');
+    const s = data.summary || {};
+    elements.myActivitiesTitle.textContent = `${data.name}님의 활동`;
+    renderTree(s.participated || 0);
+    elements.myActivitiesSummary.innerHTML = `
+      <article class="my-total"><span>지금까지 참여</span><strong>${s.participated || 0}<small>회</small></strong></article>
+      <article><span>이번 달</span><strong>${s.thisMonth || 0}<small>회</small></strong></article>
+      <article><span>봉사 · 버킷</span><strong>${s.volunteer || 0}<small> · </small>${s.bucket || 0}</strong></article>
+      <article><span>참여 예정</span><strong>${s.upcoming || 0}<small>개</small></strong></article>`;
+    const items = data.items || [];
+    if (!items.length) {
+      elements.myActivitiesMessage.textContent = '아직 신청한 활동이 없어요. 마음에 드는 활동을 신청해 보세요!';
+      return;
+    }
+    myState.items = items;
+    myState.filter = 'ALL';
+    elements.myActivitiesMessage.classList.add('hidden');
+    elements.myActivitiesFilters.classList.remove('hidden');
+    renderMyActivities();
+  } catch (error) {
+    elements.myActivitiesMessage.textContent = error.message;
+  }
+};
+
+const submitMemberIdentity = async (event) => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true; elements.memberIdentityMessage.textContent = '';
+  try {
+    memberLogin.name = elements.memberName.value.trim();
+    memberLogin.birth = elements.memberBirth.value.trim();
+    const data = await apiRequest('/member/login', { method: 'POST', body: JSON.stringify({ name: memberLogin.name, birth: memberLogin.birth }) });
+    memberLogin.isNew = Boolean(data.isNew);
+    memberLogin.memberId = null;
+    showPinStep({ name: data.name, isNew: memberLogin.isNew, deviceMode: false });
+    elements.memberPin.focus();
+  } catch (error) {
+    elements.memberIdentityMessage.textContent = error.message;
+  } finally { button.disabled = false; }
+};
+
+const submitMemberPin = async (event) => {
+  event.preventDefault();
+  const button = event.submitter;
+  const pin = elements.memberPin.value;
+  elements.memberPinMessage.textContent = '';
+  if (!/^\d{4}$/.test(pin)) { elements.memberPinMessage.textContent = 'PIN은 숫자 4자리예요.'; return; }
+  if (memberLogin.isNew && pin !== elements.memberPinConfirm.value) { elements.memberPinMessage.textContent = '두 PIN이 서로 달라요.'; return; }
+  button.disabled = true;
+  try {
+    const body = memberLogin.memberId
+      ? { memberId: memberLogin.memberId, pin }
+      : { name: memberLogin.name, birth: memberLogin.birth, pin };
+    const data = await apiRequest('/member/login', { method: 'POST', body: JSON.stringify(body) });
+    saveMemberToken(data.token);
+    saveMemberDevice(data.memberId, data.name);
+    memberLogin.birth = '';
+    elements.memberIdentityForm.reset(); elements.memberPinForm.reset();
+    showMemberView();
+    showToast(`${data.name}님, 반가워요!`);
+  } catch (error) {
+    if (error.data?.needsIdentity) { clearMemberDevice(); showMemberGate(error.message); return; }
+    elements.memberPinMessage.textContent = error.message;
+  } finally { button.disabled = false; }
+};
+
+const showAdminLogin = (message = '') => {
+  elements.adminDashboard.classList.add('hidden');
+  elements.adminLoginPanel.classList.remove('hidden');
+  elements.adminLoginMessage.textContent = message;
+};
+
+const adminRequest = async (path, options = {}) => {
+  const session = readAdminSession();
+  if (!session) { showAdminLogin('로그인이 끝났어요. 다시 로그인해 주세요.'); throw new Error('로그인이 끝났어요. 다시 로그인해 주세요.'); }
+  try {
+    return await apiRequest(path, { ...options, headers: { ...(options.headers || {}), Authorization: session.token } });
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      clearAdminToken();
+      showAdminLogin('비밀번호가 바뀌었거나 로그인이 끝났어요. 다시 로그인해 주세요.');
+      throw new Error('다시 로그인해 주세요.');
+    }
+    throw error;
+  }
+};
+
+const showToast = (message) => {
+  elements.toast.textContent = message;
+  elements.toast.classList.add('show');
+  window.setTimeout(() => elements.toast.classList.remove('show'), 2600);
+};
+
+const showResult = ({ title, message, status, icon = '✓', urgent = false }) => {
+  elements.resultIcon.textContent = icon;
+  elements.resultIcon.classList.toggle('urgent', urgent);
+  elements.resultTitle.textContent = title;
+  elements.resultMessage.textContent = message;
+  elements.resultDetails.innerHTML = status
+    ? `<span>처리 상태</span><strong>${escapeHtml(statusLabel(status))}</strong>` : '';
+  elements.resultDialog.showModal();
+};
+
+const getRoleAvailability = (activity) => {
+  if (state.selectedRole === 'REPORTER') {
+    const count = activity.reporterCount || 0;
+    const capacity = activity.reporterCapacity || 0;
+    const manuallyClosed = activity.reporterRecruitmentStatus === 'CLOSED';
+    const available = !manuallyClosed && capacity > count;
+    return { count, capacity, available, label: available ? '신청 가능' : '모집 마감', action: available ? '신청하기' : '모집 마감' };
+  }
+
+  const count = activity.confirmedCount || 0;
+  const capacity = activity.memberCapacity || 0;
+  const openAt = activity.memberOpenAt ? new Date(activity.memberOpenAt) : null;
+  const started = openAt && Date.now() >= openAt.getTime();
+  const manuallyClosed = activity.memberRecruitmentStatus === 'CLOSED';
+  const available = Boolean(started) && !manuallyClosed;
+  return {
+    count, capacity, available, openAt,
+    label: manuallyClosed ? '모집 마감' : !started ? '신청 시작 전' : count >= capacity ? '대기 신청 가능' : '신청 가능',
+    action: manuallyClosed ? '모집 마감' : !started ? '신청 시작 전' : count >= capacity ? '대기 신청' : '신청하기'
+  };
+};
+
+const renderActivities = () => {
+  const filtered = state.activities.filter((activity) => state.selectedType === 'ALL' || typeLabel(activity.type) === typeLabel(state.selectedType));
+  elements.activityStatus.classList.toggle('hidden', filtered.length > 0);
+  if (!filtered.length) {
+    elements.activityStatus.textContent = '현재 조건에 맞는 공개 활동이 없습니다.';
+    elements.activityList.innerHTML = '';
+    return;
+  }
+
+  elements.activityList.innerHTML = filtered.map((activity) => {
+    const availability = getRoleAvailability(activity);
+    const percent = availability.capacity ? Math.min(100, Math.round((availability.count / availability.capacity) * 100)) : 0;
+    const openText = availability.openAt && Date.now() < availability.openAt.getTime()
+      ? `<p class="open-time">${escapeHtml(formatDateTime(availability.openAt))} 신청 시작</p>` : '';
+    return `<article class="activity-card">
+      <div class="card-topline"><span class="type-badge ${typeLabel(activity.type) === '버킷' ? 'bucket' : ''}">${escapeHtml(typeLabel(activity.type))}</span><span class="availability ${availability.available ? '' : 'closed'}">${escapeHtml(availability.label)}</span></div>
+      <h3>${escapeHtml(activity.name)}</h3>
+      <dl class="activity-meta"><div><dt>일정</dt><dd>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(activity.startTime || '')}</dd></div><div><dt>장소</dt><dd>${escapeHtml(activity.place || '추후 공지')}</dd></div><div><dt>구분</dt><dd>${escapeHtml(roleLabel(state.selectedRole))}</dd></div></dl>
+      <div class="capacity-row"><span>신청 현황</span><strong>${availability.count} / ${availability.capacity}명</strong></div>
+      <div class="progress" aria-hidden="true"><span style="width:${percent}%"></span></div>${openText}
+      <div class="card-actions"><button class="primary-button" type="button" data-apply="${escapeHtml(activity.activityId)}" ${availability.available ? '' : 'disabled'}>${escapeHtml(availability.action)}</button><button class="secondary-button" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button><button class="secondary-button" type="button" data-cancel="${escapeHtml(activity.activityId)}">신청 취소</button></div>
+    </article>`;
+  }).join('');
+};
+
+const loadActivities = async () => {
+  if (!readMemberSession()) return; // 부원 로그인 전에는 목록을 부르지 않는다(임원진 화면에서 고친 뒤 호출돼도 조용히 넘어감)
+  elements.activityStatus.classList.remove('hidden');
+  elements.activityStatus.textContent = '활동을 불러오는 중입니다.';
+  try {
+    const data = await memberRequest('/activities');
+    state.activities = data.activities || [];
+    renderActivities();
+  } catch (error) {
+    elements.activityList.innerHTML = '';
+    elements.activityStatus.textContent = `${error.message} 잠시 후 다시 시도해 주세요.`;
+  }
+};
+
+const publicActivityById = (activityId) => state.activities.find((item) => item.activityId === activityId);
+
+const renderRosterGroup = (title, applicants, emptyMessage) => `
+  <section class="roster-group">
+    <div class="roster-group-heading"><h3>${escapeHtml(title)}</h3><span>${applicants.length}명</span></div>
+    ${applicants.length
+    ? `<ol class="roster-list">${applicants.map((applicant) => `<li><span>${escapeHtml(applicant.name)}</span></li>`).join('')}</ol>`
+    : `<p class="roster-empty">${escapeHtml(emptyMessage)}</p>`}
+  </section>`;
+
+const openRoster = async (activityId) => {
+  const activity = publicActivityById(activityId);
+  if (!activity) return;
+
+  const applicantRole = state.selectedRole;
+  elements.rosterTitle.textContent = activity.name;
+  elements.rosterDescription.textContent = `${roleLabel(applicantRole)} 신청자 명단`;
+  elements.rosterMessage.textContent = '신청자 명단을 불러오는 중입니다.';
+  elements.rosterMessage.classList.remove('hidden');
+  elements.rosterContent.innerHTML = '';
+  elements.rosterDialog.showModal();
+
+  try {
+    const data = await memberRequest(
+      `/activities/${encodeURIComponent(activityId)}/applications?applicantRole=${encodeURIComponent(applicantRole)}`
+    );
+    const confirmed = data.confirmed || [];
+    const waitlisted = data.waitlisted || [];
+
+    elements.rosterContent.innerHTML =
+      renderRosterGroup('확정', confirmed, '아직 확정된 신청자가 없습니다.')
+      + (applicantRole === 'MEMBER'
+        ? renderRosterGroup('대기', waitlisted, '현재 대기자가 없습니다.')
+        : '');
+    elements.rosterMessage.classList.add('hidden');
+  } catch (error) {
+    elements.rosterMessage.textContent = `${error.message} 잠시 후 다시 시도해 주세요.`;
+  }
+};
+
+const openApplication = (activityId) => {
+  state.selectedActivity = publicActivityById(activityId);
+  if (!state.selectedActivity) return;
+  elements.applicationDialogTitle.textContent = state.selectedActivity.name;
+  elements.applicationDialogDescription.textContent = `${roleLabel(state.selectedRole)} · ${typeLabel(state.selectedActivity.type)} 신청`;
+  elements.applicationFormMessage.textContent = '';
+  elements.applicationForm.reset();
+  elements.applicationWho.textContent = `${readMemberSession()?.name || ''}님 이름으로 신청해요.`;
+  elements.applicationDialog.showModal();
+};
+
+const openCancellation = (activityId) => {
+  state.selectedActivity = publicActivityById(activityId);
+  if (!state.selectedActivity) return;
+  elements.cancelDialogDescription.textContent = `${state.selectedActivity.name} · ${roleLabel(state.selectedRole)} 신청을 취소합니다.`;
+  elements.cancelFormMessage.textContent = '';
+  elements.cancelForm.reset();
+  elements.cancelWho.textContent = `${readMemberSession()?.name || ''}님의 신청을 찾아서 취소해요.`;
+  elements.cancelDialog.showModal();
+};
+
+const submitApplication = async (event) => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true; button.textContent = '신청 처리 중…'; elements.applicationFormMessage.textContent = '';
+  try {
+    const data = await memberRequest('/applications', { method: 'POST', body: JSON.stringify({ activityId: state.selectedActivity.activityId, applicantRole: state.selectedRole }) });
+    elements.applicationDialog.close();
+    showResult({ title: data.status === 'WAITLISTED' ? '대기 신청이 접수되었어요' : '신청이 확정되었어요', message: data.message, status: data.status, icon: data.status === 'WAITLISTED' ? '⌛' : '✓' });
+    await loadActivities();
+  } catch (error) { elements.applicationFormMessage.textContent = error.message; }
+  finally { button.disabled = false; button.textContent = '신청하기'; }
+};
+
+const requestCancellation = (confirmVacancy = false) => memberRequest('/applications/cancel', { method: 'POST', body: JSON.stringify({ activityId: state.selectedActivity.activityId, applicantRole: state.selectedRole, confirmVacancy }) });
+
+const submitCancellation = async (event) => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true; button.textContent = '취소 내역 확인 중…'; elements.cancelFormMessage.textContent = '';
+  try {
+    let data = await requestCancellation(false);
+    if (data.confirmationRequired) {
+      if (!window.confirm(data.message)) return;
+      data = await requestCancellation(true);
+    }
+    elements.cancelDialog.close();
+    showResult({ title: data.replacementNeeded ? '취소되었어요. 임원진에게 연락해 주세요' : '신청이 취소되었어요', message: data.message, status: data.status, icon: data.replacementNeeded ? '!' : '✓', urgent: data.replacementNeeded });
+    await loadActivities();
+  } catch (error) { elements.cancelFormMessage.textContent = error.message; }
+  finally { button.disabled = false; button.textContent = '취소 내역 확인'; }
+};
+
+const setActiveFilter = (container, target, attribute) => container.querySelectorAll('button').forEach((button) => button.classList.toggle('active', button.dataset[attribute] === target));
+
+const showAdminDashboard = async () => {
+  elements.adminSignedInName.textContent = readAdminSession()?.name || '';
+  elements.adminLoginPanel.classList.add('hidden');
+  elements.adminDashboard.classList.remove('hidden');
+  await loadAdminActivities();
+  await loadAdminApplications();
+};
+
+const openAdminView = async () => {
+  elements.memberView.classList.add('hidden'); elements.memberGate.classList.add('hidden'); elements.adminView.classList.remove('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (readAdminSession()) { try { await showAdminDashboard(); return; } catch { /* adminRequest가 로그인 화면으로 돌린다 */ return; } }
+  showAdminLogin();
+};
+
+const closeAdminView = () => {
+  elements.adminView.classList.add('hidden');
+  if (readMemberSession()) { elements.memberGate.classList.add('hidden'); elements.memberView.classList.remove('hidden'); }
+  else showMemberGate();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+const loginAdmin = async (event) => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true; button.textContent = '로그인 중…'; elements.adminLoginMessage.textContent = '';
+  try {
+    const data = await apiRequest('/admin/login', {
+      method: 'POST',
+      body: JSON.stringify({ name: elements.adminName.value.trim(), password: elements.adminPassword.value })
+    });
+    saveAdminToken(data.token);
+    elements.adminPassword.value = '';
+    await showAdminDashboard();
+    showToast(`${data.name}님, 로그인했어요.`);
+  } catch (error) {
+    elements.adminLoginMessage.textContent = error.message || '로그인하지 못했어요.';
+  } finally { button.disabled = false; button.textContent = '로그인'; }
+};
+
+const isValidAdminPassword = (password) => password.length >= 8 && /[A-Za-z]/.test(password) && /[0-9]/.test(password);
+
+const openChangePassword = () => {
+  elements.newPasswordForm.reset();
+  elements.newPasswordMessage.textContent = '';
+  elements.newPasswordDialog.showModal();
+  elements.currentAdminPassword.focus();
+};
+
+const submitNewPassword = async (event) => {
+  event.preventDefault();
+  const button = event.submitter;
+  const password = elements.newAdminPassword.value;
+  elements.newPasswordMessage.textContent = '';
+  if (!isValidAdminPassword(password)) { elements.newPasswordMessage.textContent = '8자 이상, 영문과 숫자를 함께 넣어 주세요.'; return; }
+  if (password !== elements.newAdminPasswordConfirm.value) { elements.newPasswordMessage.textContent = '새 비밀번호 두 개가 서로 달라요.'; return; }
+  button.disabled = true; button.textContent = '바꾸는 중…';
+  try {
+    const data = await adminRequest('/admin/password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword: elements.currentAdminPassword.value, newPassword: password })
+    });
+    saveAdminToken(data.token);
+    elements.newPasswordDialog.close();
+    elements.newPasswordForm.reset();
+    showToast('비밀번호를 바꿨어요. 다른 기기는 모두 로그아웃돼요.');
+  } catch (error) {
+    elements.newPasswordMessage.textContent = error.message || '비밀번호를 바꾸지 못했어요.';
+  } finally { button.disabled = false; button.textContent = '비밀번호 바꾸기'; }
+};
+
+const cancelNewPassword = () => { elements.newPasswordDialog.close(); elements.newPasswordForm.reset(); };
+
+const adminActivityById = (activityId) => state.adminActivities.find((item) => item.activityId === activityId);
+const isActivityCancelled = (activityId) => adminActivityById(activityId)?.activityStatus === 'CANCELLED';
+
+const renderAdminActivityOptions = () => {
+  const selected = elements.adminActivityFilter.value;
+  elements.adminActivityFilter.innerHTML = '<option value="">전체 활동</option>' + state.adminActivities.map((activity) => `<option value="${escapeHtml(activity.activityId)}">${escapeHtml(activity.name)}${activity.activityStatus === 'CANCELLED' ? ' (활동 취소)' : activity.publicStatus === 'PRIVATE' ? ' (비공개)' : ''}</option>`).join('');
+  elements.adminActivityFilter.value = selected;
+};
+
+const loadAdminApplications = async () => {
+  elements.adminMessage.textContent = '신청자 목록을 불러오는 중입니다.'; elements.adminApplicationsBody.innerHTML = '';
+  try {
+    const applications = [];
+    let nextToken = '';
+
+    do {
+      const query = new URLSearchParams({ limit: '100' });
+      if (elements.adminActivityFilter.value) query.set('activityId', elements.adminActivityFilter.value);
+      if (elements.adminStatusFilter.value) query.set('status', elements.adminStatusFilter.value);
+      if (elements.adminRoleFilter.value) query.set('applicantRole', elements.adminRoleFilter.value);
+      if (nextToken) query.set('nextToken', nextToken);
+
+      const data = await adminRequest(`/admin/applications?${query}`);
+      applications.push(...(data.applications || []));
+      nextToken = data.nextToken || '';
+    } while (nextToken);
+
+    state.adminApplications = applications;
+    renderAdminApplications();
+  } catch (error) { elements.adminMessage.textContent = error.message; }
+};
+
+const renderAdminApplications = () => {
+  const applications = state.adminApplications;
+  elements.adminCount.textContent = String(applications.length);
+  elements.replacementCount.textContent = String(applications.filter((item) => item.status === 'REPLACEMENT_NEEDED' && !isActivityCancelled(item.activityId)).length);
+  elements.adminMessage.textContent = applications.length ? `신청 ${applications.length}건을 조회했습니다.` : '조건에 맞는 신청이 없습니다.';
+
+  const grouped = new Map([
+    ['CONFIRMED', []],
+    ['WAITLISTED', []],
+    ['REPLACEMENT_NEEDED', []],
+    ['CANCELLED', []],
+    ['ACTIVITY_CANCELLED', []]
+  ]);
+
+  applications.forEach((application) => {
+    const displayStatus = isActivityCancelled(application.activityId)
+      ? 'ACTIVITY_CANCELLED'
+      : application.status;
+    if (!grouped.has(displayStatus)) grouped.set(displayStatus, []);
+    grouped.get(displayStatus).push({ ...application, displayStatus });
+  });
+
+  const renderApplicationRow = (application) => {
+    const activity = adminActivityById(application.activityId) || publicActivityById(application.activityId);
+    const activityCancelled = application.displayStatus === 'ACTIVITY_CANCELLED';
+    const replacementAction = application.status === 'REPLACEMENT_NEEDED' && !activityCancelled
+      ? `<button class="secondary-button compact-button" type="button" data-assign-replacement="${escapeHtml(application.applicationId)}">대타 확정</button>`
+      : '';
+    const editNameAction = `<button class="secondary-button compact-button" type="button" data-edit-application-name="${escapeHtml(application.applicationId)}">이름 수정</button>`;
+    const cancelApplicationAction = ['CONFIRMED', 'WAITLISTED'].includes(application.status) && !activityCancelled
+      ? `<button class="danger-outline-button compact-button" type="button" data-cancel-application="${escapeHtml(application.applicationId)}">신청 취소 처리</button>`
+      : '';
+    const attendanceStatus = application.attendanceStatus === 'ABSENT' ? 'ABSENT' : 'ATTENDED';
+    const attendanceControl = application.status === 'CONFIRMED' && !activityCancelled
+      ? `<select class="attendance-select ${escapeHtml(attendanceStatus.toLowerCase())}" data-attendance-application="${escapeHtml(application.applicationId)}" aria-label="${escapeHtml(application.name)} 출석 상태"><option value="ATTENDED" ${attendanceStatus === 'ATTENDED' ? 'selected' : ''}>참여</option><option value="ABSENT" ${attendanceStatus === 'ABSENT' ? 'selected' : ''}>불참</option></select>`
+      : '<span class="muted-text">-</span>';
+    return `<tr><td><strong>${escapeHtml(activity?.name || application.activityId)}</strong></td><td>${escapeHtml(roleLabel(application.applicantRole))}</td><td>${escapeHtml(application.name)}</td><td><span class="status-pill ${escapeHtml(application.displayStatus.toLowerCase())}">${escapeHtml(statusLabel(application.displayStatus))}</span></td><td>${attendanceControl}</td><td>${escapeHtml(formatDateTime(application.createdAt))}</td><td><span class="table-actions">${editNameAction}${replacementAction}${cancelApplicationAction}</span></td></tr>`;
+  };
+
+  elements.adminApplicationsBody.innerHTML = [...grouped.entries()]
+    .filter(([, items]) => items.length)
+    .map(([status, items]) => {
+      const sortedItems = [...items].sort((a, b) =>
+        String(a.createdAt || '').localeCompare(String(b.createdAt || ''))
+      );
+      return `<tr class="application-group-heading ${escapeHtml(status.toLowerCase())}"><td colspan="7"><strong>${escapeHtml(statusLabel(status))}</strong><span>${items.length}명</span></td></tr>${sortedItems.map(renderApplicationRow).join('')}`;
+    })
+    .join('');
+};
+
+const updateAttendance = async (applicationId, attendanceStatus, select) => {
+  const application = state.adminApplications.find((item) => item.applicationId === applicationId);
+  if (!application) return;
+  const previousStatus = application.attendanceStatus === 'ABSENT' ? 'ABSENT' : 'ATTENDED';
+  select.disabled = true;
+
+  try {
+    const data = await adminRequest('/admin/applications/attendance', {
+      method: 'PUT',
+      body: JSON.stringify({
+        activityId: application.activityId,
+        applicantKey: application.applicantKey,
+        applicationId: application.applicationId,
+        attendanceStatus
+      })
+    });
+    application.attendanceStatus = attendanceStatus;
+    select.className = `attendance-select ${attendanceStatus.toLowerCase()}`;
+    showToast(data.message);
+  } catch (error) {
+    select.value = previousStatus;
+    select.className = `attendance-select ${previousStatus.toLowerCase()}`;
+    showToast(error.message || '출석 상태를 저장하지 못했습니다.');
+  } finally {
+    select.disabled = false;
+  }
+};
+
+const editApplicationName = async (applicationId) => {
+  const application = state.adminApplications.find((item) => item.applicationId === applicationId);
+  if (!application) return;
+
+  const nextName = window.prompt(
+    '수정할 이름을 입력하세요. 동명이인은 김성현 (고려대)처럼 구분해 주세요.',
+    application.name
+  );
+  if (nextName === null || nextName.trim() === application.name) return;
+
+  try {
+    const data = await adminRequest('/admin/applications/name', {
+      method: 'PUT',
+      body: JSON.stringify({
+        activityId: application.activityId,
+        applicantKey: application.applicantKey,
+        applicationId: application.applicationId,
+        name: nextName
+      })
+    });
+    showToast(data.message);
+    await Promise.all([loadAdminApplications(), loadActivities()]);
+  } catch (error) {
+    showToast(error.message || '신청자 이름을 수정하지 못했습니다.');
+  }
+};
+
+const cancelApplicationAsAdmin = async (applicationId) => {
+  const application = state.adminApplications.find((item) => item.applicationId === applicationId);
+  if (!application || !['CONFIRMED', 'WAITLISTED'].includes(application.status)) return;
+  const activity = adminActivityById(application.activityId) || publicActivityById(application.activityId);
+  const detail = application.status === 'CONFIRMED'
+    ? '대기자가 있으면 첫 번째 대기자가 자동 확정되고, 없으면 대타 필요 상태로 변경됩니다.'
+    : '대기 명단에서 취소 처리되고 대기 인원이 1명 감소합니다.';
+  const confirmed = window.confirm(
+    `${activity?.name || application.activityId}의 ${application.name}님 신청을 임원진 권한으로 취소하시겠습니까?\n\n${detail}\n\n취소 기록은 관리 목적으로 보존됩니다.`
+  );
+  if (!confirmed) return;
+
+  try {
+    const data = await adminRequest('/admin/applications/cancel', {
+      method: 'POST',
+      body: JSON.stringify({
+        activityId: application.activityId,
+        applicantKey: application.applicantKey,
+        applicationId: application.applicationId
+      })
+    });
+    showToast(data.message);
+    await Promise.all([loadAdminApplications(), loadAdminActivities(), loadActivities()]);
+    if (!elements.adminMonthlyPanel.classList.contains('hidden')) await loadMonthlyStats();
+  } catch (error) {
+    showToast(error.message || '신청을 취소 처리하지 못했습니다.');
+  }
+};
+
+const csvCell = (value) => {
+  let text = String(value ?? '');
+  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replaceAll('"', '""')}"`;
+};
+
+const loadAllApplicationsForExport = async () => {
+  const applications = [];
+  let nextToken = '';
+  do {
+    const query = new URLSearchParams({ limit: '100' });
+    if (elements.adminActivityFilter.value) query.set('activityId', elements.adminActivityFilter.value);
+    if (elements.adminStatusFilter.value) query.set('status', elements.adminStatusFilter.value);
+    if (elements.adminRoleFilter.value) query.set('applicantRole', elements.adminRoleFilter.value);
+    if (nextToken) query.set('nextToken', nextToken);
+    const data = await adminRequest(`/admin/applications?${query}`);
+    applications.push(...(data.applications || []));
+    nextToken = data.nextToken || '';
+  } while (nextToken);
+  return applications;
+};
+
+const exportApplicationsCsv = async () => {
+  const button = elements.exportCsvButton;
+  button.disabled = true;
+  button.textContent = '파일 만드는 중…';
+  try {
+    const applications = await loadAllApplicationsForExport();
+    if (!applications.length) throw new Error('다운로드할 신청자가 없습니다.');
+    const headers = ['활동 ID', '활동명', '신청 구분', '이름', '상태', '출석', '접수 시각', '취소 시각', '대기 승격 시각', '대타 확정 시각'];
+    const rows = applications.map((application) => {
+      const activity = adminActivityById(application.activityId) || publicActivityById(application.activityId);
+      const displayStatus = isActivityCancelled(application.activityId) ? 'ACTIVITY_CANCELLED' : application.status;
+      return [
+        application.activityId,
+        activity?.name || '',
+        roleLabel(application.applicantRole),
+        application.name,
+        statusLabel(displayStatus),
+        application.status === 'CONFIRMED' && displayStatus !== 'ACTIVITY_CANCELLED' ? attendanceLabel(application.attendanceStatus) : '-',
+        application.createdAt || '',
+        application.cancelledAt || '',
+        application.promotedAt || '',
+        application.assignedAsReplacementAt || application.replacementResolvedAt || ''
+      ].map(csvCell).join(',');
+    });
+    const csv = `\uFEFF${headers.map(csvCell).join(',')}\r\n${rows.join('\r\n')}`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const selectedActivity = adminActivityById(elements.adminActivityFilter.value);
+    const safeName = (selectedActivity?.name || '전체활동').replace(/[\\/:*?"<>|]/g, '_');
+    link.href = url;
+    link.download = `신청자명단_${safeName}_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast(`신청자 ${applications.length}명의 CSV를 만들었습니다.`);
+  } catch (error) {
+    showToast(error.message || 'CSV 파일을 만들지 못했습니다.');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'CSV 다운로드';
+  }
+};
+
+const renderMonthlyStats = (data) => {
+  const winners = data.mode === 'total' ? (data.leaderboard || []).filter((person) => person.rank === 1) : data.mvp || [];
+  const winnerText = winners.length
+    ? winners.map((item) => `${item.name} (${item.count}회)`).join(', ')
+    : '아직 참여 기록이 없습니다.';
+
+  elements.monthlyStatsSummary.innerHTML = `
+    <article class="mvp-card"><span>${data.mode === 'total' ? '최다 참여' : '월간 MVP'}</span><strong>${escapeHtml(winnerText)}</strong></article>
+    <article><span>집계 활동</span><strong>${data.activityCount}개</strong></article>
+    <article><span>참여</span><strong>${data.attendedCount}건</strong></article>
+    <article><span>불참</span><strong>${data.absentCount}건</strong></article>`;
+
+  elements.monthlyStatsBody.innerHTML = (data.leaderboard || []).map((person) => `
+    <tr class="${person.rank === 1 ? 'mvp-row' : ''}">
+      <td><strong>${person.rank === 1 ? '🏆 ' : ''}${person.rank}위</strong></td>
+      <td>${escapeHtml(person.name)}</td>
+      <td><strong>${person.count}회</strong>${data.mode === 'total' ? `<br><small>사이트 ${person.siteCount}회 · 보정 ${person.manualCount > 0 ? '+' : ''}${person.manualCount}회</small>` : ''}</td>
+    </tr>`).join('');
+
+  elements.monthlyStatsMessage.textContent = data.leaderboard?.length
+    ? `${data.periodLabel || data.month} 기준 ${data.leaderboard.length}명의 통합 참여 기록입니다. 동점자는 공동 순위입니다.`
+    : `${data.periodLabel || data.month}에 참여로 처리된 기록이 없습니다.`;
+  elements.adjustmentBody.innerHTML = (data.adjustments || []).map((item) => `<tr><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.activityDate)}</td><td>${item.count > 0 ? '+' : ''}${item.count}회</td><td>${escapeHtml(item.reason)}</td><td>${escapeHtml(item.createdBy)}</td><td><button class="danger-outline-button compact-button" type="button" data-cancel-adjustment="${escapeHtml(item.adjustmentId)}">보정 취소</button></td></tr>`).join('');
+};
+
+const loadMonthlyStats = async () => {
+  const month = elements.monthlyStatsMonth.value;
+  const total = elements.statsMode.value === 'total';
+  if (!total && !month) {
+    elements.monthlyStatsMessage.textContent = '조회할 월을 선택해 주세요.';
+    return null;
+  }
+
+  elements.monthlyStatsMessage.textContent = '월간 통계를 불러오는 중입니다.';
+  elements.monthlyStatsBody.innerHTML = '';
+  try {
+    const query = total
+      ? new URLSearchParams({ mode: 'total', startDate: elements.statsStartDate.value, endDate: elements.statsEndDate.value })
+      : new URLSearchParams({ month });
+    const data = await adminRequest(`/admin/stats/monthly?${query}`);
+    state.monthlyStats = data;
+    renderMonthlyStats(data);
+    return data;
+  } catch (error) {
+    state.monthlyStats = null;
+    elements.monthlyStatsSummary.innerHTML = '';
+    elements.monthlyStatsMessage.textContent = error.message;
+    return null;
+  }
+};
+
+const exportMonthlyStatsCsv = async () => {
+  const button = elements.monthlyStatsCsvButton;
+  button.disabled = true;
+  button.textContent = '파일 만드는 중…';
+
+  try {
+    const data = await loadMonthlyStats();
+    if (!data?.leaderboard?.length) throw new Error('다운로드할 참여 기록이 없습니다.');
+    const headers = ['순위', '이름', '참여 횟수', '사이트 기록', '수동 보정'];
+    const rows = data.leaderboard.map((person) => [
+      person.rank,
+      person.name,
+      person.count,
+      person.siteCount ?? person.count,
+      person.manualCount ?? 0
+    ].map(csvCell).join(','));
+    const csv = `\uFEFF${headers.map(csvCell).join(',')}\r\n${rows.join('\r\n')}`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${data.mode === 'total' ? '누적활동횟수' : '월간MVP'}_${data.periodLabel || data.month}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast('활동 통계 CSV를 만들었습니다.');
+  } catch (error) {
+    showToast(error.message || '월간 통계 CSV를 만들지 못했습니다.');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'CSV 다운로드';
+  }
+};
+
+const openReplacementForm = (applicationId) => {
+  const application = state.adminApplications.find((item) => item.applicationId === applicationId);
+  if (!application || application.status !== 'REPLACEMENT_NEEDED') return;
+  state.replacementTarget = application;
+  const activity = adminActivityById(application.activityId) || publicActivityById(application.activityId);
+  elements.replacementDescription.textContent = `${activity?.name || application.activityId}의 ${application.name}님을 대신할 ${roleLabel(application.applicantRole)}을 등록합니다.`;
+  elements.replacementForm.reset();
+  elements.replacementFormMessage.textContent = '';
+  elements.replacementDialog.showModal();
+  elements.replacementName.focus();
+};
+
+const submitReplacement = async (event) => {
+  event.preventDefault();
+  const button = event.submitter;
+  const target = state.replacementTarget;
+  if (!target) return;
+  button.disabled = true;
+  button.textContent = '대타 확정 중…';
+  elements.replacementFormMessage.textContent = '';
+  try {
+    const data = await adminRequest('/admin/applications/replacement', {
+      method: 'POST',
+      body: JSON.stringify({
+        activityId: target.activityId,
+        originalApplicationId: target.applicationId,
+        applicantRole: target.applicantRole,
+        originalName: target.name,
+        replacementName: elements.replacementName.value,
+        password: elements.replacementPassword.value
+      })
+    });
+    elements.replacementDialog.close();
+    state.replacementTarget = null;
+    showToast(data.message || '대타를 확정했습니다.');
+    await Promise.all([loadAdminApplications(), loadAdminActivities(), loadActivities()]);
+  } catch (error) {
+    elements.replacementFormMessage.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = '대타 확정하기';
+  }
+};
+
+const renderAdminActivities = () => {
+  elements.adminActivitiesMessage.textContent = state.adminActivities.length ? `활동 ${state.adminActivities.length}개를 관리할 수 있습니다.` : '등록된 활동이 없습니다.';
+  elements.adminActivitiesList.innerHTML = state.adminActivities.map((activity) => `<article class="admin-activity-card ${activity.activityStatus === 'CANCELLED' ? 'cancelled' : ''}">
+    <div class="admin-activity-main"><div class="admin-activity-badges"><span class="type-badge ${activity.type === 'BUCKET' ? 'bucket' : ''}">${escapeHtml(typeLabel(activity.type))}</span><span class="manage-pill ${activity.publicStatus === 'PUBLIC' ? 'public' : 'private'}">${activity.publicStatus === 'PUBLIC' ? '공개' : '비공개'}</span>${activity.activityStatus === 'CANCELLED' ? '<span class="manage-pill cancelled">활동 취소</span>' : ''}</div><h3>${escapeHtml(activity.name)}</h3><p>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(activity.startTime)} · ${escapeHtml(activity.place)}</p></div>
+    <div class="admin-activity-counts"><span>일반 <strong>${activity.confirmedCount || 0}/${activity.memberCapacity}</strong> · ${escapeHtml(recruitmentLabel(activity.memberRecruitmentStatus))}</span><span>기자단 <strong>${activity.reporterCount || 0}/${activity.reporterCapacity}</strong> · ${escapeHtml(recruitmentLabel(activity.reporterRecruitmentStatus))}</span></div>
+    <div class="admin-activity-actions">
+      <button class="secondary-button" type="button" data-edit-activity="${escapeHtml(activity.activityId)}">수정</button>
+      <button class="${activity.activityStatus === 'CANCELLED' ? 'secondary-button' : 'danger-outline-button'}" type="button" data-cancel-activity="${escapeHtml(activity.activityId)}">${activity.activityStatus === 'CANCELLED' ? '취소 해제' : '활동 취소'}</button>
+      <button class="danger-outline-button" type="button" data-delete-activity="${escapeHtml(activity.activityId)}">삭제</button>
+    </div>
+  </article>`).join('');
+};
+
+const toggleActivityCancellation = async (activityId) => {
+  const activity = adminActivityById(activityId);
+  if (!activity) return;
+  const cancelled = activity.activityStatus === 'CANCELLED';
+  const confirmed = window.confirm(cancelled
+    ? `“${activity.name}” 활동의 취소를 해제하시겠습니까? 다시 공개 신청과 MVP 집계 대상이 될 수 있습니다.`
+    : `“${activity.name}” 활동을 취소하시겠습니까? 신청 기록은 보존되지만 공개 신청 화면과 MVP 집계에서 제외됩니다.`);
+  if (!confirmed) return;
+
+  try {
+    const data = await adminRequest(`/admin/activities/${encodeURIComponent(activityId)}/cancellation`, {
+      method: 'PUT',
+      body: JSON.stringify({ cancelled: !cancelled })
+    });
+    showToast(data.message);
+    await loadAdminActivities();
+    await Promise.all([loadAdminApplications(), loadActivities()]);
+    if (!elements.adminMonthlyPanel.classList.contains('hidden')) await loadMonthlyStats();
+  } catch (error) {
+    showToast(error.message || '활동 상태를 변경하지 못했습니다.');
+  }
+};
+
+const loadAdminActivities = async () => {
+  elements.adminActivitiesMessage.textContent = '활동 목록을 불러오는 중입니다.';
+  try {
+    const data = await adminRequest('/admin/activities');
+    state.adminActivities = data.activities || [];
+    renderAdminActivities(); renderAdminActivityOptions();
+  } catch (error) { elements.adminActivitiesMessage.textContent = error.message; }
+};
+
+const toDateTimeLocal = (value) => value ? value.slice(0, 16) : '';
+const toKoreanIso = (value) => value ? `${value.length === 16 ? `${value}:00` : value}+09:00` : '';
+
+const openActivityForm = (activity = null) => {
+  state.editingActivityId = activity?.activityId || null;
+  elements.activityDialogTitle.textContent = activity ? '활동 수정' : '새 활동 등록';
+  elements.activityForm.reset(); elements.activityFormMessage.textContent = '';
+  elements.activityName.value = activity?.name || '';
+  elements.activityType.value = activity?.type || 'VOLUNTEER';
+  elements.activityDate.value = activity?.activityDate || '';
+  elements.activityStartTime.value = activity?.startTime || '';
+  elements.activityPlace.value = activity?.place || '';
+  elements.activityMemberCapacity.value = activity?.memberCapacity ?? 20;
+  elements.activityReporterCapacity.value = activity?.reporterCapacity ?? 2;
+  elements.activityMemberOpenAt.value = toDateTimeLocal(activity?.memberOpenAt);
+  elements.activityPublicStatus.value = activity?.publicStatus || 'PUBLIC';
+  elements.activityMemberRecruitmentStatus.value = activity?.memberRecruitmentStatus || 'OPEN';
+  elements.activityReporterRecruitmentStatus.value = activity?.reporterRecruitmentStatus || 'OPEN';
+  elements.activityDialog.showModal(); elements.activityName.focus();
+};
+
+const submitActivity = async (event) => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true; button.textContent = '저장 중…'; elements.activityFormMessage.textContent = '';
+  const body = {
+    name: elements.activityName.value, type: elements.activityType.value,
+    activityDate: elements.activityDate.value, startTime: elements.activityStartTime.value,
+    place: elements.activityPlace.value, memberCapacity: Number(elements.activityMemberCapacity.value),
+    reporterCapacity: Number(elements.activityReporterCapacity.value),
+    memberOpenAt: toKoreanIso(elements.activityMemberOpenAt.value), publicStatus: elements.activityPublicStatus.value,
+    memberRecruitmentStatus: elements.activityMemberRecruitmentStatus.value,
+    reporterRecruitmentStatus: elements.activityReporterRecruitmentStatus.value
+  };
+  try {
+    const editing = Boolean(state.editingActivityId);
+    const path = editing ? `/admin/activities/${encodeURIComponent(state.editingActivityId)}` : '/admin/activities';
+    const data = await adminRequest(path, { method: editing ? 'PUT' : 'POST', body: JSON.stringify(body) });
+    elements.activityDialog.close(); showToast(data.message || '활동을 저장했습니다.');
+    await Promise.all([loadAdminActivities(), loadActivities()]);
+  } catch (error) { elements.activityFormMessage.textContent = error.message; }
+  finally { button.disabled = false; button.textContent = '저장하기'; }
+};
+
+const openActivityDeleteForm = (activityId) => {
+  const activity = adminActivityById(activityId);
+  if (!activity) return;
+  state.deletingActivityId = activityId;
+  elements.activityDeleteForm.reset();
+  const isReady = activity.publicStatus === 'PRIVATE'
+    && activity.memberRecruitmentStatus === 'CLOSED'
+    && activity.reporterRecruitmentStatus === 'CLOSED';
+  elements.activityDeleteDescription.textContent = isReady
+    ? `“${activity.name}” 활동을 영구 삭제하려면 아래에 활동명을 그대로 입력하세요.`
+    : `먼저 “${activity.name}” 활동을 수정하여 비공개로 전환하고 일반 부원·기자단 모집을 모두 마감해야 합니다.`;
+  elements.activityDeleteFormMessage.textContent = isReady
+    ? ''
+    : '현재 상태에서는 삭제할 수 없습니다. 이 창을 닫고 활동을 먼저 수정해 주세요.';
+  elements.activityDeleteConfirmation.placeholder = activity.name;
+  elements.activityDeleteDialog.showModal();
+  elements.activityDeleteConfirmation.focus();
+};
+
+const submitActivityDelete = async (event) => {
+  event.preventDefault();
+  const button = event.submitter;
+  const activity = adminActivityById(state.deletingActivityId);
+  if (!activity) return;
+  button.disabled = true;
+  button.textContent = '삭제 중…';
+  elements.activityDeleteFormMessage.textContent = '';
+  try {
+    const data = await adminRequest(`/admin/activities/${encodeURIComponent(activity.activityId)}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ confirmationName: elements.activityDeleteConfirmation.value })
+    });
+    elements.activityDeleteDialog.close();
+    state.deletingActivityId = null;
+    showToast(data.message || '활동을 영구 삭제했습니다.');
+    await Promise.all([loadAdminActivities(), loadAdminApplications(), loadActivities()]);
+  } catch (error) {
+    elements.activityDeleteFormMessage.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = '활동과 신청 기록 영구 삭제';
+  }
+};
+
+// ---------- 임원진: 부원 명단 ----------
+const membersState = { list: [], rows: [] };
+const thisYear = () => new Date().getFullYear();
+const parseBirthText = (value) => {
+  const raw = String(value || '').trim();
+  let m = raw.match(/^(\d{4})[-./\s](\d{1,2})[-./\s](\d{1,2})\.?$/) || raw.match(/^(\d{4})(\d{2})(\d{2})$/);
+  let y; let mo; let d;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = raw.match(/^(\d{2})(\d{2})(\d{2})$/))) { const yy = +m[1]; y = yy + 2000 > thisYear() ? 1900 + yy : 2000 + yy; mo = +m[2]; d = +m[3]; }
+  else return null;
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (y < 1900 || y > thisYear() || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+};
+const parseMembersText = (text) => {
+  const rows = []; const errors = [];
+  String(text || '').split(/\r?\n/).forEach((line, index) => {
+    const t = line.trim(); if (!t) return;
+    let parts = t.split(/\t|,/).map((x) => x.trim()).filter(Boolean);
+    if (parts.length === 1) { const w = t.split(/\s+/); parts = w.length >= 2 ? [w.slice(0, -1).join(' '), w.at(-1)] : w; }
+    if (index === 0 && parts[0] === '이름') return;
+    const name = (parts[0] || '').normalize('NFKC').trim().replace(/\s+/g, ' ');
+    const birth = parseBirthText(parts[1]);
+    if (name.length < 2 || name.length > 30) errors.push(`${index + 1}번째 줄 "${t}": 이름을 확인해 주세요`);
+    else if (!birth) errors.push(`${index + 1}번째 줄 "${t}": 생년월일을 읽을 수 없어요`);
+    else rows.push({ name, birth });
+  });
+  return { rows, errors };
+};
+const renderMembersPreview = () => {
+  const { rows, errors } = parseMembersText(elements.membersText.value);
+  membersState.rows = rows;
+  elements.membersUploadSubmit.disabled = rows.length === 0;
+  elements.membersUploadSubmit.textContent = rows.length ? `${rows.length}명 올리기` : '올리기';
+  elements.membersPreview.innerHTML = (rows.length || errors.length)
+    ? `<p><strong>${rows.length}명</strong> 읽었어요${errors.length ? ` · <span class="members-error-count">${errors.length}줄은 확인 필요</span>` : ''}</p>${errors.length ? `<ul class="members-errors">${errors.slice(0, 10).map((e) => `<li>${escapeHtml(e)}</li>`).join('')}</ul>` : ''}`
+    : '';
+};
+const formatShortDate = (value) => (value ? new Intl.DateTimeFormat('ko-KR', { year: '2-digit', month: 'numeric', day: 'numeric' }).format(new Date(value)) : '-');
+const renderMembers = () => {
+  const q = elements.membersSearch.value.trim();
+  const list = q ? membersState.list.filter((m) => m.name.includes(q)) : membersState.list;
+  const withPin = membersState.list.filter((m) => m.hasPin).length;
+  elements.membersMessage.textContent = membersState.list.length
+    ? `전체 ${membersState.list.length}명 · 로그인 시작한 사람 ${withPin}명${q ? ` · 찾은 사람 ${list.length}명` : ''}`
+    : '아직 명단이 없어요. [명단 올리기]로 시작해 주세요.';
+  elements.membersBody.innerHTML = list.map((m) => `<tr>
+    <td>${escapeHtml(m.name)}</td><td>${m.birthYear ? `${m.birthYear}년생` : '-'}</td>
+    <td>${m.hasPin ? '<span class="pill ok">설정함</span>' : '<span class="pill">아직</span>'}</td>
+    <td>${formatShortDate(m.lastLoginAt)}</td>
+    <td class="members-actions"><button class="secondary-button small" type="button" data-pin-reset="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}" ${m.hasPin ? '' : 'disabled'}>PIN 초기화</button><button class="danger-button small" type="button" data-member-remove="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}">명단에서 빼기</button></td>
+  </tr>`).join('');
+};
+const loadMembers = async () => {
+  elements.membersMessage.textContent = '명단을 불러오는 중이에요.';
+  try {
+    const data = await adminRequest('/admin/members');
+    membersState.list = data.members || [];
+    renderMembers();
+  } catch (error) { elements.membersMessage.textContent = error.message; }
+};
+const submitMembersUpload = async (event) => {
+  event.preventDefault();
+  if (!membersState.rows.length) return;
+  const button = elements.membersUploadSubmit;
+  button.disabled = true; button.textContent = '올리는 중…';
+  try {
+    const data = await adminRequest('/admin/members', { method: 'POST', body: JSON.stringify({ rows: membersState.rows }) });
+    showToast(`새로 ${data.added}명 추가 · 이미 있던 ${data.existing}명은 그대로 뒀어요.`);
+    elements.membersText.value = ''; renderMembersPreview();
+    elements.membersUploadForm.classList.add('hidden');
+    await loadMembers();
+  } catch (error) { elements.membersPreview.innerHTML = `<p class="form-message">${escapeHtml(error.message)}</p>`; }
+  finally { button.disabled = membersState.rows.length === 0; if (!membersState.rows.length) button.textContent = '올리기'; }
+};
+
+const switchAdminTab = (tab) => {
+  document.querySelectorAll('[data-admin-tab]').forEach((button) => button.classList.toggle('active', button.dataset.adminTab === tab));
+  elements.adminApplicationsPanel.classList.toggle('hidden', tab !== 'applications');
+  elements.adminActivitiesPanel.classList.toggle('hidden', tab !== 'activities');
+  elements.adminMonthlyPanel.classList.toggle('hidden', tab !== 'monthly');
+  elements.adminMembersPanel.classList.toggle('hidden', tab !== 'members');
+  if (tab === 'monthly') loadMonthlyStats();
+  if (tab === 'members') loadMembers();
+};
+
+elements.roleFilters.addEventListener('click', (event) => { const role = event.target.closest('[data-role]')?.dataset.role; if (role) { state.selectedRole = role; setActiveFilter(elements.roleFilters, role, 'role'); renderActivities(); } });
+elements.typeFilters.addEventListener('click', (event) => { const type = event.target.closest('[data-type]')?.dataset.type; if (type) { state.selectedType = type; setActiveFilter(elements.typeFilters, type, 'type'); renderActivities(); } });
+elements.activityList.addEventListener('click', (event) => {
+  const applyId = event.target.closest('[data-apply]')?.dataset.apply;
+  const rosterId = event.target.closest('[data-roster]')?.dataset.roster;
+  const cancelId = event.target.closest('[data-cancel]')?.dataset.cancel;
+  if (applyId) openApplication(applyId);
+  if (rosterId) openRoster(rosterId);
+  if (cancelId) openCancellation(cancelId);
+});
+elements.adminActivitiesList.addEventListener('click', (event) => {
+  const editId = event.target.closest('[data-edit-activity]')?.dataset.editActivity;
+  const cancelId = event.target.closest('[data-cancel-activity]')?.dataset.cancelActivity;
+  const deleteId = event.target.closest('[data-delete-activity]')?.dataset.deleteActivity;
+  if (editId) openActivityForm(adminActivityById(editId));
+  if (cancelId) toggleActivityCancellation(cancelId);
+  if (deleteId) openActivityDeleteForm(deleteId);
+});
+elements.adminApplicationsBody.addEventListener('click', (event) => {
+  const cancelApplicationId = event.target.closest('[data-cancel-application]')?.dataset.cancelApplication;
+  if (cancelApplicationId) {
+    cancelApplicationAsAdmin(cancelApplicationId);
+    return;
+  }
+
+  const replacementId = event.target.closest('[data-assign-replacement]')?.dataset.assignReplacement;
+  if (replacementId) {
+    openReplacementForm(replacementId);
+    return;
+  }
+
+  const editNameId = event.target.closest('[data-edit-application-name]')?.dataset.editApplicationName;
+  if (editNameId) editApplicationName(editNameId);
+});
+elements.adminApplicationsBody.addEventListener('change', (event) => {
+  const select = event.target.closest('[data-attendance-application]');
+  if (select) updateAttendance(select.dataset.attendanceApplication, select.value, select);
+});
+document.querySelectorAll('[data-close-dialog]').forEach((button) => button.addEventListener('click', () => document.getElementById(button.dataset.closeDialog).close()));
+document.querySelector('.admin-tabs').addEventListener('click', (event) => { const tab = event.target.closest('[data-admin-tab]')?.dataset.adminTab; if (tab) switchAdminTab(tab); });
+elements.applicationForm.addEventListener('submit', submitApplication);
+elements.cancelForm.addEventListener('submit', submitCancellation);
+elements.activityForm.addEventListener('submit', submitActivity);
+elements.activityDeleteForm.addEventListener('submit', submitActivityDelete);
+elements.replacementForm.addEventListener('submit', submitReplacement);
+elements.newPasswordForm.addEventListener('submit', submitNewPassword);
+elements.cancelNewPasswordButton.addEventListener('click', cancelNewPassword);
+elements.newActivityButton.addEventListener('click', () => openActivityForm());
+elements.refreshActivitiesButton.addEventListener('click', loadActivities);
+elements.adminOpenButton.addEventListener('click', openAdminView);
+elements.backToMemberButton.addEventListener('click', closeAdminView);
+elements.homeButton.addEventListener('click', closeAdminView);
+elements.adminLoginForm.addEventListener('submit', loginAdmin);
+elements.adminRefreshButton.addEventListener('click', loadAdminApplications);
+elements.exportCsvButton.addEventListener('click', exportApplicationsCsv);
+elements.monthlyStatsRefreshButton.addEventListener('click', loadMonthlyStats);
+elements.monthlyStatsCsvButton.addEventListener('click', exportMonthlyStatsCsv);
+elements.monthlyStatsMonth.addEventListener('change', loadMonthlyStats);
+elements.statsMode.addEventListener('change', () => {
+  const total = elements.statsMode.value === 'total';
+  elements.statsMonthField.classList.toggle('hidden', total);
+  elements.statsStartField.classList.toggle('hidden', !total);
+  elements.statsEndField.classList.toggle('hidden', !total);
+  elements.adjustmentsPanel.classList.toggle('hidden', !total);
+  loadMonthlyStats();
+});
+let pendingAdjustmentId = null;
+elements.adjustmentForm.addEventListener('input', () => { pendingAdjustmentId = null; });
+elements.adjustmentForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = elements.adjustmentForm.querySelector('button[type="submit"]');
+  if (button.disabled) return;
+  const form = new FormData(elements.adjustmentForm);
+  pendingAdjustmentId ||= crypto.randomUUID();
+  button.disabled = true;
+  elements.adjustmentMessage.textContent = '';
+  try {
+    const data = await adminRequest('/admin/stats/adjustments', { method: 'POST', body: JSON.stringify({ adjustmentId: pendingAdjustmentId, name: form.get('name'), activityDate: form.get('activityDate'), count: Number(form.get('count')), reason: form.get('reason') }) });
+    elements.adjustmentMessage.textContent = data.message;
+    elements.adjustmentForm.reset();
+    pendingAdjustmentId = null;
+    await loadMonthlyStats();
+  } catch (error) { elements.adjustmentMessage.textContent = error.message; }
+  finally { button.disabled = false; }
+});
+elements.adjustmentBody.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-cancel-adjustment]');
+  if (!button || button.disabled) return;
+  if (!window.confirm('이 보정 기록을 취소하시겠습니까? 누적 횟수에서 해당 보정이 제외됩니다.')) return;
+  button.disabled = true;
+  try {
+    const data = await adminRequest('/admin/stats/adjustments', { method: 'DELETE', body: JSON.stringify({ adjustmentId: button.dataset.cancelAdjustment }) });
+    showToast(data.message);
+    await loadMonthlyStats();
+  } catch (error) { showToast(error.message); button.disabled = false; }
+});
+elements.adminActivityFilter.addEventListener('change', loadAdminApplications);
+elements.adminStatusFilter.addEventListener('change', loadAdminApplications);
+elements.adminRoleFilter.addEventListener('change', loadAdminApplications);
+elements.adminChangePasswordButton.addEventListener('click', openChangePassword);
+elements.memberIdentityForm.addEventListener('submit', submitMemberIdentity);
+elements.memberPinForm.addEventListener('submit', submitMemberPin);
+elements.memberPinBackButton.addEventListener('click', () => { if (memberLogin.memberId) clearMemberDevice(); memberLogin.memberId = null; showMemberGate(); });
+elements.myActivitiesButton.addEventListener('click', openMyActivities);
+elements.myActivitiesFilters.addEventListener('click', (event) => { const f = event.target.closest('[data-my-filter]')?.dataset.myFilter; if (f) { myState.filter = f; renderMyActivities(); } });
+elements.memberLogoutButton.addEventListener('click', () => { clearMemberToken(); state.activities = []; elements.activityList.innerHTML = ''; showMemberGate(); showToast('로그아웃했어요.'); });
+elements.membersUploadToggle.addEventListener('click', () => { elements.membersUploadForm.classList.toggle('hidden'); if (!elements.membersUploadForm.classList.contains('hidden')) elements.membersText.focus(); });
+elements.membersUploadCancel.addEventListener('click', () => elements.membersUploadForm.classList.add('hidden'));
+elements.membersText.addEventListener('input', renderMembersPreview);
+elements.membersUploadForm.addEventListener('submit', submitMembersUpload);
+elements.membersSearch.addEventListener('input', renderMembers);
+elements.membersBody.addEventListener('click', async (event) => {
+  const resetBtn = event.target.closest('[data-pin-reset]');
+  const removeBtn = event.target.closest('[data-member-remove]');
+  try {
+    if (resetBtn && window.confirm(`${resetBtn.dataset.name}님 PIN을 초기화할까요? 그 사람은 다음 로그인 때 PIN을 새로 정해요.`)) {
+      const data = await adminRequest(`/admin/members/${resetBtn.dataset.pinReset}/pin-reset`, { method: 'POST', body: '{}' });
+      showToast(data.message); await loadMembers();
+    }
+    if (removeBtn && window.confirm(`${removeBtn.dataset.name}님을 명단에서 뺄까요? 그 사람은 바로 로그아웃돼요. 신청 기록은 남아요.`)) {
+      await adminRequest(`/admin/members/${removeBtn.dataset.memberRemove}`, { method: 'DELETE' });
+      showToast('명단에서 뺐어요.'); await loadMembers();
+    }
+  } catch (error) { showToast(error.message); }
+});
+elements.adminLogoutButton.addEventListener('click', () => { clearAdminToken(); state.adminApplications = []; state.adminActivities = []; state.monthlyStats = null; elements.adminDashboard.classList.add('hidden'); elements.adminLoginPanel.classList.remove('hidden'); showToast('로그아웃했습니다.'); });
+
+elements.monthlyStatsMonth.value = new Date(Date.now() + (9 * 60 * 60 * 1000)).toISOString().slice(0, 7);
+if (readMemberSession()) showMemberView(); else showMemberGate();
+
+// Keep installation optional and use the existing online APIs for all actions.
+const installAppButton = document.getElementById('installAppButton');
+let installPrompt = null;
+const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+installAppButton.hidden = standalone();
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  installPrompt = event;
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  installAppButton.hidden = true;
+  showToast('Hi-high가 설치되었습니다.');
+});
+installAppButton.addEventListener('click', async () => {
+  if (installPrompt) {
+    const prompt = installPrompt;
+    installPrompt = null;
+    await prompt.prompt();
+    await prompt.userChoice;
+    return;
+  }
+  window.alert('Hi-high 설치 안내\n\n아이폰: Safari에서 이 사이트 열기 → 공유 → 홈 화면에 추가 → 웹 앱으로 열기(표시되는 경우) → 추가\n\n안드로이드: Chrome에서 이 사이트 열기 → 메뉴(⋮) → 앱 설치 또는 홈 화면에 추가\n\n카카오톡 안에서 열었다면 Safari 또는 Chrome으로 먼저 열어 주세요.');
+});
+window.addEventListener('offline', () => showToast('인터넷 연결이 끊겼습니다. 연결 후 신청 내역을 확인해 주세요.'));
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+      .catch((error) => console.warn('App installation setup failed', error));
+  });
+}

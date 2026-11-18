@@ -1,0 +1,101 @@
+// [시험용 전용] 가짜 활동 6개 + 내 신청 기록(일부 참여 · 불참 · 취소 · 예정)을 만든다.
+// API 주소가 없고, AWS 권한 있는 사람이 seed-demo.ps1로 직접 호출할 때만 돈다. 운영으로 옮길 때는 빼요.
+import { randomUUID, scryptSync } from 'node:crypto';
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { BatchWriteCommand, DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { applicantKeyFor } from './applicant-key.mjs';
+import { createMemberStore, memberIdFor, memberSecretFor, normalizeMemberName, parseBirth } from './member-auth.mjs';
+
+const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+const DAY = 24 * 60 * 60 * 1000;
+const kstDate = (ms) => new Date(ms + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+// mine: 내 신청 상태 (없으면 신청 안 함)
+export const DEMO_ACTIVITIES = [
+  { n: 1, offset: -40, name: '[테스트] 연탄 나눔 봉사', type: 'VOLUNTEER', place: '중계동 백사마을', time: '10:00', mine: { status: 'CONFIRMED', attendanceStatus: 'ATTENDED' } },
+  { n: 2, offset: -26, name: '[테스트] 유기견 보호소 산책', type: 'VOLUNTEER', place: '양주 보호소', time: '13:00', mine: { status: 'CONFIRMED', attendanceStatus: 'ABSENT' } },
+  { n: 3, offset: -12, name: '[테스트] 한강 플로깅', type: 'VOLUNTEER', place: '여의도 한강공원', time: '15:00', mine: { status: 'CONFIRMED' } },
+  { n: 4, offset: -5, name: '[테스트] 버킷 · 볼링 친목', type: 'BUCKET', place: '홍대 볼링장', time: '18:30', mine: { status: 'CONFIRMED', attendanceStatus: 'ATTENDED' } },
+  { n: 5, offset: -2, name: '[테스트] 어르신 말벗 봉사', type: 'VOLUNTEER', place: '마포 복지관', time: '14:00', mine: { status: 'CANCELLED' } },
+  { n: 6, offset: 4, name: '[테스트] 무료 급식 봉사', type: 'VOLUNTEER', place: '서울역 급식소', time: '11:00', mine: { status: 'CONFIRMED' } },
+  { n: 7, offset: 11, name: '[테스트] 버킷 · 방탈출', type: 'BUCKET', place: '강남 방탈출 카페', time: '19:00', mine: null }
+];
+const FRIENDS = ['테스트친구A', '테스트친구B', '테스트친구C'];
+
+const applicationItem = ({ activityId, name, password, memberId, status, attendanceStatus, createdAt }) => {
+  const normalizedName = normalizeMemberName(name).toLocaleLowerCase('ko-KR');
+  const salt = randomUUID().replaceAll('-', '');
+  return {
+    activityId,
+    applicantKey: applicantKeyFor({ activityId, applicantRole: 'MEMBER', normalizedName, password }),
+    applicationId: randomUUID(),
+    applicantRole: 'MEMBER',
+    name: normalizeMemberName(name),
+    normalizedName,
+    passwordSalt: salt,
+    passwordHash: scryptSync(password, salt, 64).toString('hex'),
+    ...(memberId ? { memberId } : {}),
+    status,
+    ...(attendanceStatus ? { attendanceStatus } : {}),
+    createdAt,
+    seededDemo: true
+  };
+};
+
+export const buildDemoItems = ({ memberId, memberName, secret, now = Date.now() }) => {
+  const activities = []; const applications = [];
+  for (const a of DEMO_ACTIVITIES) {
+    const date = kstDate(now + a.offset * DAY);
+    const activityId = `ACT-${date.replaceAll('-', '')}-DEMO${a.n}`;
+    const createdAt = new Date(now + (a.offset - 7) * DAY).toISOString();
+    const friendCount = (a.n % FRIENDS.length) + 1;
+    const myConfirmed = a.mine?.status === 'CONFIRMED' ? 1 : 0;
+    activities.push({
+      activityId, name: a.name, type: a.type, activityDate: date, startTime: a.time, place: a.place,
+      memberCapacity: 10, reporterCapacity: 1,
+      memberOpenAt: new Date(now + (a.offset - 7) * DAY).toISOString(),
+      publicStatus: 'PUBLIC', memberRecruitmentStatus: a.offset < 0 ? 'CLOSED' : 'OPEN', reporterRecruitmentStatus: 'OPEN',
+      confirmedCount: friendCount + myConfirmed, reporterCount: 0, memberWaitlistCount: 0, reporterWaitlistCount: 0,
+      activityStatus: 'ACTIVE', createdAt, createdBy: 'demo-seed', updatedAt: createdAt, updatedBy: 'demo-seed', seededDemo: true
+    });
+    FRIENDS.slice(0, friendCount).forEach((friend) => applications.push(applicationItem({
+      activityId, name: friend, password: '0000', status: 'CONFIRMED', attendanceStatus: a.offset < 0 ? 'ATTENDED' : undefined, createdAt
+    })));
+    if (a.mine) {
+      applications.push(applicationItem({ activityId, name: memberName, password: secret, memberId, createdAt, ...a.mine }));
+    }
+  }
+  return { activities, applications };
+};
+
+const batchPut = async (client, table, items) => {
+  for (let i = 0; i < items.length; i += 25) {
+    let req = { [table]: items.slice(i, i + 25).map((Item) => ({ PutRequest: { Item } })) };
+    for (let attempt = 0; req && Object.keys(req).length && attempt < 5; attempt += 1) {
+      const r = await client.send(new BatchWriteCommand({ RequestItems: req }));
+      req = r.UnprocessedItems && Object.keys(r.UnprocessedItems).length ? r.UnprocessedItems : null;
+    }
+  }
+};
+
+export const createHandler = (
+  client = dynamo,
+  memberStore = createMemberStore(),
+  activitiesTable = process.env.ACTIVITIES_TABLE,
+  applicationsTable = process.env.APPLICATIONS_TABLE
+) => async (event) => {
+  if (event?.httpMethod) return { statusCode: 404, body: '' }; // API로는 절대 열지 않는다
+  const name = normalizeMemberName(event?.name);
+  const birth = parseBirth(event?.birth);
+  if (!name || !birth) return { ok: false, message: 'name, birth를 넣어 주세요 (예: {"name":"테스트1","birth":"050314"})' };
+  const key = await memberStore.getMemberKey();
+  const memberId = memberIdFor(name, birth, key);
+  const member = await memberStore.get(memberId);
+  if (!member) return { ok: false, message: '그 이름 · 생년월일이 명단에 없어요. 임원진 화면 [명단]에서 먼저 올려 주세요.' };
+  const { activities, applications } = buildDemoItems({ memberId, memberName: member.name, secret: memberSecretFor(memberId, key) });
+  await batchPut(client, activitiesTable, activities);
+  await batchPut(client, applicationsTable, applications);
+  return { ok: true, member: member.name, activities: activities.length, applications: applications.length };
+};
+
+export const lambdaHandler = createHandler();

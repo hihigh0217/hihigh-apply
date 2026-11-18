@@ -1,0 +1,38 @@
+# TEST copy settings (volunteer-club-api-test)
+# Defaults here point ONLY to the test stack. Never put the live stack name (volunteer-club-api-dev) here.
+# Keep this file ASCII-only: SAM CLI on Korean Windows reads it as cp949.
+version = 0.1
+
+[default.global.parameters]
+stack_name = "volunteer-club-api-test"
+region = "ap-northeast-2"
+
+[default.build.parameters]
+cached = true
+parallel = true
+
+[default.validate.parameters]
+lint = true
+
+[default.deploy.parameters]
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+resolve_s3 = true
+stack_name = "volunteer-club-api-test"
+s3_prefix = "volunteer-club-api-test"
+region = "ap-northeast-2"
+profile = "club-admin"
+parameter_overrides = "EnvName=\"test\" ActivitiesTableName=\"hihigh-test-activities\" ApplicationsTableName=\"hihigh-test-applications\""
+image_repositories = []
+
+[default.package.parameters]
+resolve_s3 = true
+
+[default.sync.parameters]
+watch = true
+
+[default.local_start_api.parameters]
+warm_containers = "EAGER"
+
+[default.local_start_lambda.parameters]
+warm_containers = "EAGER"
