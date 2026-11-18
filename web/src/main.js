@@ -1,4 +1,5 @@
 import { config } from './config.js';
+import { initGateSprout } from './gate-sprout.js';
 import './styles.css';
 
 // 임원진 로그인: 공통 비밀번호 + 이름. 서버가 준 토큰을 이 기기에 보관한다(7일).
@@ -456,24 +457,14 @@ const setGateMood = (mood) => {
   gateArt.classList.remove('is-typing', 'is-error', 'is-success');
   if (mood) { void gateArt.offsetWidth; gateArt.classList.add(`is-${mood}`); }
 };
-if (gateArt && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  const tilt = (x, y) => {
-    const r = gateArt.getBoundingClientRect();
-    const dx = Math.max(-1, Math.min(1, (x - (r.left + r.width / 2)) / (r.width / 2)));
-    const dy = Math.max(-1, Math.min(1, (y - (r.top + r.height / 2)) / (r.height / 2)));
-    gateArt.style.setProperty('--tx', dx.toFixed(3));
-    gateArt.style.setProperty('--ty', dy.toFixed(3));
-  };
-  elements.memberGate.addEventListener('pointermove', (e) => tilt(e.clientX, e.clientY));
-  elements.memberGate.addEventListener('pointerleave', () => { gateArt.style.setProperty('--tx', 0); gateArt.style.setProperty('--ty', 0); });
-}
+// 왼쪽 그림: 새싹 → 가지 → 하이하이 손 로고 애니메이션(마우스 따라 기울기는 없앰)
+initGateSprout(document.getElementById('gateHand'));
 
 const onPhoneInput = () => {
   const digits = phoneDigits();
   // 1234-5678 처럼 보이게(입력은 숫자만)
   const pretty = digits.length > 4 ? `${digits.slice(0, 4)}-${digits.slice(4)}` : digits;
   if (elements.memberPhone.value !== pretty) elements.memberPhone.value = pretty;
-  if (gateArt && !gateArt.classList.contains('is-error')) gateArt.classList.toggle('is-typing', digits.length > 0);
   if (digits.length === 8) submitMemberPhone();
 };
 
