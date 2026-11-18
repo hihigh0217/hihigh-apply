@@ -19,8 +19,7 @@ const memoryStore = () => {
     async addIfMissing(item) { if (s.members.has(item.memberId)) return false; s.members.set(item.memberId, { ...item }); return true; },
     async remove(id) { s.members.delete(id); },
     async forceLogout(id) { const m = s.members.get(id); if (!m) return null; m.loginVersion = (m.loginVersion || 1) + 1; return m; },
-    async recordLogin(id) { const m = s.members.get(id); if (m) m.lastLoginAt = 'now'; },
-    async setResting(id, resting, at) { const m = s.members.get(id); if (!m) return null; if (resting) { m.memberStatus = 'RESTING'; m.restingSince = at; m.loginVersion = (m.loginVersion || 1) + 1; } else { delete m.memberStatus; delete m.restingSince; } return m; }
+    async recordLogin(id) { const m = s.members.get(id); if (m) m.lastLoginAt = 'now'; }
   };
   return s;
 };
@@ -140,7 +139,7 @@ test('알림 정리 함수: 그 부원의 등록만 지움', async () => {
   assert.equal(await removePushFor(client, undefined)('m1'), 0);
 });
 
-test('새 기수 명단 맞추기: 신입 추가 · 연임 유지 · 나머지는 쉬는 중(기록 보존), 미리보기는 안 바꿈', async () => {
+test('새 기수 명단 맞추기: 신입 추가 · 연임 유지 · 나머지 삭제, 미리보기는 안 바꿈', async () => {
   const store = memoryStore(); const pushed = [];
   const h = createHandler(store, () => Date.now(), async (id) => { pushed.push(id); return 0; });
   await h(ev('POST', '/admin/members', { rows: [{ name: '연임자', phone: '01011110001' }, { name: '탈퇴자', phone: '01011110002' }, { name: '번호로연임', phone: '01011110003' }] }, asAdmin));
@@ -148,39 +147,32 @@ test('새 기수 명단 맞추기: 신입 추가 · 연임 유지 · 나머지�
   const body = { add: [{ name: '신입', phone: '010-2222-0001' }, { name: '번호로연임', phone: '01011110003' }], keepIds: [id('01011110001')] };
 
   const preview = JSON.parse((await h(ev('POST', '/admin/members/sync', { ...body, dryRun: true }, asAdmin))).body);
-  assert.deepEqual([preview.add.map((m) => m.name), preview.keep.map((m) => m.name).sort(), preview.rest.map((m) => m.name)], [['신입'], ['번호로연임', '연임자'], ['탈퇴자']]);
+  assert.deepEqual([preview.add.map((m) => m.name), preview.keep.map((m) => m.name).sort(), preview.remove.map((m) => m.name)], [['신입'], ['번호로연임', '연임자'], ['탈퇴자']]);
   assert.equal(store.members.size, 3, '미리보기는 아무것도 바꾸지 않음');
 
-  assert.equal((await h(ev('POST', '/admin/members/sync', { ...body, expectRest: 5 }, asAdmin))).statusCode, 409);
-  const applied = JSON.parse((await h(ev('POST', '/admin/members/sync', { ...body, expectRest: 1 }, asAdmin))).body);
-  assert.deepEqual([applied.added, applied.kept, applied.reactivated, applied.rested], [1, 2, 0, 1]);
-  assert.equal(store.members.get(id('01011110002')).memberStatus, 'RESTING');
+  assert.equal((await h(ev('POST', '/admin/members/sync', { ...body, expectRemove: 5 }, asAdmin))).statusCode, 409);
+  const applied = JSON.parse((await h(ev('POST', '/admin/members/sync', { ...body, expectRemove: 1 }, asAdmin))).body);
+  assert.deepEqual([applied.added, applied.kept, applied.removed], [1, 2, 1]);
+  assert.equal(store.members.has(id('01011110002')), false);
   assert.deepEqual(pushed, [id('01011110002')]);
-
-  // 쉬는 중이면 로그인 막힘, 다시 활성화하면 같은 번호로 그대로 로그인
-  assert.equal((await h(ev('POST', '/member/login', { phone: '11110002' }))).statusCode, 403);
-  await h(ev('POST', '/admin/members/{memberId}/activate', {}, { ...asAdmin, pathParameters: { memberId: id('01011110002') } }));
-  assert.equal((await h(ev('POST', '/member/login', { phone: '11110002' }))).statusCode, 200);
+  assert.equal((await h(ev('POST', '/member/login', { phone: '11110002' }))).statusCode, 404);
+  // 같은 번호로 다시 올리면 같은 부원 번호(기록이 이어짐)
+  await h(ev('POST', '/admin/members', { rows: [{ name: '탈퇴자', phone: '01011110002' }] }, asAdmin));
+  assert.equal(store.members.has(id('01011110002')), true);
 });
 
-test('명단 맞추기: 쉬는 중이던 사람이 연임 명단에 있으면 다시 활성화, 모르는 부원 번호 · 잘못된 줄은 거절', async () => {
-  const store = memoryStore(); const h = createHandler(store, () => Date.now(), async () => 0);
-  await h(ev('POST', '/admin/members', { rows: [{ name: '복귀자', phone: '01033330001' }] }, asAdmin));
-  const back = memberIdFor('01033330001', KEY);
-  await store.setResting(back, true, 'x');
-  const r = JSON.parse((await h(ev('POST', '/admin/members/sync', { keepIds: [back], expectRest: 0 }, asAdmin))).body);
-  assert.equal(r.reactivated, 1);
-  assert.equal(store.members.get(back).memberStatus, undefined);
+test('명단 맞추기: 모르는 부원 번호 · 잘못된 줄 · 임원진 아님은 거절', async () => {
+  const h = createHandler(memoryStore(), () => Date.now(), async () => 0);
   assert.equal((await h(ev('POST', '/admin/members/sync', { keepIds: ['f'.repeat(32)], dryRun: true }, asAdmin))).statusCode, 400);
   assert.equal((await h(ev('POST', '/admin/members/sync', { add: [{ name: '김', phone: '1' }], dryRun: true }, asAdmin))).statusCode, 400);
   assert.equal((await h(ev('POST', '/admin/members/sync', { dryRun: true }))).statusCode, 401);
 });
 
-test('쉬는 중이 되면 그 전 로그인도 바로 무효', async () => {
+test('명단 맞추기로 빠지면 그 전 로그인도 바로 무효', async () => {
   const store = memoryStore(); const h = createHandler(store, () => Date.now(), async () => 0); const auth = createMemberAuthorizer(store);
   await h(ev('POST', '/admin/members', { rows: [{ name: '김성현', phone: '01012345678' }] }, asAdmin));
   const { token } = JSON.parse((await h(ev('POST', '/member/login', { phone: '12345678' }))).body);
   assert.ok(await auth({ headers: { Authorization: token }, methodArn: 'arn' }));
-  await h(ev('POST', '/admin/members/sync', { add: [{ name: '다른사람', phone: '01099990000' }], expectRest: 1 }, asAdmin));
+  await h(ev('POST', '/admin/members/sync', { add: [{ name: '다른사람', phone: '01099990000' }], expectRemove: 1 }, asAdmin));
   await assert.rejects(auth({ headers: { Authorization: token }, methodArn: 'arn' }), /Unauthorized/);
 });

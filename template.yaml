@@ -532,13 +532,6 @@ Resources:
             Method: post
             Auth:
               Authorizer: ClubAdminAuthorizer
-        ReactivateMember:
-          Type: Api
-          Properties:
-            Path: /admin/members/{memberId}/activate
-            Method: post
-            Auth:
-              Authorizer: ClubAdminAuthorizer
       Tags:
         Project: VolunteerClub
         Environment: !Ref EnvName

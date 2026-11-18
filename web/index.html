@@ -280,7 +280,7 @@
                 </div>
               </div>
               <form id="membersSyncForm" class="members-upload members-sync hidden">
-                <p class="members-sync-lead">새 기수 명단과 지금 명단을 비교해요. <b>신입은 추가</b>, <b>연임은 그대로</b>, 둘 다 아닌 사람은 지우지 않고 <b>쉬는 중</b>으로 바꿔요(로그인만 막히고 나무 · 기록은 남아요).</p>
+                <p class="members-sync-lead">새 기수 명단과 지금 명단을 비교해요. <b>신입은 추가</b>, <b>연임은 그대로</b>, 둘 다 아닌 사람은 <b>명단에서 삭제</b>돼요. 신청 기록은 남아서, 같은 번호로 다시 올리면 예전 기록 · 나무가 이어져요.</p>
                 <div class="members-sync-grid">
                   <label>① 신입: 이름 · 전화번호
                     <textarea id="membersSyncNew" rows="7" placeholder="김신입&#9;010-1234-5678&#10;이새싹, 01098765432"></textarea>
@@ -310,10 +310,9 @@
               </form>
               <div class="admin-filters members-filters">
                 <label>이름 찾기<input id="membersSearch" type="search" placeholder="이름" /></label>
-                <label class="members-show-resting"><input id="membersShowResting" type="checkbox" /> 쉬는 중인 부원도 보기</label>
               </div>
               <p id="membersMessage" class="notice" role="status"></p>
-              <div class="table-wrap"><table class="members-table"><thead><tr><th>이름</th><th>전화번호</th><th>상태</th><th>최근 로그인</th><th>작업</th></tr></thead><tbody id="membersBody"></tbody></table></div>
+              <div class="table-wrap"><table class="members-table"><thead><tr><th>이름</th><th>전화번호</th><th>최근 로그인</th><th>작업</th></tr></thead><tbody id="membersBody"></tbody></table></div>
               <p class="notice">전화번호는 원문을 저장하지 않고 뒤 4자리만 보여요. 번호를 잘못 올렸으면 그 줄을 지우고 다시 올려 주세요. 폰을 잃어버렸으면 [로그인 끊기]를 눌러 주세요.</p>
             </section>
             </div>
