@@ -21,7 +21,7 @@ env:
   AWS_REGION: ap-northeast-2
   STACK: volunteer-club-api-test
   # setup-github-deploy.ps1이 마지막에 보여 주는 역할 주소(arn)를 여기에 넣는다
-  DEPLOY_ROLE_ARN: 'SETUP_NEEDED'
+  DEPLOY_ROLE_ARN: 'arn:aws:iam::868480224940:role/hihigh-apply-test-github-deploy'
 
 jobs:
   deploy:
