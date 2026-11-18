@@ -12,6 +12,8 @@ $StackName  = 'volunteer-club-api-test'
 $AwsProfile = 'club-admin'
 $Region     = 'ap-northeast-2'
 $Repo       = 'SHK500/hihigh-apply'
+# 깃허브 새 형식(2026-07 이후 만든 저장소): 이름 뒤에 바뀌지 않는 번호가 붙음. 저장소 이름을 바꿔도 같은 저장소만 통과
+$RepoSub    = 'SHK500@220650022/hihigh-apply@1462290173'
 $GhRole     = 'hihigh-apply-test-github-deploy'
 $CfnRole    = "$StackName-cfn-exec"
 $GhHost     = 'token.actions.githubusercontent.com'
@@ -69,7 +71,7 @@ Write-Host "준비됐어요: $CfnRole"
 Step '4/4 깃허브용 역할'
 $ghTrust = JsonFile 'gh-trust.json' @{ Version = '2012-10-17'; Statement = @(@{
   Effect = 'Allow'; Principal = @{ Federated = $providerArn }; Action = 'sts:AssumeRoleWithWebIdentity'
-  Condition = @{ StringEquals = @{ "${GhHost}:aud" = 'sts.amazonaws.com' }; StringLike = @{ "${GhHost}:sub" = "repo:${Repo}:ref:refs/heads/feat/*" } } }) }
+  Condition = @{ StringEquals = @{ "${GhHost}:aud" = 'sts.amazonaws.com' }; StringLike = @{ "${GhHost}:sub" = "repo:${RepoSub}:ref:refs/heads/feat/*" } } }) }
 if ((Test-Aws iam get-role --role-name $GhRole).Code -ne 0) {
   Invoke-Aws iam create-role --role-name $GhRole --assume-role-policy-document $ghTrust --max-session-duration 3600 --description 'GitHub Actions deploy for HI-HIGH test stack only' | Out-Null
 } else { Invoke-Aws iam update-assume-role-policy --role-name $GhRole --policy-document $ghTrust | Out-Null }
