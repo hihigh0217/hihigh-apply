@@ -391,10 +391,10 @@ body.gate-open main { width: 100%; max-width: none; margin: 0; }
 .member-gate { --gate-ivory: #FAF8F1; --gate-mint: #E9F1DD; --gate-ink: #173E2E; --gate-sub: #5E6F63; --gate-btn: #1D4F3B; }
 .gate-split { display: grid; grid-template-columns: 3fr 2fr; min-height: calc(100svh - 30px); }
 .gate-left { position: relative; display: grid; place-items: center; overflow: hidden; background: linear-gradient(160deg, #EEF5E4 0%, var(--gate-mint) 55%, #E3EDD6 100%); }
-.gate-brand { position: absolute; top: 28px; left: 36px; display: flex; align-items: center; gap: 10px; }
-.gate-brand-hand { display: block; height: 40px; width: auto; }
-.gate-brand .gate-word { display: block; height: 26px; width: auto; }
-.gate-scene { width: min(100%, 680px); aspect-ratio: 600 / 420; }
+.gate-brand { position: absolute; top: 40px; left: 48px; display: flex; align-items: center; gap: 12px; }
+.gate-brand-hand { display: block; height: 47px; width: auto; }
+.gate-brand .gate-word { display: block; height: 30px; width: auto; }
+.gate-scene { width: min(100%, 640px); aspect-ratio: 600 / 420; }
 .gate-scene svg { display: block; width: 100%; height: 100%; }
 .gate-right { position: relative; display: flex; align-items: center; justify-content: center; padding: 48px 40px 72px; background: var(--gate-ivory); }
 .gate-panel { width: min(100%, 400px); display: flex; flex-direction: column; }
@@ -424,11 +424,11 @@ body.gate-open main { width: 100%; max-width: none; margin: 0; }
 .gate-admin:focus-visible, .gate-contact-button:focus-visible { outline: 2px solid #3E7154; outline-offset: 2px; border-radius: 6px; }
 @media (max-width: 860px) {
   .gate-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: calc(100svh - 30px); }
-  .gate-left { display: block; padding: 18px 24px 0; }
+  .gate-left { display: block; padding: 20px 24px 0; }
   .gate-brand { position: static; gap: 8px; }
-  .gate-brand-hand { height: 32px; }
-  .gate-brand .gate-word { height: 21px; }
-  .gate-scene { width: min(100%, 360px); margin: -6px auto 0; aspect-ratio: 600 / 330; }
+  .gate-brand-hand { height: 34px; }
+  .gate-brand .gate-word { height: 22px; }
+  .gate-scene { width: min(100%, 340px); margin: -4px auto 0; aspect-ratio: 600 / 300; }
   .gate-right { display: block; padding: 28px 24px 24px; }
   .gate-panel { width: 100%; max-width: 420px; margin: 0 auto; }
   .gate-eyebrow { font-size: 12px; margin-bottom: 6px; }
