@@ -1,86 +1,79 @@
-// 로그인 화면 왼쪽: 두 잎이 펼쳐진 새싹 + 납작한 연두 땅 + 바닥에 누운 회녹색 고리 3개 (SVG)
-// - 새싹: 밑동(흙)은 고정, 줄기 · 잎만 5초 주기로 ±2도 이내로 아주 작게 흔들림
-// - 고리: 수평으로 누운 채 27 ~ 33초에 한 바퀴씩 천천히 돎(짧은 끊김 + 작은 점으로 회전이 은은하게 보이게)
+// 로그인 화면 왼쪽: 보내준 예시 그림 그대로의 새싹 장면 (SVG, 좌표는 예시 그림을 그대로 따라 그림)
+// - 납작한 연두 땅 + 베이지 흙 + 풀 3포기(고정), 끝이 둥근 두 잎 새싹(밑동 고정, 줄기 · 잎만 5초 주기 ±2도 흔들림)
+// - 바닥 고리 2개: 수평으로 누운 채 끊긴 구간 · 작은 점만 28 ~ 32초에 한 바퀴씩 천천히 돎
 // - 화면 밖 · 숨은 탭에서는 멈춤, '동작 줄이기'면 정지 화면
 const NS = 'http://www.w3.org/2000/svg';
-const C = {
-  leaf: '#9CC77E', leafShade: '#86B76A', leafDark: '#8ABB6E', leafDarkShade: '#73A65A', stem: '#7FAE66',
-  ground: '#CFE4B0', soil: '#E0CBA8', ring: '#8FA88E', dot: '#8FAF86', grass: '#7FB060'
-};
-const W = 600; const H = 420;
-const CX = 300; const GROUND = 262; // 새싹 밑동(흙 가운데)
-const FLAT = 0.24; // 고리 · 땅을 눕힌 정도(세로 / 가로)
+const W = 1120; const H = 660;
+const BASE = { x: 562, y: 422 }; // 줄기 밑동(흙에 닿는 점) — 흔들림의 축
+const JOINT = { x: 552, y: 230 }; // 잎이 갈라지는 곳
 const RINGS = [
-  { r: 112, period: 30, dir: 1, opacity: 0.5, dash: [0.6, 0.03, 0.34, 0.03] },
-  { r: 143, period: 33, dir: -1, opacity: 0.42, dash: [0.72, 0.025, 0.23, 0.025] },
-  { r: 178, period: 27, dir: 1, opacity: 0.36, dash: [0.47, 0.02, 0.49, 0.02], dot: 0.5 }
+  { cx: 555, cy: 452, rx: 440, ry: 126, period: 32, dir: -1, dash: [0.78, 0.035, 0.16, 0.025] },
+  { cx: 555, cy: 458, rx: 518, ry: 168, period: 28, dir: 1, dash: [0.55, 0.03, 0.39, 0.03], dot: 0.93 }
 ];
 const SWAY_PERIOD = 5; // 초
 const SWAY_DEG = 2;
 
-const el = (name, attrs = {}, parent) => {
-  const n = document.createElementNS(NS, name);
-  Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
-  if (parent) parent.appendChild(n);
-  return n;
-};
-
-// 끝이 부드럽게 좁아지는 타원형 잎(밑동 0,0 → 끝 1,-0.2 방향). 아래쪽 절반만 살짝 진하게(두 톤)
-const LEAF = 'M0 0C.22-.3.66-.42 1-.2C.74.04.32.1 0 0Z';
-const LEAF_SHADE = 'M0 0C.32.1.74.04 1-.2C.7-.1.3-.04 0 0Z';
+const svgMarkup = `
+<svg viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false">
+  <g class="gs-rings"></g>
+  <ellipse cx="558" cy="448" rx="360" ry="82" fill="#C6E1A4"/>
+  <ellipse cx="570" cy="433" rx="140" ry="30" fill="#D9C5A6"/>
+  <g stroke="#62A645" stroke-width="10" stroke-linecap="round" fill="none">
+    <path d="M300 405C295 392 287 382 276 376M300 405C306 388 316 375 330 369"/>
+    <path d="M836 414C831 401 822 390 810 384M836 414C842 398 850 388 862 383"/>
+    <path d="M498 527C493 513 484 502 471 496M498 527C504 511 513 499 528 493"/>
+  </g>
+  <g class="gs-plant">
+    <path d="M562 422C566 380 584 345 580 305C577 275 566 252 552 230" stroke="#8EBD63" stroke-width="21" stroke-linecap="round" fill="none"/>
+    <g class="gs-leaves">
+      <path d="M548 232C520 170 420 100 320 98C275 97 252 112 258 132C268 168 330 200 420 222C470 233 520 236 548 232Z" fill="#AECF81"/>
+      <path d="M548 232C470 190 360 150 260 140C275 172 335 202 420 222C470 233 520 236 548 232Z" fill="#A1C673"/>
+      <path d="M556 226C575 160 660 80 760 50C815 33 858 45 852 75C845 110 780 160 690 195C630 218 580 228 556 226Z" fill="#9DC370"/>
+      <path d="M556 226C640 160 760 90 852 68C846 108 780 160 690 195C630 218 580 228 556 226Z" fill="#8CB361"/>
+    </g>
+  </g>
+</svg>`;
 
 export const initGateScene = (host) => {
   if (!host) return undefined;
-  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMidYMid slice', 'aria-hidden': 'true', focusable: 'false' });
+  host.innerHTML = svgMarkup;
+  const svg = host.querySelector('svg');
+  const ringLayer = svg.querySelector('.gs-rings');
+  const plant = svg.querySelector('.gs-plant');
+  const leaves = svg.querySelector('.gs-leaves');
 
-  // 1) 바닥 고리 3개: 원을 돌린 뒤 세로로 눌러서(수평으로 누운 모양 유지) 끊김 · 점만 도는 것처럼 보이게
+  // 고리: 원을 돌린 뒤 세로로 눌러서(누운 모양 유지) 끊긴 구간 · 점만 도는 것처럼 보이게
   const ringParts = RINGS.map((ring) => {
-    const g = el('g', { transform: `translate(${CX} ${GROUND + 2}) scale(1 ${FLAT})` }, svg);
-    const len = 2 * Math.PI * ring.r;
-    const circle = el('circle', {
-      r: ring.r, fill: 'none', stroke: C.ring, 'stroke-width': 1.2, 'stroke-opacity': ring.opacity,
-      'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round',
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('transform', `translate(${ring.cx} ${ring.cy}) scale(1 ${ring.ry / ring.rx})`);
+    const circle = document.createElementNS(NS, 'circle');
+    const len = 2 * Math.PI * ring.rx;
+    Object.entries({
+      r: ring.rx, fill: 'none', stroke: '#A9C694', 'stroke-width': 1.3, 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round',
       'stroke-dasharray': ring.dash.map((k) => (k * len).toFixed(1)).join(' ')
-    }, g);
-    const dot = ring.dot === undefined ? null : el('circle', { r: 3.4, fill: C.dot, 'fill-opacity': 0.85 }, svg);
+    }).forEach(([k, v]) => circle.setAttribute(k, v));
+    g.appendChild(circle);
+    ringLayer.appendChild(g);
+    let dot = null;
+    if (ring.dot !== undefined) {
+      dot = document.createElementNS(NS, 'circle');
+      dot.setAttribute('r', 12); dot.setAttribute('fill', '#A3C288');
+      ringLayer.appendChild(dot);
+    }
     return { ring, circle, dot };
   });
 
-  // 2) 납작한 연두 땅 + 가장자리 작은 풀 3포기
-  el('ellipse', { cx: CX, cy: GROUND + 2, rx: 94, ry: 94 * FLAT, fill: C.ground }, svg);
-  const grass = (x, y, s = 1) => el('path', {
-    d: 'M0 0q-2-7-6-11M0 0q1-8 5-13', transform: `translate(${x} ${y}) scale(${s})`,
-    stroke: C.grass, 'stroke-width': 2.6, 'stroke-linecap': 'round', fill: 'none'
-  }, svg);
-  grass(234, 252); grass(368, 254, 0.9); grass(282, 284, 0.85);
-
-  // 3) 흙(고정) + 줄기 · 잎(밑동을 축으로 흔들림)
-  el('ellipse', { cx: CX, cy: GROUND + 1, rx: 30, ry: 7, fill: C.soil }, svg);
-  const plant = el('g', {}, svg);
-  const TOP = GROUND - 104;
-  el('path', { d: `M${CX} ${GROUND + 1} C${CX + 1} ${GROUND - 36} ${CX + 8} ${GROUND - 68} ${CX + 2} ${TOP}`, stroke: C.stem, 'stroke-width': 6.5, 'stroke-linecap': 'round', fill: 'none' }, plant);
-  const leaves = el('g', { transform: `translate(${CX + 2} ${TOP})` }, plant);
-  const leaf = (flip, len, angle, tone, shade) => {
-    const g = el('g', { transform: `${flip ? 'scale(-1 1) ' : ''}rotate(${angle}) scale(${len})` }, leaves);
-    el('path', { d: LEAF, fill: tone }, g);
-    el('path', { d: LEAF_SHADE, fill: shade }, g);
-  };
-  leaf(true, 100, -14, C.leaf, C.leafShade); // 왼쪽 잎
-  leaf(false, 112, -20, C.leafDark, C.leafDarkShade); // 오른쪽 잎(조금 더 길게)
-
-  host.replaceChildren(svg);
-
   const render = (t) => {
     const phase = (t / SWAY_PERIOD) * Math.PI * 2;
-    plant.setAttribute('transform', `rotate(${(SWAY_DEG * Math.sin(phase)).toFixed(3)} ${CX} ${GROUND + 1})`);
-    leaves.setAttribute('transform', `translate(${CX + 2} ${TOP}) rotate(${(1 * Math.sin(phase - 0.7)).toFixed(3)})`);
+    plant.setAttribute('transform', `rotate(${(SWAY_DEG * Math.sin(phase)).toFixed(3)} ${BASE.x} ${BASE.y})`);
+    leaves.setAttribute('transform', `rotate(${(0.8 * Math.sin(phase - 0.7)).toFixed(3)} ${JOINT.x} ${JOINT.y})`);
     ringParts.forEach(({ ring, circle, dot }) => {
       const deg = ring.dir * (t / ring.period) * 360;
       circle.setAttribute('transform', `rotate(${deg.toFixed(2)})`);
       if (dot) {
         const a = (deg * Math.PI) / 180 + ring.dot;
-        dot.setAttribute('cx', (CX + ring.r * Math.cos(a)).toFixed(1));
-        dot.setAttribute('cy', (GROUND + 2 + ring.r * FLAT * Math.sin(a)).toFixed(1));
+        dot.setAttribute('cx', (ring.cx + ring.rx * Math.cos(a)).toFixed(1));
+        dot.setAttribute('cy', (ring.cy + ring.ry * Math.sin(a)).toFixed(1));
       }
     });
   };
