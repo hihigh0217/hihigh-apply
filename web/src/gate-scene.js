@@ -50,18 +50,18 @@ export const initGateScene = (host) => {
   grass(176, 262, 1); grass(430, 270, 0.9);
 
   // 3) 새싹: 흙(고정) + 줄기 · 잎(밑동을 축으로 흔들림)
-  el('ellipse', { cx: CX, cy: GROUND + 2, rx: 46, ry: 10, fill: C.soil }, svg);
-  el('path', { d: `M${CX - 20} ${GROUND + 3}q20 -4 40 1`, stroke: C.soilDark, 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round', opacity: 0.7 }, svg);
+  el('ellipse', { cx: CX, cy: GROUND + 2, rx: 34, ry: 8, fill: C.soil }, svg);
+  el('path', { d: `M${CX - 14} ${GROUND + 3}q14 -3 28 1`, stroke: C.soilDark, 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round', opacity: 0.7 }, svg);
   const plant = el('g', {}, svg);
-  const TOP = GROUND - 118;
-  el('path', { d: `M${CX} ${GROUND + 2} C${CX + 4} ${GROUND - 40} ${CX - 5} ${GROUND - 80} ${CX + 1} ${TOP}`, stroke: C.stem, 'stroke-width': 10, 'stroke-linecap': 'round', fill: 'none' }, plant);
+  const TOP = GROUND - 74;
+  el('path', { d: `M${CX} ${GROUND + 2} C${CX + 3} ${GROUND - 26} ${CX - 3} ${GROUND - 50} ${CX + 1} ${TOP}`, stroke: C.stem, 'stroke-width': 7, 'stroke-linecap': 'round', fill: 'none' }, plant);
   const leaves = el('g', { transform: `translate(${CX + 1} ${TOP})` }, plant);
   const leafPath = 'M0 0C-3-13-17-24-31-19C-35-7-20 3 0 0Z';
-  el('path', { d: leafPath, fill: C.leaf, transform: 'rotate(4) scale(2.7)' }, leaves);
-  el('path', { d: leafPath, fill: C.leafDark, transform: 'scale(-1 1) rotate(10) scale(3.1)' }, leaves);
+  el('path', { d: leafPath, fill: C.leaf, transform: 'rotate(4) scale(1.9)' }, leaves);
+  el('path', { d: leafPath, fill: C.leafDark, transform: 'scale(-1 1) rotate(10) scale(2.2)' }, leaves);
   // 잎맥(아주 옅게)
-  el('path', { d: 'M-6 -4q-28-14-66-30', stroke: '#fff', 'stroke-opacity': 0.22, 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round' }, leaves);
-  el('path', { d: 'M6 -6q30-18 76-36', stroke: '#fff', 'stroke-opacity': 0.16, 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round' }, leaves);
+  el('path', { d: 'M-4 -3q-20-10-46-21', stroke: '#fff', 'stroke-opacity': 0.22, 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round' }, leaves);
+  el('path', { d: 'M4 -4q21-13 54-26', stroke: '#fff', 'stroke-opacity': 0.16, 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round' }, leaves);
 
   host.replaceChildren(svg);
 
