@@ -294,19 +294,44 @@ const submitMemberPhone = async (event) => {
   try {
     const data = await apiRequest('/member/login', { method: 'POST', body: JSON.stringify({ phone: `010${digits}` }) });
     saveMemberToken(data.token);
+    setGateMood('success');
+    await new Promise((r) => setTimeout(r, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520));
     elements.memberPhoneForm.reset();
+    setGateMood(null);
     showMemberView();
     showToast(`${data.name}님, 반가워요!`);
   } catch (error) {
     elements.memberPhoneMessage.textContent = error.message;
+    setGateMood('error');
+    setTimeout(() => setGateMood(phoneDigits().length ? 'typing' : null), 700);
     elements.memberPhone.select();
   } finally { phoneSubmitting = false; button.disabled = false; button.textContent = '로그인'; }
 };
+// 로그인 화면 손 캐릭터: 마우스 · 손가락을 따라 살짝 기울고, 입력 중 · 틀림 · 성공에 반응한다
+const gateArt = document.getElementById('gateArt');
+const setGateMood = (mood) => {
+  if (!gateArt) return;
+  gateArt.classList.remove('is-typing', 'is-error', 'is-success');
+  if (mood) { void gateArt.offsetWidth; gateArt.classList.add(`is-${mood}`); }
+};
+if (gateArt && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const tilt = (x, y) => {
+    const r = gateArt.getBoundingClientRect();
+    const dx = Math.max(-1, Math.min(1, (x - (r.left + r.width / 2)) / (r.width / 2)));
+    const dy = Math.max(-1, Math.min(1, (y - (r.top + r.height / 2)) / (r.height / 2)));
+    gateArt.style.setProperty('--tx', dx.toFixed(3));
+    gateArt.style.setProperty('--ty', dy.toFixed(3));
+  };
+  elements.memberGate.addEventListener('pointermove', (e) => tilt(e.clientX, e.clientY));
+  elements.memberGate.addEventListener('pointerleave', () => { gateArt.style.setProperty('--tx', 0); gateArt.style.setProperty('--ty', 0); });
+}
+
 const onPhoneInput = () => {
   const digits = phoneDigits();
   // 1234-5678 처럼 보이게(입력은 숫자만)
   const pretty = digits.length > 4 ? `${digits.slice(0, 4)}-${digits.slice(4)}` : digits;
   if (elements.memberPhone.value !== pretty) elements.memberPhone.value = pretty;
+  if (gateArt && !gateArt.classList.contains('is-error')) gateArt.classList.toggle('is-typing', digits.length > 0);
   if (digits.length === 8) submitMemberPhone();
 };
 
@@ -1257,6 +1282,7 @@ elements.adminRoleFilter.addEventListener('change', loadAdminApplications);
 elements.adminChangePasswordButton.addEventListener('click', openChangePassword);
 elements.memberPhoneForm.addEventListener('submit', submitMemberPhone);
 elements.memberPhone.addEventListener('input', onPhoneInput);
+document.getElementById('gateAdminButton')?.addEventListener('click', () => elements.adminOpenButton.click());
 elements.myActivitiesButton.addEventListener('click', openMyActivities);
 elements.myActivitiesFilters.addEventListener('click', (event) => { const f = event.target.closest('[data-my-filter]')?.dataset.myFilter; if (f) { myState.filter = f; renderMyActivities(); } });
 elements.memberLogoutButton.addEventListener('click', () => { clearMemberToken(); state.activities = []; elements.activityList.innerHTML = ''; showMemberGate(); showToast('로그아웃했어요.'); });

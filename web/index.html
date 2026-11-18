@@ -31,22 +31,30 @@
 
       <main>
         <section id="memberGate" class="member-gate hidden" aria-labelledby="memberGateTitle">
-          <div class="login-card member-gate-card">
-            <div>
-              <span class="login-icon" aria-hidden="true">H</span>
-              <h2 id="memberGateTitle">HI-HIGH 부원 로그인</h2>
-              <p>명단에 등록된 내 전화번호로 들어와요. 한 번 로그인하면 이 기기에서는 계속 유지돼요.</p>
+          <div class="gate-card">
+            <div class="gate-art" id="gateArt" aria-hidden="true">
+              <div class="gate-glow"></div>
+              <div class="gate-hand"><img src="/hihigh-hand-logo.png" alt="" /></div>
+              <div class="gate-floor"></div>
+              <p class="gate-caption"><b>HI-HIGH</b><span>손을 맞대면 시작돼요</span></p>
             </div>
-            <form id="memberPhoneForm">
-              <label for="memberPhone">전화번호</label>
-              <div class="phone-field">
-                <span class="phone-prefix" aria-hidden="true">010</span>
-                <input id="memberPhone" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="9" autocomplete="tel-national" placeholder="12345678" aria-label="전화번호 010 뒤 8자리" required />
-              </div>
-              <small class="phone-help">010 뒤 8자리만 입력해 주세요. 8자리를 채우면 바로 로그인돼요.</small>
-              <button class="primary-button full" type="submit">로그인</button>
-              <p id="memberPhoneMessage" class="form-message" role="alert"></p>
-            </form>
+            <div class="gate-form">
+              <span class="gate-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4.5 20c1.4-3.6 4.2-5.4 7.5-5.4s6.1 1.8 7.5 5.4"/></svg></span>
+              <h2 id="memberGateTitle">반가워요!</h2>
+              <p class="gate-lead">명단에 등록된 내 전화번호로 들어와요</p>
+              <form id="memberPhoneForm">
+                <label for="memberPhone">전화번호</label>
+                <div class="phone-field">
+                  <span class="phone-prefix" aria-hidden="true">010</span>
+                  <input id="memberPhone" type="text" inputmode="numeric" pattern="[0-9-]{8,9}" maxlength="9" autocomplete="tel-national" placeholder="1234-5678" aria-label="전화번호 010 뒤 8자리" required />
+                </div>
+                <small class="phone-help">8자리를 채우면 바로 들어가져요. 한 번 로그인하면 이 기기에서는 계속 유지돼요.</small>
+                <button class="gate-submit" type="submit">로그인</button>
+                <p id="memberPhoneMessage" class="form-message" role="alert"></p>
+              </form>
+              <div class="gate-divider"><span>또는</span></div>
+              <button class="gate-admin" id="gateAdminButton" type="button">임원진이에요</button>
+            </div>
           </div>
         </section>
 
