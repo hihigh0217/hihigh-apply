@@ -581,7 +581,7 @@ body.member-app main { width: 100%; max-width: none; }
 .mm-chip.ok { background: #E3F1DA; color: var(--green-900); }
 .mm-chip.wait { background: #F8EFD4; color: var(--amber); }
 .mm-chip.done { background: var(--lime-100); color: var(--green-950); }
-.stage-guide { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.stage-guide { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
 .stage-guide li { display: grid; justify-items: center; gap: 2px; text-align: center; }
 .sg-art svg { display: block; width: 72px; height: auto; }
 .stage-guide b { color: var(--ink); font-size: 14px; }

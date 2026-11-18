@@ -164,15 +164,16 @@ const formatMyDate = (date, time) => {
   const day = ['일', '월', '화', '수', '목', '금', '토'][new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
   return `${m}월 ${d}일 (${day}) ${String(time || '').slice(0, 5)}`;
 };
-// ---------- 나무 자라기: 참여 횟수(내 활동과 같은 규칙)에 따라 단계가 올라간다. 기준은 여기 한 곳에서만 바꾼다(8회면 마지막 단계) ----------
+// ---------- 나무 자라기: 참여 횟수(내 활동과 같은 규칙)에 따라 단계가 올라간다. 기준은 여기 한 곳에서만 바꾼다(8회 꽃나무, 10회 마지막 열매 나무) ----------
 const TREE_STAGES = [
   { min: 0, name: '씨앗', line: '첫 활동을 신청하면 싹이 터요.' },
   { min: 1, name: '새싹', line: '첫 걸음을 뗐어요!' },
   { min: 2, name: '어린 싹', line: '쑥쑥 자라는 중이에요.' },
   { min: 3, name: '묘목', line: '줄기가 단단해지고 있어요.' },
   { min: 4, name: '나무', line: '어엿한 나무가 됐어요.' },
-  { min: 6, name: '큰 나무', line: '그늘을 만들어 주는 나무예요.' },
-  { min: 8, name: '열매 나무', line: 'HI-HIGH의 든든한 열매 나무!' }
+  { min: 6, name: '큰 나무', line: '꽃봉오리가 맺히기 시작했어요.' },
+  { min: 8, name: '꽃나무', line: '활짝 핀 꽃나무가 됐어요!' },
+  { min: 10, name: '열매 나무', line: 'HI-HIGH의 든든한 열매 나무!' }
 ];
 const treeStageOf = (count) => {
   let index = 0;
@@ -182,26 +183,53 @@ const treeStageOf = (count) => {
   const progress = next ? (count - cur.min) / (next.min - cur.min) : 1;
   return { index, ...cur, next, remain: next ? next.min - count : 0, progress };
 };
-// 단계별 그림(직접 그린 단순 도형): 흙 · 잔디 위에서 씨앗 → 새싹 → … → 열매 나무로 자란다
-const TREE_COLORS = { leaf: '#7DB867', leafDark: '#5E9E4F', leafLight: '#A6D18C', trunk: '#8B6646', soil: '#A97C55', grass: '#D7E9C8', fruit: '#E0574F' };
+// 단계별 그림(직접 그린 단순 도형): 씨앗 → 새싹 → … → 꽃나무 → 열매 나무. 단계마다 키 · 잎 · 그림자가 눈에 띄게 커진다
+const TREE_COLORS = {
+  leaf: '#8DB57A', leafDark: '#6F9A60', leafLight: '#B2CF9C', stem: '#7FA86C', trunk: '#9A7454', ground: '#E9DCCB', seed: '#9A7559',
+  pink: '#F2B6C1', pinkDark: '#E795A6', pinkLight: '#F9D4DB', petal: '#FFFFFF', bud: '#EE9AA8', fruit: '#E8705E', glowPink: '#FBE3E8', glowGold: '#FBF0CF'
+};
 const treeSvg = (index) => {
   const c = TREE_COLORS;
-  const ground = `<ellipse cx="60" cy="106" rx="44" ry="7" fill="${c.grass}"/><path d="M40 106c4-7 36-7 40 0z" fill="${c.soil}"/>`;
-  const canopy = (blobs) => blobs.map(([x, y, r, tone]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${tone === 'd' ? c.leafDark : tone === 'l' ? c.leafLight : c.leaf}"/>`).join('');
-  const trunk = (top, w = 6) => `<path d="M${60 - w / 2} 104 L${60 - w / 3} ${top} h${(w / 3) * 2} L${60 + w / 2} 104z" fill="${c.trunk}"/>`;
-  const branches = (y) => `<path d="M60 ${y + 14}l-11-9M60 ${y + 9}l10-8" stroke="${c.trunk}" stroke-width="3.2" stroke-linecap="round"/>`;
-  const leafPair = (y, size) => `<path d="M60 ${y}c-${size} 0-${size * 1.5}-${size * .6}-${size * 1.7}-${size * 1.4} ${size * .9}-${size * .4} ${size * 1.5} ${size * .4} ${size * 1.7} ${size * 1.4}z" fill="${c.leaf}"/><path d="M60 ${y}c${size} 0 ${size * 1.5}-${size * .6} ${size * 1.7}-${size * 1.4}-${size * .9}-${size * .4}-${size * 1.5} ${size * .4}-${size * 1.7} ${size * 1.4}z" fill="${c.leafDark}"/>`;
-  const parts = [
-    `<ellipse cx="60" cy="99" rx="8" ry="5.5" fill="#7A5638"/><path d="M60 94c1.5-3.5 4-4.5 6-4.4" stroke="${c.leafDark}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
-    `<path d="M60 102V86" stroke="${c.leafDark}" stroke-width="3" stroke-linecap="round"/>${leafPair(86, 9)}`,
-    `<path d="M60 102V72" stroke="${c.leafDark}" stroke-width="3.2" stroke-linecap="round"/>${leafPair(90, 8)}${leafPair(73, 10)}`,
-    `${trunk(66, 6)}${canopy([[60, 56, 17], [49, 62, 10, 'd'], [71, 61, 10, 'd'], [60, 47, 10, 'l']])}`,
-    `${trunk(58, 8)}${branches(64)}${canopy([[60, 46, 22], [43, 56, 14, 'd'], [77, 55, 14, 'd'], [52, 34, 12, 'l'], [69, 35, 12]])}`,
-    `${trunk(56, 10)}${branches(62)}${canopy([[60, 42, 27], [37, 54, 17, 'd'], [83, 53, 17, 'd'], [47, 27, 15, 'l'], [74, 26, 15], [60, 60, 15, 'd']])}`,
-    `${trunk(56, 10)}${branches(62)}${canopy([[60, 42, 27], [37, 54, 17, 'd'], [83, 53, 17, 'd'], [47, 27, 15, 'l'], [74, 26, 15], [60, 60, 15, 'd']])}`
-      + [[44, 40], [70, 32], [58, 54], [82, 48], [36, 58], [60, 24], [50, 66], [74, 62]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.2" fill="${c.fruit}"/><circle cx="${x - 1.3}" cy="${y - 1.4}" r="1.2" fill="#fff" opacity=".55"/>`).join('')
+  const i = Math.min(index, TREE_STAGES.length - 1);
+  const shadow = (rx) => `<ellipse cx="60" cy="106" rx="${rx}" ry="${(rx / 6.5).toFixed(1)}" fill="${c.ground}"/>`;
+  const blob = (x, y, r, tone) => {
+    const fill = { d: c.leafDark, l: c.leafLight, p: c.pink, P: c.pinkDark, q: c.pinkLight }[tone] || c.leaf;
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+  };
+  const canopy = (list) => list.map(([x, y, r, t]) => blob(x, y, r, t)).join('');
+  // 아래가 넓은 줄기 + 양쪽 가지
+  const trunk = (top, w, arms = []) => `<path d="M${60 - w / 2} 106 Q${60 - w / 4} ${(106 + top) / 2} ${60 - w / 5} ${top} H${60 + w / 5} Q${60 + w / 4} ${(106 + top) / 2} ${60 + w / 2} 106Z" fill="${c.trunk}"/>`
+    + arms.map(([y, dx, dy, sw]) => `<path d="M60 ${y}q${dx / 2} ${dy / 3} ${dx} ${dy}" stroke="${c.trunk}" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`).join('');
+  // 둥글고 통통한 잎 한 장(밑동 0,0 기준, 오른쪽을 향함)
+  const leaf = (x, y, size, angle, tone) => `<path transform="translate(${x} ${y}) rotate(${angle}) scale(${size})" d="M0 0C2-7 9-11 17-9C17-2 9 3 0 0Z" fill="${tone === 'd' ? c.leafDark : c.leaf}"/>`;
+  const flower = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="0" cy="-3.3" rx="2.6" ry="3.3" fill="${c.petal}" transform="rotate(${a})"/>`).join('')}<circle r="1.8" fill="${c.pinkDark}"/></g>`;
+  const fruit = (x, y) => `<circle cx="${x}" cy="${y}" r="4.3" fill="${c.fruit}"/><circle cx="${x - 1.4}" cy="${y - 1.5}" r="1.3" fill="#fff" opacity=".6"/><path d="M${x} ${y - 4}l1.5-2.4" stroke="${c.leafDark}" stroke-width="1.3" stroke-linecap="round"/>`;
+  const bigCanopy = (t1, t2, t3) => canopy([[36, 56, 16, t2], [84, 55, 16, t2], [44, 38, 17, t1], [76, 37, 17, t1], [60, 28, 18, t3], [60, 48, 20, t1], [48, 60, 12, t2], [72, 60, 12, t2]]);
+  const stages = [
+    // 0 씨앗
+    `${shadow(18)}<ellipse cx="60" cy="99" rx="10" ry="7.5" fill="${c.seed}" transform="rotate(-12 60 99)"/><ellipse cx="56.5" cy="96.5" rx="3" ry="1.8" fill="#fff" opacity=".22" transform="rotate(-30 56.5 96.5)"/>${leaf(63, 92, 0.55, -60)}`,
+    // 1 새싹
+    `${shadow(22)}<path d="M60 106V84" stroke="${c.stem}" stroke-width="3.2" stroke-linecap="round"/>${leaf(60, 84, 1.05, -15)}<g transform="translate(120 0) scale(-1 1)">${leaf(60, 84, 1.05, -15, 'd')}</g>`,
+    // 2 어린 싹
+    `${shadow(26)}<path d="M60 106V66" stroke="${c.stem}" stroke-width="3.6" stroke-linecap="round"/>${leaf(60, 90, 1, -5)}<g transform="translate(120 0) scale(-1 1)">${leaf(60, 90, 1, -5, 'd')}</g>${leaf(60, 72, 1.15, -25)}<g transform="translate(120 0) scale(-1 1)">${leaf(60, 72, 1.15, -25, 'd')}</g>`,
+    // 3 묘목
+    `${shadow(30)}${trunk(58, 7, [[80, -14, -10, 3], [76, 13, -9, 3]])}${canopy([[41, 69, 11, 'l'], [79, 68, 11, 'l'], [60, 52, 14], [52, 58, 9, 'd'], [69, 57, 9, 'd']])}`,
+    // 4 나무
+    `${shadow(36)}${trunk(54, 10, [[78, -18, -14, 3.6], [74, 17, -13, 3.6]])}${canopy([[38, 60, 14, 'd'], [82, 59, 14, 'd'], [47, 44, 15], [73, 43, 15], [60, 34, 16, 'l'], [60, 52, 16]])}`,
+    // 5 큰 나무(꽃봉오리)
+    `${shadow(42)}${trunk(52, 12, [[78, -22, -18, 4.2], [72, 21, -17, 4.2]])}${bigCanopy('', 'd', 'l')}`
+      + [[44, 40], [72, 30], [80, 54], [52, 58]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.7" ry="3.4" fill="${c.bud}"/>`).join(''),
+    // 6 꽃나무(분홍)
+    `<circle cx="60" cy="56" r="52" fill="${c.glowPink}"/>${shadow(44)}${trunk(52, 12, [[78, -22, -18, 4.2], [72, 21, -17, 4.2]])}`
+      + canopy([[48, 61, 12, 'l'], [36, 56, 16, 'P'], [84, 55, 16, 'P'], [44, 38, 17, 'p'], [76, 37, 17, 'p'], [60, 28, 18, 'q'], [60, 48, 20, 'p'], [72, 61, 12, 'P']])
+      + [[44, 40, 1.1], [72, 32, 1], [60, 50, 1.2], [82, 54, .9], [36, 56, .9], [58, 25, .85], [50, 62, .8], [72, 62, .9]].map(([x, y, s]) => flower(x, y, s)).join('')
+      + `<ellipse cx="22" cy="92" rx="2.4" ry="1.5" fill="${c.pink}" transform="rotate(30 22 92)"/><ellipse cx="96" cy="86" rx="2.4" ry="1.5" fill="${c.pinkDark}" transform="rotate(-20 96 86)"/><ellipse cx="88" cy="99" rx="2" ry="1.3" fill="${c.pink}"/>`,
+    // 7 열매 나무
+    `<circle cx="60" cy="56" r="52" fill="${c.glowGold}"/>${shadow(46)}${trunk(52, 13, [[78, -22, -18, 4.4], [72, 21, -17, 4.4]])}${bigCanopy('', 'd', 'l')}`
+      + [[44, 40], [72, 30], [58, 52], [82, 50], [36, 58], [60, 22], [50, 64], [74, 62]].map(([x, y]) => fruit(x, y)).join('')
+      + flower(66, 42, .8) + flower(42, 54, .75)
   ];
-  return `<svg viewBox="0 0 120 116" role="img" aria-hidden="true">${ground}${parts[Math.min(index, parts.length - 1)]}</svg>`;
+  return `<svg viewBox="0 0 120 116" role="img" aria-hidden="true">${stages[i]}</svg>`;
 };
 // 배경 풍경(언덕 + 나무): 머리말 · 왼쪽 메뉴 아래 장식
 const sceneSvg = (w = 320, h = 140) => {
@@ -1387,7 +1415,7 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && 
 $('forestTabs').addEventListener('click', (event) => { const t = event.target.closest('[data-forest-tab]')?.dataset.forestTab; if (t) { dash.forestTab = t; renderForest(); } });
 $('heroArt').innerHTML = sceneSvg(360, 150);
 $('sideTrees').innerHTML = sceneSvg(240, 150);
-$('homeForestArt').innerHTML = [5, 6, 4].map((i) => `<span>${treeSvg(i)}</span>`).join('');
+$('homeForestArt').innerHTML = [5, 7, 6].map((i) => `<span>${treeSvg(i)}</span>`).join('');
 renderStageGuides();
 elements.adminActivitiesList.addEventListener('click', (event) => {
   const editId = event.target.closest('[data-edit-activity]')?.dataset.editActivity;
