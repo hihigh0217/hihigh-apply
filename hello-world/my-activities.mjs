@@ -1,7 +1,7 @@
-// 부원: 내 활동 내역  GET /me/activities  (MemberAuthorizer 통과한 본인 것만)
+// 부원: 내 활동 내역  GET /me/activities · 열매 고르기  POST /me/fruit  (MemberAuthorizer 통과한 본인 것만)
 // 신청 기록의 memberId(부원 로그인 이후 신청분)로 찾는다. 이름으로 찾지 않아서 동명이인이 섞이지 않는다.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { BatchGetCommand, DynamoDBDocumentClient, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchGetCommand, DynamoDBDocumentClient, GetCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -63,15 +63,28 @@ export const summarize = (applications, activityById, now) => {
   };
 };
 
+// 열매 나무(마지막 단계)가 되면 고를 수 있는 열매. 화면(web/src/main.js FRUITS · TREE_STAGES)과 같은 값이어야 한다
+export const FRUITS = ['apple', 'peach', 'tangerine', 'cherry', 'lemon', 'grape'];
+export const FRUIT_MIN = 8;
+
 export const createHandler = (
   client = dynamo,
   activitiesTable = process.env.ACTIVITIES_TABLE,
   applicationsTable = process.env.APPLICATIONS_TABLE,
-  now = () => Date.now()
+  now = () => Date.now(),
+  membersTable = process.env.MEMBERS_TABLE
 ) => async (event) => {
   const auth = event?.requestContext?.authorizer;
   if (!auth?.memberId) return jsonResponse(401, { message: '로그인이 필요해요.' });
   try {
+    const isFruit = event?.httpMethod === 'POST' && String(event?.resource || event?.path || '').endsWith('/me/fruit');
+    let fruit = null;
+    if (isFruit) {
+      let body = {};
+      try { body = JSON.parse(event.body || '{}'); } catch { /* 아래에서 거절 */ }
+      fruit = String(body.fruit || '');
+      if (!FRUITS.includes(fruit)) return jsonResponse(400, { message: '고를 수 없는 열매예요.' });
+    }
     const applications = [];
     let start;
     do {
@@ -96,7 +109,21 @@ export const createHandler = (
         keys = r.UnprocessedKeys?.[activitiesTable]?.Keys || [];
       }
     }
-    return jsonResponse(200, { name: auth.memberName, ...summarize(applications, activityById, now()) });
+    const result = summarize(applications, activityById, now());
+    if (isFruit) {
+      if (result.summary.participated < FRUIT_MIN) return jsonResponse(403, { message: `${FRUIT_MIN}회 참여해서 열매 나무가 되면 고를 수 있어요.` });
+      await client.send(new UpdateCommand({
+        TableName: membersTable, Key: { memberId: auth.memberId },
+        UpdateExpression: 'SET fruit = :f', ConditionExpression: 'attribute_exists(memberId)', ExpressionAttributeValues: { ':f': fruit }
+      }));
+      return jsonResponse(200, { fruit });
+    }
+    let saved = null;
+    if (membersTable) {
+      const m = await client.send(new GetCommand({ TableName: membersTable, Key: { memberId: auth.memberId }, ProjectionExpression: 'fruit' }));
+      saved = FRUITS.includes(m.Item?.fruit) ? m.Item.fruit : null;
+    }
+    return jsonResponse(200, { name: auth.memberName, fruit: saved, ...result });
   } catch (error) {
     console.error('my activities failed', error);
     return jsonResponse(500, { message: '활동 내역을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' });

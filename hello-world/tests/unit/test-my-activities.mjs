@@ -56,3 +56,28 @@ test('보정 기록: 공통 비번 로그인(adminName)으로도 저장되고 �
   assert.ok(res.statusCode < 300, res.body);
   assert.ok(JSON.stringify(sent).includes('김성현'));
 });
+
+test('열매 고르기: 8회 미만이면 거절, 8회 이상이면 본인 것만 저장, 목록에 없는 열매는 400', async () => {
+  const fake = (n) => {
+    const sent = [];
+    const acts = Array.from({ length: n }, (_, i) => ({ activityId: `ACT-${i}`, name: 'a', type: 'VOLUNTEER', activityDate: '2026-11-01', startTime: '10:00' }));
+    const client = { send: async (cmd) => {
+      sent.push(cmd);
+      const kind = cmd.constructor.name;
+      if (kind === 'QueryCommand') return { Items: acts.map((a) => ({ activityId: a.activityId, status: 'CONFIRMED' })) };
+      if (kind === 'BatchGetCommand') return { Responses: { acts } };
+      if (kind === 'GetCommand') return { Item: { fruit: 'peach' } };
+      return {};
+    } };
+    return { sent, h: createHandler(client, 'acts', 'apps', () => NOW, 'members') };
+  };
+  const ev = (fruit) => ({ httpMethod: 'POST', resource: '/me/fruit', body: JSON.stringify({ fruit }), requestContext: { authorizer: { memberId: MEMBER, memberName: '테스트1' } } });
+  assert.equal((await fake(7).h(ev('apple'))).statusCode, 403);
+  assert.equal((await fake(9).h(ev('banana'))).statusCode, 400);
+  const ok = fake(8);
+  assert.equal((await ok.h(ev('cherry'))).statusCode, 200);
+  const update = ok.sent.find((c) => c.constructor.name === 'UpdateCommand').input;
+  assert.deepEqual([update.Key.memberId, update.ExpressionAttributeValues[':f']], [MEMBER, 'cherry']);
+  const got = JSON.parse((await ok.h({ requestContext: { authorizer: { memberId: MEMBER, memberName: '테스트1' } } })).body);
+  assert.equal(got.fruit, 'peach');
+});

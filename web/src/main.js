@@ -164,16 +164,16 @@ const formatMyDate = (date, time) => {
   const day = ['일', '월', '화', '수', '목', '금', '토'][new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
   return `${m}월 ${d}일 (${day}) ${String(time || '').slice(0, 5)}`;
 };
-// ---------- 나무 자라기: 참여 횟수(내 활동과 같은 규칙)에 따라 단계가 올라간다. 기준은 여기 한 곳에서만 바꾼다(8회 꽃나무, 10회 마지막 열매 나무) ----------
+// ---------- 나무 자라기: 참여 횟수(내 활동과 같은 규칙)에 따라 단계가 올라간다. 기준은 여기 한 곳에서만 바꾼다(6회 꽃나무, 8회 마지막 열매 나무)
+// 열매 나무 횟수를 바꾸면 hello-world/my-activities.mjs 의 FRUIT_MIN 도 같이 바꾼다 ----------
 const TREE_STAGES = [
   { min: 0, name: '씨앗', line: '첫 활동을 신청하면 싹이 터요.' },
   { min: 1, name: '새싹', line: '첫 걸음을 뗐어요!' },
-  { min: 2, name: '어린 싹', line: '쑥쑥 자라는 중이에요.' },
-  { min: 3, name: '묘목', line: '줄기가 단단해지고 있어요.' },
-  { min: 4, name: '나무', line: '어엿한 나무가 됐어요.' },
-  { min: 6, name: '큰 나무', line: '꽃봉오리가 맺히기 시작했어요.' },
-  { min: 8, name: '꽃나무', line: '활짝 핀 꽃나무가 됐어요!' },
-  { min: 10, name: '열매 나무', line: 'HI-HIGH의 든든한 열매 나무!' }
+  { min: 2, name: '묘목', line: '줄기가 단단해지고 있어요.' },
+  { min: 3, name: '나무', line: '어엿한 나무가 됐어요.' },
+  { min: 4, name: '큰 나무', line: '꽃봉오리가 맺히기 시작했어요.' },
+  { min: 6, name: '꽃나무', line: '활짝 핀 꽃나무가 됐어요!' },
+  { min: 8, name: '열매 나무', line: 'HI-HIGH의 든든한 열매 나무! 열매를 골라 보세요.' }
 ];
 const treeStageOf = (count) => {
   let index = 0;
@@ -188,7 +188,24 @@ const TREE_COLORS = {
   leaf: '#8DB57A', leafDark: '#6F9A60', leafLight: '#B2CF9C', stem: '#7FA86C', trunk: '#9A7454', ground: '#E9DCCB', seed: '#9A7559',
   pink: '#F2B6C1', pinkDark: '#E795A6', pinkLight: '#F9D4DB', petal: '#FFFFFF', bud: '#EE9AA8', fruit: '#E8705E', glowPink: '#FBE3E8', glowGold: '#FBF0CF'
 };
-const treeSvg = (index) => {
+// 열매 나무에서 고를 수 있는 열매(서버 my-activities.mjs FRUITS 와 같은 id)
+const FRUITS = [
+  { id: 'apple', name: '사과' }, { id: 'peach', name: '복숭아' }, { id: 'tangerine', name: '귤' },
+  { id: 'cherry', name: '체리' }, { id: 'lemon', name: '레몬' }, { id: 'grape', name: '포도' }
+];
+const fruitShape = (id, x, y) => {
+  const shine = (dx = -1.4, dy = -1.5, r = 1.3) => `<circle cx="${x + dx}" cy="${y + dy}" r="${r}" fill="#fff" opacity=".6"/>`;
+  const stem = (col = '#6F9A60') => `<path d="M${x} ${y - 4}l1.5-2.4" stroke="${col}" stroke-width="1.3" stroke-linecap="round"/>`;
+  switch (id) {
+    case 'peach': return `<circle cx="${x}" cy="${y}" r="4.6" fill="#F6A98C"/><path d="M${x} ${y - 4.2}q-1.6 4 0 8" stroke="#E98A6E" stroke-width=".9" fill="none"/>${shine(-1.8, -1.2, 1.4)}<path d="M${x} ${y - 4.4}q2.6-2.2 4.4-.6q-2.4 1.6-4.4.6z" fill="#8DB57A"/>`;
+    case 'tangerine': return `<circle cx="${x}" cy="${y}" r="4.4" fill="#F29A3A"/>${shine()}<path d="M${x} ${y - 4.2}q2-1.8 3.8-.8q-2 1.4-3.8.8z" fill="#6F9A60"/>`;
+    case 'cherry': return `<path d="M${x - 2.6} ${y + 1}q1-5 3.4-7M${x + 2.6} ${y + 1.6}q-.6-5.6-1.2-7.6" stroke="#6F9A60" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx="${x - 2.6}" cy="${y + 1.6}" r="3" fill="#C9324A"/><circle cx="${x + 2.6}" cy="${y + 2.2}" r="3" fill="#D63E55"/><circle cx="${x - 3.5}" cy="${y + .6}" r=".9" fill="#fff" opacity=".6"/>`;
+    case 'lemon': return `<ellipse cx="${x}" cy="${y}" rx="5" ry="3.7" fill="#F4D24C" transform="rotate(-20 ${x} ${y})"/>${shine(-1.6, -1, 1.1)}`;
+    case 'grape': return [[0, -2.6], [-2.3, -.6], [2.3, -.6], [0, 1.5], [-1.2, 3.6], [1.2, 3.6]].map(([dx, dy]) => `<circle cx="${x + dx}" cy="${y + dy}" r="1.9" fill="#8B5BB5"/>`).join('') + `<circle cx="${x - .6}" cy="${y - 3.2}" r=".6" fill="#fff" opacity=".6"/>${stem()}`;
+    default: return `<circle cx="${x}" cy="${y}" r="4.3" fill="#E8705E"/>${shine()}${stem()}`;
+  }
+};
+const treeSvg = (index, fruitId = 'apple') => {
   const c = TREE_COLORS;
   const i = Math.min(index, TREE_STAGES.length - 1);
   const shadow = (rx) => `<ellipse cx="60" cy="106" rx="${rx}" ry="${(rx / 6.5).toFixed(1)}" fill="${c.ground}"/>`;
@@ -203,28 +220,26 @@ const treeSvg = (index) => {
   // 둥글고 통통한 잎 한 장(밑동 0,0 기준, 오른쪽을 향함)
   const leaf = (x, y, size, angle, tone) => `<path transform="translate(${x} ${y}) rotate(${angle}) scale(${size})" d="M0 0C2-7 9-11 17-9C17-2 9 3 0 0Z" fill="${tone === 'd' ? c.leafDark : c.leaf}"/>`;
   const flower = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="0" cy="-3.3" rx="2.6" ry="3.3" fill="${c.petal}" transform="rotate(${a})"/>`).join('')}<circle r="1.8" fill="${c.pinkDark}"/></g>`;
-  const fruit = (x, y) => `<circle cx="${x}" cy="${y}" r="4.3" fill="${c.fruit}"/><circle cx="${x - 1.4}" cy="${y - 1.5}" r="1.3" fill="#fff" opacity=".6"/><path d="M${x} ${y - 4}l1.5-2.4" stroke="${c.leafDark}" stroke-width="1.3" stroke-linecap="round"/>`;
+  const fruit = (x, y) => fruitShape(fruitId, x, y);
   const bigCanopy = (t1, t2, t3) => canopy([[36, 56, 16, t2], [84, 55, 16, t2], [44, 38, 17, t1], [76, 37, 17, t1], [60, 28, 18, t3], [60, 48, 20, t1], [48, 60, 12, t2], [72, 60, 12, t2]]);
   const stages = [
     // 0 씨앗
     `${shadow(18)}<ellipse cx="60" cy="99" rx="10" ry="7.5" fill="${c.seed}" transform="rotate(-12 60 99)"/><ellipse cx="56.5" cy="96.5" rx="3" ry="1.8" fill="#fff" opacity=".22" transform="rotate(-30 56.5 96.5)"/>${leaf(63, 92, 0.55, -60)}`,
     // 1 새싹
     `${shadow(22)}<path d="M60 106V84" stroke="${c.stem}" stroke-width="3.2" stroke-linecap="round"/>${leaf(60, 84, 1.05, -15)}<g transform="translate(120 0) scale(-1 1)">${leaf(60, 84, 1.05, -15, 'd')}</g>`,
-    // 2 어린 싹
-    `${shadow(26)}<path d="M60 106V66" stroke="${c.stem}" stroke-width="3.6" stroke-linecap="round"/>${leaf(60, 90, 1, -5)}<g transform="translate(120 0) scale(-1 1)">${leaf(60, 90, 1, -5, 'd')}</g>${leaf(60, 72, 1.15, -25)}<g transform="translate(120 0) scale(-1 1)">${leaf(60, 72, 1.15, -25, 'd')}</g>`,
-    // 3 묘목
+    // 2 묘목
     `${shadow(30)}${trunk(58, 7, [[80, -14, -10, 3], [76, 13, -9, 3]])}${canopy([[41, 69, 11, 'l'], [79, 68, 11, 'l'], [60, 52, 14], [52, 58, 9, 'd'], [69, 57, 9, 'd']])}`,
-    // 4 나무
+    // 3 나무
     `${shadow(36)}${trunk(54, 10, [[78, -18, -14, 3.6], [74, 17, -13, 3.6]])}${canopy([[38, 60, 14, 'd'], [82, 59, 14, 'd'], [47, 44, 15], [73, 43, 15], [60, 34, 16, 'l'], [60, 52, 16]])}`,
-    // 5 큰 나무(꽃봉오리)
+    // 4 큰 나무(꽃봉오리)
     `${shadow(42)}${trunk(52, 12, [[78, -22, -18, 4.2], [72, 21, -17, 4.2]])}${bigCanopy('', 'd', 'l')}`
       + [[44, 40], [72, 30], [80, 54], [52, 58]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.7" ry="3.4" fill="${c.bud}"/>`).join(''),
-    // 6 꽃나무(분홍)
+    // 5 꽃나무(분홍)
     `<circle cx="60" cy="56" r="52" fill="${c.glowPink}"/>${shadow(44)}${trunk(52, 12, [[78, -22, -18, 4.2], [72, 21, -17, 4.2]])}`
-      + canopy([[48, 61, 12, 'l'], [36, 56, 16, 'P'], [84, 55, 16, 'P'], [44, 38, 17, 'p'], [76, 37, 17, 'p'], [60, 28, 18, 'q'], [60, 48, 20, 'p'], [72, 61, 12, 'P']])
+      + canopy([[48, 61, 12, 'P'], [36, 56, 16, 'P'], [84, 55, 16, 'P'], [44, 38, 17, 'p'], [76, 37, 17, 'p'], [60, 28, 18, 'q'], [60, 48, 20, 'p'], [72, 61, 12, 'P']])
       + [[44, 40, 1.1], [72, 32, 1], [60, 50, 1.2], [82, 54, .9], [36, 56, .9], [58, 25, .85], [50, 62, .8], [72, 62, .9]].map(([x, y, s]) => flower(x, y, s)).join('')
       + `<ellipse cx="22" cy="92" rx="2.4" ry="1.5" fill="${c.pink}" transform="rotate(30 22 92)"/><ellipse cx="96" cy="86" rx="2.4" ry="1.5" fill="${c.pinkDark}" transform="rotate(-20 96 86)"/><ellipse cx="88" cy="99" rx="2" ry="1.3" fill="${c.pink}"/>`,
-    // 7 열매 나무
+    // 6 열매 나무
     `<circle cx="60" cy="56" r="52" fill="${c.glowGold}"/>${shadow(46)}${trunk(52, 13, [[78, -22, -18, 4.4], [72, 21, -17, 4.4]])}${bigCanopy('', 'd', 'l')}`
       + [[44, 40], [72, 30], [58, 52], [82, 50], [36, 58], [60, 22], [50, 64], [74, 62]].map(([x, y]) => fruit(x, y)).join('')
       + flower(66, 42, .8) + flower(42, 54, .75)
@@ -240,7 +255,7 @@ const sceneSvg = (w = 320, h = 140) => {
 const renderTree = (count) => {
   const t = treeStageOf(count);
   elements.myTree.innerHTML = `
-    <div class="my-tree-art">${treeSvg(t.index)}</div>
+    <div class="my-tree-art">${treeSvg(t.index, dash.fruit)}</div>
     <div class="my-tree-text">
       <p class="eyebrow">MY TREE · ${t.index + 1}단계</p>
       <strong>${escapeHtml(t.name)}</strong>
@@ -253,7 +268,7 @@ const renderTree = (count) => {
   elements.memberTreeChip.classList.remove('hidden');
 };
 // ---------- 부원 화면: 홈 · 활동 신청 · 나의 활동 · 나무숲 ----------
-const dash = { items: [], tab: 'APPLIED', byActivity: new Map(), count: 0, forest: null, forestTab: 'rank', homeType: 'ALL' };
+const dash = { fruit: null, items: [], tab: 'APPLIED', byActivity: new Map(), count: 0, forest: null, forestTab: 'rank', homeType: 'ALL' };
 const $ = (id) => document.getElementById(id);
 const VIEWS = ['home', 'apply', 'my', 'forest'];
 const stageRange = (i) => { const cur = TREE_STAGES[i]; const next = TREE_STAGES[i + 1]; if (!next) return `${cur.min}회~`; return next.min - 1 === cur.min ? `${cur.min}회` : `${cur.min}~${next.min - 1}회`; };
@@ -279,7 +294,7 @@ const treeSummaryHtml = (count, { big = false } = {}) => {
   const t = treeStageOf(count);
   const pct = Math.max(4, Math.round(t.progress * 100));
   return `<div class="ts ${big ? 'ts-big' : ''}">
-    <div class="ts-art">${treeSvg(t.index)}</div>
+    <div class="ts-art">${treeSvg(t.index, dash.fruit || undefined)}</div>
     <div class="ts-text">
       <span class="ts-pill">${escapeHtml(t.name)} · ${t.index + 1}단계</span>
       ${big ? `<p class="ts-count">누적 참여 <b>${count}회</b></p>` : ''}
@@ -291,8 +306,35 @@ const treeSummaryHtml = (count, { big = false } = {}) => {
 const renderTrees = (count) => {
   const name = readMemberSession()?.name || '';
   $('homeTree').innerHTML = treeSummaryHtml(count);
-  $('dashTree').innerHTML = `<h2 class="tree-card-title">${escapeHtml(name)}님의 나무</h2>${treeSummaryHtml(count, { big: true })}`;
+  $('dashTree').innerHTML = `<h2 class="tree-card-title">${escapeHtml(name)}님의 나무</h2>${treeSummaryHtml(count, { big: true })}${fruitPickerHtml(count)}`;
 };
+// 열매 고르기: 열매 나무(마지막 단계)가 되면 나의 활동 나무 카드 아래에 나온다. 고른 열매는 나무숲에서도 보인다
+const fruitPickerHtml = (count) => {
+  const last = TREE_STAGES[TREE_STAGES.length - 1];
+  if (count < last.min) return `<p class="fruit-hint">${last.min}회 참여해서 열매 나무가 되면 열매를 직접 고를 수 있어요.</p>`;
+  const cur = dash.fruit || 'apple';
+  return `<div class="fruit-picker"><p class="fruit-title">내 나무에 열릴 열매</p><div class="fruit-options" role="radiogroup" aria-label="열매 고르기">${FRUITS.map((f) => `<button type="button" class="fruit-option${f.id === cur ? ' active' : ''}" role="radio" aria-checked="${f.id === cur}" data-fruit="${f.id}"><svg viewBox="0 0 20 20" aria-hidden="true">${fruitShape(f.id, 10, 11)}</svg><span>${f.name}</span></button>`).join('')}</div><p class="fruit-status" role="status">${escapeHtml(dash.fruitMsg || '')}</p></div>`;
+};
+const chooseFruit = async (id) => {
+  if (!FRUITS.some((f) => f.id === id) || id === (dash.fruit || 'apple')) return;
+  const before = dash.fruit;
+  dash.fruit = id;
+  dash.fruitMsg = '';
+  renderTrees(dash.count);
+  try {
+    await memberRequest('/me/fruit', { method: 'POST', body: JSON.stringify({ fruit: id }) });
+    dash.forest = null; // 나무숲을 다시 열면 바뀐 열매로 보이게
+    dash.fruitMsg = `${FRUITS.find((f) => f.id === id).name} 열매로 바꿨어요. 나무숲에서도 보여요.`;
+  } catch (error) {
+    dash.fruit = before;
+    dash.fruitMsg = error.message || '열매를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+  renderTrees(dash.count);
+};
+document.addEventListener('click', (event) => {
+  const btn = event.target.closest?.('#dashTree [data-fruit]');
+  if (btn) chooseFruit(btn.dataset.fruit);
+});
 const renderStageGuides = () => {
   const html = TREE_STAGES.map((st, i) => `<li><span class="sg-art">${treeSvg(i)}</span><b>${escapeHtml(st.name)}</b><small>${stageRange(i)}</small></li>`).join('');
   document.querySelectorAll('[data-stage-guide]').forEach((el) => { el.innerHTML = html; });
@@ -326,6 +368,7 @@ const loadMyDashboard = async () => {
     dash.items = data.items || [];
     dash.byActivity = new Map(dash.items.map((i) => [i.activityId, i]));
     dash.count = data.summary?.participated || 0;
+    dash.fruit = FRUITS.some((f) => f.id === data.fruit) ? data.fruit : null;
     renderTrees(dash.count);
     renderTree(dash.count);
     renderDashMy();
@@ -351,18 +394,18 @@ const renderForest = () => {
   $('forestPodium').innerHTML = order.map((r) => {
     const place = r === top[0] ? 1 : r === top[1] ? 2 : 3;
     return `<div class="pod pod-${place} ${r.me ? 'is-me' : ''}">
-      <div class="pod-tree">${place === 1 ? crownSvg : ''}${treeSvg(treeStageOf(r.count).index)}<span class="pod-rank">${r.rank}</span></div>
+      <div class="pod-tree">${place === 1 ? crownSvg : ''}${treeSvg(treeStageOf(r.count).index, r.fruit)}<span class="pod-rank">${r.rank}</span></div>
       <div class="pod-base"><b>${escapeHtml(r.name)}${meTag(r)}</b><span>${r.count}회</span></div>
     </div>`;
   }).join('');
   const rest = rows.slice(3);
   $('forestTable').innerHTML = rest.length ? rest.map((r) => {
     const t = treeStageOf(r.count);
-    return `<tr class="${r.me ? 'is-me' : ''}"><td class="rk">${r.rank}</td><td>${escapeHtml(r.name)}${meTag(r)}</td><td><span class="rt-stage"><span class="rt-art">${treeSvg(t.index)}</span>${escapeHtml(t.name)}</span></td><td class="rc">${r.count}회</td></tr>`;
+    return `<tr class="${r.me ? 'is-me' : ''}"><td class="rk">${r.rank}</td><td>${escapeHtml(r.name)}${meTag(r)}</td><td><span class="rt-stage"><span class="rt-art">${treeSvg(t.index, r.fruit)}</span>${escapeHtml(t.name)}</span></td><td class="rc">${r.count}회</td></tr>`;
   }).join('') : '<tr><td colspan="4" class="view-empty">4위부터는 아직 없어요.</td></tr>';
   $('forestGrid').innerHTML = [...rows].sort((a, b) => a.name.localeCompare(b.name, 'ko-KR')).map((r) => {
     const t = treeStageOf(r.count);
-    return `<li class="${r.me ? 'is-me' : ''}"><span class="fg-art">${treeSvg(t.index)}</span><b>${escapeHtml(r.name)}${meTag(r)}</b><small>${escapeHtml(t.name)} · ${r.count}회</small></li>`;
+    return `<li class="${r.me ? 'is-me' : ''}"><span class="fg-art">${treeSvg(t.index, r.fruit)}</span><b>${escapeHtml(r.name)}${meTag(r)}</b><small>${escapeHtml(t.name)} · ${r.count}회</small></li>`;
   }).join('');
 };
 const loadForest = async () => {
@@ -1415,7 +1458,7 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && 
 $('forestTabs').addEventListener('click', (event) => { const t = event.target.closest('[data-forest-tab]')?.dataset.forestTab; if (t) { dash.forestTab = t; renderForest(); } });
 $('heroArt').innerHTML = sceneSvg(360, 150);
 $('sideTrees').innerHTML = sceneSvg(240, 150);
-$('homeForestArt').innerHTML = [5, 7, 6].map((i) => `<span>${treeSvg(i)}</span>`).join('');
+$('homeForestArt').innerHTML = [4, 6, 5].map((i) => `<span>${treeSvg(i)}</span>`).join('');
 renderStageGuides();
 elements.adminActivitiesList.addEventListener('click', (event) => {
   const editId = event.target.closest('[data-edit-activity]')?.dataset.editActivity;

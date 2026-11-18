@@ -616,12 +616,16 @@ Resources:
     Properties:
       CodeUri: hello-world/
       Handler: my-activities.lambdaHandler
-      Description: Logged-in member's own activity history
+      Description: Logged-in member's own activity history and chosen fruit
       Environment:
         Variables:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
+          MEMBERS_TABLE: !Ref MembersTable
       Policies:
         - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !GetAtt MembersTable.Arn
             - Effect: Allow
               Action: [dynamodb:Query]
               Resource: !Sub '${ApplicationsTable.Arn}/index/MemberIndex'
@@ -634,6 +638,13 @@ Resources:
           Properties:
             Path: /me/activities
             Method: get
+            Auth:
+              Authorizer: MemberAuthorizer
+        MyFruit:
+          Type: Api
+          Properties:
+            Path: /me/fruit
+            Method: post
             Auth:
               Authorizer: MemberAuthorizer
       Tags:
