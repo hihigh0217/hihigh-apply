@@ -53,7 +53,7 @@ export const buildDemoItems = ({ memberId, memberName, secret, now = Date.now() 
     activities.push({
       activityId, name: a.name, type: a.type, activityDate: date, startTime: a.time, place: a.place,
       memberCapacity: 10, reporterCapacity: 1,
-      memberOpenAt: new Date(now + (a.offset - 7) * DAY).toISOString(),
+      memberOpenAt: new Date(now + Math.min(a.offset - 7, -1) * DAY).toISOString(), // 앞으로 할 활동도 신청은 이미 열려 있게
       publicStatus: 'PUBLIC', memberRecruitmentStatus: a.offset < 0 ? 'CLOSED' : 'OPEN', reporterRecruitmentStatus: 'OPEN',
       confirmedCount: friendCount + myConfirmed, reporterCount: 0, memberWaitlistCount: 0, reporterWaitlistCount: 0,
       activityStatus: 'ACTIVE', createdAt, createdBy: 'demo-seed', updatedAt: createdAt, updatedBy: 'demo-seed', seededDemo: true

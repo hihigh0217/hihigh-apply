@@ -114,6 +114,7 @@ const apiRequest = async (path, options = {}) => {
 const showMemberGate = (message = '') => {
   elements.memberView.classList.add('hidden');
   // 임원진 화면을 보고 있으면 그 화면을 그대로 둔다(돌아올 때 로그인 화면이 보임)
+  document.body.classList.remove('member-in');
   if (elements.adminView.classList.contains('hidden')) {
     elements.memberGate.classList.remove('hidden');
     document.body.classList.add('gate-open'); // 로그인 화면에서는 위쪽 머리말(앱 설치 · 임원진 로그인)을 숨긴다
@@ -124,12 +125,12 @@ const showMemberGate = (message = '') => {
 const showMemberView = () => {
   const session = readMemberSession();
   elements.memberWho.textContent = session ? `${session.name}님` : '';
+  document.body.classList.add('member-in');
   elements.memberGate.classList.add('hidden');
   document.body.classList.remove('gate-open');
   elements.memberView.classList.remove('hidden');
   elements.memberTreeChip.classList.add('hidden');
   loadActivities();
-  loadTreeChip();
 };
 
 const memberRequest = async (path, options = {}) => {
@@ -208,6 +209,61 @@ const renderTree = (count) => {
   elements.memberTreeChip.textContent = `${t.name} · ${count}회`;
   elements.memberTreeChip.classList.remove('hidden');
 };
+// ---------- 대시보드: 내 나무 · 내 활동 ----------
+const dash = { items: [], tab: 'APPLIED', byActivity: new Map(), loaded: false };
+const dashTreeEl = document.getElementById('dashTree');
+const dashMyList = document.getElementById('dashMyList');
+const dashMyTabs = document.getElementById('dashMyTabs');
+const renderDashTree = (count) => {
+  if (!dashTreeEl) return;
+  const t = treeStageOf(count);
+  const name = readMemberSession()?.name || '';
+  document.getElementById('dashTreeTitle').textContent = `${name}님의 나무`;
+  dashTreeEl.innerHTML = `
+    <div class="dash-tree-art">${treeSvg(t.index)}</div>
+    <p class="dash-tree-stage"><b>${escapeHtml(t.name)}</b><span>참여 ${count}회</span></p>
+    <p class="dash-tree-next">${t.next ? `${escapeHtml(t.next.name)}까지 <b>${t.remain}회</b> 남았어요` : '가장 큰 나무까지 자랐어요'}</p>
+    <div class="dash-tree-bar" role="progressbar" aria-label="다음 단계까지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(t.progress * 100)}"><i style="width:${Math.max(4, Math.round(t.progress * 100))}%"></i></div>`;
+};
+const MY_CHIP = { UPCOMING: ['신청 완료', 'ok'], WAITLISTED: ['대기', 'wait'], PARTICIPATED: ['참여', 'done'] };
+const shortDate = (date) => {
+  const [y, m, d] = String(date).split('-').map(Number);
+  const day = ['일', '월', '화', '수', '목', '금', '토'][new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${m}.${d} (${day})`;
+};
+const renderDashMy = () => {
+  if (!dashMyList) return;
+  dashMyTabs?.querySelectorAll('[data-my-tab]').forEach((b) => { const on = b.dataset.myTab === dash.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
+  const list = dash.tab === 'APPLIED'
+    ? dash.items.filter((i) => i.state === 'UPCOMING' || i.state === 'WAITLISTED').sort((a, b) => `${a.activityDate}${a.startTime}`.localeCompare(`${b.activityDate}${b.startTime}`))
+    : dash.items.filter((i) => i.state === 'PARTICIPATED');
+  if (!list.length) {
+    dashMyList.innerHTML = `<li class="dash-empty">${dash.tab === 'APPLIED' ? '아직 신청한 활동이 없어요. 마음에 드는 활동을 골라 신청해 보세요.' : '참여를 마친 활동이 여기에 쌓여요. 첫 참여를 기다리고 있어요.'}</li>`;
+    return;
+  }
+  dashMyList.innerHTML = list.map((i) => {
+    const [label, tone] = MY_CHIP[i.state] || ['확인 중', ''];
+    return `<li><span class="mm-name">${escapeHtml(i.name)}</span><span class="mm-date">${escapeHtml(shortDate(i.activityDate))}</span><span class="mm-chip ${tone}">${label}</span></li>`;
+  }).join('');
+};
+// 내 활동 데이터(나무 · 내 활동 목록 · 신청 버튼 상태에 같이 씀). 실패해도 신청 목록은 보이게 조용히 넘어감
+const loadMyDashboard = async () => {
+  try {
+    const data = await memberRequest('/me/activities');
+    dash.items = data.items || [];
+    dash.byActivity = new Map(dash.items.map((i) => [i.activityId, i]));
+    dash.loaded = true;
+    const count = data.summary?.participated || 0;
+    renderDashTree(count);
+    renderTree(count);
+    renderDashMy();
+  } catch {
+    dash.loaded = false;
+    if (dashTreeEl) dashTreeEl.innerHTML = '<p class="dash-empty">나무를 불러오지 못했어요. 새로고침해 주세요.</p>';
+    if (dashMyList) dashMyList.innerHTML = '<li class="dash-empty">내 활동을 불러오지 못했어요.</li>';
+  }
+};
+
 // 첫 화면 이름 옆 작은 표시(조용히 불러오고, 실패해도 아무것도 안 띄움)
 const loadTreeChip = async () => {
   try { const data = await memberRequest('/me/activities'); renderTree(data.summary?.participated || 0); } catch { /* 무시 */ }
@@ -398,37 +454,62 @@ const getRoleAvailability = (activity) => {
   };
 };
 
+// 대표 사진이 아직 없어서(활동 데이터에 사진 칸 없음) 유형별 그림 타일로 대신한다
+const activityThumb = (type) => {
+  const bucket = typeLabel(type) === '버킷';
+  const art = bucket
+    ? '<circle cx="34" cy="30" r="9"/><path d="M22 52c2-9 7-13 12-13s10 4 12 13"/><circle cx="58" cy="26" r="6"/><path d="M50 44c1-6 4-9 8-9s7 3 8 9"/>'
+    : '<path d="M40 54c-9-6-16-12-16-20a8 8 0 0 1 16-3 8 8 0 0 1 16 3c0 8-7 14-16 20z"/>';
+  return `<div class="act-thumb ${bucket ? 'bucket' : ''}" aria-hidden="true"><svg viewBox="0 0 80 64">${art}</svg><span>${escapeHtml(typeLabel(type))}</span></div>`;
+};
+// 이 활동에 대한 내 신청(내 활동 데이터 기준). 신청 완료 · 대기면 버튼이 취소로 바뀐다
+const myApplicationFor = (activityId) => {
+  const mine = dash.byActivity.get(activityId);
+  return mine && (mine.state === 'UPCOMING' || mine.state === 'WAITLISTED') ? mine : null;
+};
 const renderActivities = () => {
   const filtered = state.activities.filter((activity) => state.selectedType === 'ALL' || typeLabel(activity.type) === typeLabel(state.selectedType));
   elements.activityStatus.classList.toggle('hidden', filtered.length > 0);
   if (!filtered.length) {
-    elements.activityStatus.textContent = '현재 조건에 맞는 공개 활동이 없습니다.';
+    elements.activityStatus.textContent = state.selectedType === 'ALL' ? '지금 공개된 활동이 없어요. 새 활동이 열리면 여기에 보여요.' : `지금 공개된 ${typeLabel(state.selectedType)} 활동이 없어요.`;
     elements.activityList.innerHTML = '';
     return;
   }
 
   elements.activityList.innerHTML = filtered.map((activity) => {
     const availability = getRoleAvailability(activity);
-    const percent = availability.capacity ? Math.min(100, Math.round((availability.count / availability.capacity) * 100)) : 0;
-    const openText = availability.openAt && Date.now() < availability.openAt.getTime()
-      ? `<p class="open-time">${escapeHtml(formatDateTime(availability.openAt))} 신청 시작</p>` : '';
-    return `<article class="activity-card">
-      <div class="card-topline"><span class="type-badge ${typeLabel(activity.type) === '버킷' ? 'bucket' : ''}">${escapeHtml(typeLabel(activity.type))}</span><span class="availability ${availability.available ? '' : 'closed'}">${escapeHtml(availability.label)}</span></div>
-      <h3>${escapeHtml(activity.name)}</h3>
-      <dl class="activity-meta"><div><dt>일정</dt><dd>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(activity.startTime || '')}</dd></div><div><dt>장소</dt><dd>${escapeHtml(activity.place || '추후 공지')}</dd></div><div><dt>구분</dt><dd>${escapeHtml(roleLabel(state.selectedRole))}</dd></div></dl>
-      <div class="capacity-row"><span>신청 현황</span><strong>${availability.count} / ${availability.capacity}명</strong></div>
-      <div class="progress" aria-hidden="true"><span style="width:${percent}%"></span></div>${openText}
-      <div class="card-actions"><button class="primary-button" type="button" data-apply="${escapeHtml(activity.activityId)}" ${availability.available ? '' : 'disabled'}>${escapeHtml(availability.action)}</button><button class="secondary-button" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button><button class="secondary-button" type="button" data-cancel="${escapeHtml(activity.activityId)}">신청 취소</button></div>
-    </article>`;
+    const left = Math.max(0, (availability.capacity || 0) - (availability.count || 0));
+    const mine = myApplicationFor(activity.activityId);
+    const notOpenYet = availability.openAt && Date.now() < availability.openAt.getTime();
+    const seats = notOpenYet
+      ? `${escapeHtml(formatDateTime(availability.openAt))} 신청 시작`
+      : left > 0 ? `잔여 <b>${left}</b>자리` : availability.available ? '정원이 찼어요 · 대기 신청 가능' : '정원이 찼어요';
+    let action;
+    if (mine) {
+      const waiting = mine.state === 'WAITLISTED';
+      action = `<span class="act-mine ${waiting ? 'wait' : ''}">${waiting ? '대기 중' : '신청 완료'}${mine.role === 'REPORTER' ? ' · 기자단' : ''}</span>
+        <button class="act-btn ghost" type="button" data-cancel="${escapeHtml(activity.activityId)}" data-cancel-role="${escapeHtml(mine.role || 'MEMBER')}">${waiting ? '대기 취소' : '신청 취소'}</button>`;
+    } else {
+      action = `<button class="act-btn" type="button" data-apply="${escapeHtml(activity.activityId)}" ${availability.available ? '' : 'disabled'}>${escapeHtml(availability.action)}</button>`;
+    }
+    return `<li class="act-row">
+      ${activityThumb(activity.type)}
+      <div class="act-info">
+        <h3>${escapeHtml(activity.name)}</h3>
+        <p class="act-meta"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4"/></svg><span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))} · ${escapeHtml(activity.place || '장소 추후 공지')}</span></p>
+        <p class="act-meta"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="7" r="3"/><path d="M2.5 16c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6M13.5 4.6a3 3 0 0 1 0 5.4M15.5 11.8c1.1.6 1.8 2 2 4.2"/></svg><span>${seats}</span><button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button></p>
+      </div>
+      <div class="act-action">${action}</div>
+    </li>`;
   }).join('');
 };
 
 const loadActivities = async () => {
   if (!readMemberSession()) return; // 부원 로그인 전에는 목록을 부르지 않는다(임원진 화면에서 고친 뒤 호출돼도 조용히 넘어감)
   elements.activityStatus.classList.remove('hidden');
-  elements.activityStatus.textContent = '활동을 불러오는 중입니다.';
+  elements.activityStatus.textContent = '활동을 불러오는 중이에요.';
   try {
-    const data = await memberRequest('/activities');
+    const [data] = await Promise.all([memberRequest('/activities'), loadMyDashboard()]);
     state.activities = data.activities || [];
     renderActivities();
   } catch (error) {
@@ -1189,7 +1270,12 @@ elements.typeFilters.addEventListener('click', (event) => { const type = event.t
 elements.activityList.addEventListener('click', (event) => {
   const applyId = event.target.closest('[data-apply]')?.dataset.apply;
   const rosterId = event.target.closest('[data-roster]')?.dataset.roster;
-  const cancelId = event.target.closest('[data-cancel]')?.dataset.cancel;
+  const cancelBtn = event.target.closest('[data-cancel]');
+  const cancelId = cancelBtn?.dataset.cancel;
+  if (cancelBtn?.dataset.cancelRole && cancelBtn.dataset.cancelRole !== state.selectedRole) {
+    state.selectedRole = cancelBtn.dataset.cancelRole;
+    setActiveFilter(elements.roleFilters, state.selectedRole, 'role');
+  }
   if (applyId) openApplication(applyId);
   if (rosterId) openRoster(rosterId);
   if (cancelId) openCancellation(cancelId);
@@ -1288,6 +1374,7 @@ elements.memberPhoneForm.addEventListener('submit', submitMemberPhone);
 elements.memberPhone.addEventListener('input', onPhoneInput);
 document.getElementById('gateAdminButton')?.addEventListener('click', () => elements.adminOpenButton.click());
 elements.myActivitiesButton.addEventListener('click', openMyActivities);
+dashMyTabs?.addEventListener('click', (event) => { const t = event.target.closest('[data-my-tab]')?.dataset.myTab; if (t) { dash.tab = t; renderDashMy(); } });
 elements.myActivitiesFilters.addEventListener('click', (event) => { const f = event.target.closest('[data-my-filter]')?.dataset.myFilter; if (f) { myState.filter = f; renderMyActivities(); } });
 elements.memberLogoutButton.addEventListener('click', () => { clearMemberToken(); state.activities = []; elements.activityList.innerHTML = ''; showMemberGate(); showToast('로그아웃했어요.'); });
 elements.membersUploadToggle.addEventListener('click', () => { elements.membersUploadForm.classList.toggle('hidden'); if (!elements.membersUploadForm.classList.contains('hidden')) elements.membersText.focus(); });

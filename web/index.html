@@ -26,7 +26,11 @@
           <span class="brand-mark" aria-hidden="true"><img src="/hihigh-hand-logo.png" alt="" /></span>
           <span><strong>HI-HIGH</strong><small>활동 신청</small></span>
         </button>
-        <div class="header-actions"><button class="admin-link" id="installAppButton" type="button">앱 설치</button><button class="admin-link" id="adminOpenButton" type="button">임원진 로그인</button></div>
+        <div class="header-actions">
+          <span class="header-member" id="memberWho"></span><span id="memberTreeChip" class="tree-chip hidden"></span>
+          <button class="admin-link" id="installAppButton" type="button">앱 설치</button><button class="admin-link" id="adminOpenButton" type="button">임원진 로그인</button>
+          <button class="admin-link header-logout" id="memberLogoutButton" type="button">로그아웃</button>
+        </div>
       </header>
 
       <main>
@@ -58,26 +62,43 @@
           </div>
         </section>
 
-        <section id="memberView" class="hidden">
-          <div class="hero">
-            <div class="hero-copy">
-              <p class="eyebrow">UNIVERSITY VOLUNTEER CLUB</p>
-              <h1>HI-HIGH 활동 신청 시스템</h1>
-              <p>봉사와 버킷 활동을 한눈에 확인하고 간편하게 신청하세요.</p>
-            </div>
-            <div class="hero-art" aria-hidden="true"><img src="/high-five-hands.png" alt="" /></div>
+        <section id="memberView" class="member-dash hidden">
+          <div class="dash">
+            <!-- 왼쪽 위: 내 나무 -->
+            <section class="dash-card dash-tree" aria-labelledby="dashTreeTitle">
+              <h2 id="dashTreeTitle" class="dash-title">내 나무</h2>
+              <div class="dash-tree-body" id="dashTree">
+                <p class="dash-empty">나무를 불러오는 중이에요.</p>
+              </div>
+            </section>
+
+            <!-- 오른쪽: 활동 신청 -->
+            <section class="dash-card dash-apply" aria-labelledby="dashApplyTitle">
+              <div class="dash-apply-head">
+                <h2 id="dashApplyTitle" class="dash-title big">함께할 활동을 찾아보세요</h2>
+                <button class="text-button" id="refreshActivitiesButton" type="button">새로고침</button>
+              </div>
+              <div class="dash-filters">
+                <div class="segmented" id="typeFilters" role="group" aria-label="활동 유형"><button class="active" type="button" data-type="ALL">전체</button><button type="button" data-type="VOLUNTEER">봉사</button><button type="button" data-type="BUCKET">버킷</button></div>
+                <div class="segmented small" id="roleFilters" role="group" aria-label="신청 구분"><button class="active" type="button" data-role="MEMBER">일반 부원</button><button type="button" data-role="REPORTER">기자단</button></div>
+              </div>
+              <div id="activityStatus" class="dash-empty" role="status">활동을 불러오는 중이에요.</div>
+              <ul id="activityList" class="act-list" aria-live="polite"></ul>
+            </section>
+
+            <!-- 왼쪽 아래: 내 활동 -->
+            <section class="dash-card dash-my" aria-labelledby="dashMyTitle">
+              <div class="dash-my-head">
+                <h2 id="dashMyTitle" class="dash-title">내 활동</h2>
+                <button class="dash-link" id="myActivitiesButton" type="button">전체 기록</button>
+              </div>
+              <div class="segmented dash-tabs" id="dashMyTabs" role="tablist" aria-label="내 활동 구분">
+                <button class="active" type="button" role="tab" data-my-tab="APPLIED">신청한 활동</button>
+                <button type="button" role="tab" data-my-tab="DONE">참여 완료</button>
+              </div>
+              <ul class="my-mini" id="dashMyList"></ul>
+            </section>
           </div>
-
-          <div class="member-bar"><span id="memberWho"></span><span id="memberTreeChip" class="tree-chip hidden"></span><button class="secondary-button small" id="myActivitiesButton" type="button">내 활동</button><button class="text-button" id="memberLogoutButton" type="button">로그아웃</button></div>
-
-          <section class="filter-panel" aria-label="활동 필터">
-            <div><span class="filter-label">신청 구분</span><div class="segmented" id="roleFilters"><button class="active" type="button" data-role="MEMBER">일반 부원</button><button type="button" data-role="REPORTER">기자단</button></div></div>
-            <div><span class="filter-label">활동 유형</span><div class="segmented" id="typeFilters"><button class="active" type="button" data-type="ALL">전체</button><button type="button" data-type="VOLUNTEER">봉사</button><button type="button" data-type="BUCKET">버킷</button></div></div>
-          </section>
-
-          <div class="section-heading"><div><p class="eyebrow">OPEN ACTIVITIES</p><h2>신청 가능한 활동</h2></div><button class="text-button" id="refreshActivitiesButton" type="button">새로고침</button></div>
-          <div id="activityStatus" class="notice" role="status">활동을 불러오는 중입니다.</div>
-          <div id="activityList" class="activity-grid" aria-live="polite"></div>
         </section>
 
         <section id="adminView" class="admin-view hidden">
