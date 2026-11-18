@@ -27,9 +27,7 @@
           <span><strong>HI-HIGH</strong><small>활동 신청</small></span>
         </button>
         <div class="header-actions">
-          <span class="header-member" id="memberWho"></span><span id="memberTreeChip" class="tree-chip hidden"></span>
           <button class="admin-link" id="installAppButton" type="button">앱 설치</button><button class="admin-link" id="adminOpenButton" type="button">임원진 로그인</button>
-          <button class="admin-link header-logout" id="memberLogoutButton" type="button">로그아웃</button>
         </div>
       </header>
 
@@ -62,42 +60,113 @@
           </div>
         </section>
 
-        <section id="memberView" class="member-dash hidden">
-          <div class="dash">
-            <!-- 왼쪽 위: 내 나무 -->
-            <section class="dash-card dash-tree" aria-labelledby="dashTreeTitle">
-              <h2 id="dashTreeTitle" class="dash-title">내 나무</h2>
-              <div class="dash-tree-body" id="dashTree">
-                <p class="dash-empty">나무를 불러오는 중이에요.</p>
+        <section id="memberView" class="member-app hidden">
+          <div class="app-shell">
+            <aside class="app-side" id="appSide" aria-label="메뉴">
+              <div class="side-brand"><img src="/hihigh-hand-gate.png" alt="" /><b>HI-HIGH</b></div>
+              <nav class="side-nav" id="appNav">
+                <button type="button" data-view="home" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/><path d="M10 19v-5h4v5"/></svg><span>홈</span></button>
+                <button type="button" data-view="apply"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>활동 신청</span></button>
+                <button type="button" data-view="my"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8"/><path d="M12 12c0-3.5-2.6-6-6.5-6 0 3.6 2.6 6 6.5 6z"/><path d="M12 13c0-3.2 2.4-5.5 6-5.5 0 3.3-2.4 5.5-6 5.5z"/></svg><span>나의 활동</span></button>
+              </nav>
+              <div class="side-foot">
+                <button type="button" class="side-link" data-proxy="installAppButton">앱 설치</button>
+                <button type="button" class="side-link" data-proxy="adminOpenButton">임원진 로그인</button>
+                <button type="button" class="side-link side-logout" data-proxy="memberLogoutButton">로그아웃</button>
               </div>
-            </section>
+              <div class="side-trees" aria-hidden="true" id="sideTrees"></div>
+            </aside>
+            <div class="app-scrim" id="appScrim" hidden></div>
 
-            <!-- 오른쪽: 활동 신청 -->
-            <section class="dash-card dash-apply" aria-labelledby="dashApplyTitle">
-              <div class="dash-apply-head">
-                <h2 id="dashApplyTitle" class="dash-title big">함께할 활동을 찾아보세요</h2>
-                <button class="text-button" id="refreshActivitiesButton" type="button">새로고침</button>
+            <div class="app-main">
+              <div class="app-top">
+                <button class="menu-button" id="appMenuButton" type="button" aria-label="메뉴 열기" aria-controls="appSide" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+                <span class="app-top-brand"><img src="/hihigh-hand-gate.png" alt="" />HI-HIGH</span>
+                <div class="app-user"><span id="memberWho"></span><span id="memberTreeChip" class="tree-chip hidden"></span><button class="user-logout" id="memberLogoutButton" type="button">로그아웃</button></div>
               </div>
-              <div class="dash-filters">
-                <div class="segmented" id="typeFilters" role="group" aria-label="활동 유형"><button class="active" type="button" data-type="ALL">전체</button><button type="button" data-type="VOLUNTEER">봉사</button><button type="button" data-type="BUCKET">버킷</button></div>
-                <div class="segmented small" id="roleFilters" role="group" aria-label="신청 구분"><button class="active" type="button" data-role="MEMBER">일반 부원</button><button type="button" data-role="REPORTER">기자단</button></div>
-              </div>
-              <div id="activityStatus" class="dash-empty" role="status">활동을 불러오는 중이에요.</div>
-              <ul id="activityList" class="act-list" aria-live="polite"></ul>
-            </section>
 
-            <!-- 왼쪽 아래: 내 활동 -->
-            <section class="dash-card dash-my" aria-labelledby="dashMyTitle">
-              <div class="dash-my-head">
-                <h2 id="dashMyTitle" class="dash-title">내 활동</h2>
-                <button class="dash-link" id="myActivitiesButton" type="button">전체 기록</button>
-              </div>
-              <div class="segmented dash-tabs" id="dashMyTabs" role="tablist" aria-label="내 활동 구분">
-                <button class="active" type="button" role="tab" data-my-tab="APPLIED">신청한 활동</button>
-                <button type="button" role="tab" data-my-tab="DONE">참여 완료</button>
-              </div>
-              <ul class="my-mini" id="dashMyList"></ul>
-            </section>
+              <!-- 홈 -->
+              <section class="view" data-panel="home" aria-label="홈">
+                <header class="hero2">
+                  <div class="hero2-copy">
+                    <p class="hero2-kicker">하이하이 활동관리시스템</p>
+                    <h1>우리 함께, 하이하이!</h1>
+                    <p>봉사와 버킷 활동을 확인하고 신청해 보세요.</p>
+                  </div>
+                  <div class="hero2-art" id="heroArt" aria-hidden="true"></div>
+                </header>
+                <div class="home-cards">
+                  <button class="home-card mine" type="button" data-go="my">
+                    <span class="hc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8"/><path d="M12 12c0-3.5-2.6-6-6.5-6 0 3.6 2.6 6 6.5 6z"/><path d="M12 13c0-3.2 2.4-5.5 6-5.5 0 3.3-2.4 5.5-6 5.5z"/></svg></span>
+                    <span class="hc-text"><b>나의 활동</b><small>내 활동 기록과 나무 성장 현황을 확인해요</small></span>
+                    <span class="hc-body" id="homeTree"></span>
+                  </button>
+                  <button class="home-card forest" type="button" data-go="forest">
+                    <span class="hc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3M17 6h2.5a2.5 2.5 0 0 1-2.6 3M12 13v3.5M8.5 20h7M9.5 20l.8-3.5h3.4l.8 3.5"/></svg></span>
+                    <span class="hc-text"><b>나무숲 랭킹</b><small>하이하이 부원들의 성장 현황을 확인해요</small></span>
+                    <span class="hc-body hc-forest" id="homeForestArt"></span>
+                  </button>
+                </div>
+                <div class="sec-head">
+                  <h2>모집 중인 활동</h2>
+                  <div class="chips" id="homeTypeFilters" role="group" aria-label="활동 유형"><button class="active" type="button" data-type="ALL">전체</button><button type="button" data-type="VOLUNTEER">봉사활동</button><button type="button" data-type="BUCKET">버킷활동</button></div>
+                  <button class="more-link" type="button" data-go="apply">전체 보기</button>
+                </div>
+                <p class="view-empty hidden" id="homeActivityStatus"></p>
+                <ul class="act-cards" id="homeActivityList" aria-live="polite"></ul>
+              </section>
+
+              <!-- 활동 신청 -->
+              <section class="view hidden" data-panel="apply" aria-labelledby="applyTitle">
+                <div class="view-head">
+                  <div><h1 id="applyTitle">활동 신청</h1><p>함께할 봉사와 버킷 활동을 골라 신청해 보세요.</p></div>
+                  <button class="more-link" id="refreshActivitiesButton" type="button">새로고침</button>
+                </div>
+                <div class="apply-filters">
+                  <div class="chips" id="typeFilters" role="group" aria-label="활동 유형"><button class="active" type="button" data-type="ALL">전체</button><button type="button" data-type="VOLUNTEER">봉사활동</button><button type="button" data-type="BUCKET">버킷활동</button></div>
+                  <div class="segmented small" id="roleFilters" role="group" aria-label="신청 구분"><button class="active" type="button" data-role="MEMBER">일반 부원</button><button type="button" data-role="REPORTER">기자단</button></div>
+                </div>
+                <p id="activityStatus" class="view-empty" role="status">활동을 불러오는 중이에요.</p>
+                <ul id="activityList" class="act-cards" aria-live="polite"></ul>
+              </section>
+
+              <!-- 나의 활동 -->
+              <section class="view hidden" data-panel="my" aria-labelledby="myTitle">
+                <div class="view-head"><div><p class="eyebrow-soft">MY TREE</p><h1 id="myTitle">나의 활동</h1><p>내 활동 기록과 나무 성장 현황이에요.</p></div></div>
+                <div class="my-grid">
+                  <section class="soft-card tree-card" aria-label="내 나무"><div id="dashTree"></div></section>
+                  <section class="soft-card" aria-labelledby="dashMyTitle">
+                    <div class="card-head"><h2 id="dashMyTitle">내 활동</h2><button class="more-link" id="myActivitiesButton" type="button">전체 기록</button></div>
+                    <div class="segmented dash-tabs" id="dashMyTabs" role="tablist" aria-label="내 활동 구분">
+                      <button class="active" type="button" role="tab" data-my-tab="APPLIED">신청한 활동</button>
+                      <button type="button" role="tab" data-my-tab="DONE">참여 완료</button>
+                    </div>
+                    <ul class="my-mini" id="dashMyList"></ul>
+                  </section>
+                </div>
+                <section class="soft-card stage-card" aria-labelledby="stageTitleMy"><h2 id="stageTitleMy">나무 성장 단계</h2><ol class="stage-guide" data-stage-guide></ol></section>
+              </section>
+
+              <!-- 나무숲 랭킹 -->
+              <section class="view hidden" data-panel="forest" aria-labelledby="forestTitle">
+                <div class="view-head">
+                  <div><button class="back-link" type="button" data-go="home">홈으로</button><h1 id="forestTitle">하이하이 나무숲 랭킹</h1><p>함께하는 활동이 모여, 더 푸른 하이하이 숲이 자라요.</p></div>
+                </div>
+                <div class="chips forest-tabs" id="forestTabs" role="tablist" aria-label="나무숲 보기">
+                  <button class="active" type="button" role="tab" data-forest-tab="rank">랭킹</button>
+                  <button type="button" role="tab" data-forest-tab="all">전체 나무숲</button>
+                  <button type="button" role="tab" data-forest-tab="stages">나무 성장 단계</button>
+                </div>
+                <p class="view-empty" id="forestStatus" role="status">나무숲을 불러오는 중이에요.</p>
+                <div class="forest-panel" data-forest-panel="rank">
+                  <div class="podium" id="forestPodium"></div>
+                  <div class="soft-card rank-card"><table class="rank-table"><thead><tr><th>순위</th><th>이름</th><th>나무 단계</th><th>참여 횟수</th></tr></thead><tbody id="forestTable"></tbody></table></div>
+                  <p class="forest-note">부원 로그인 이후 신청한 활동 중 참여를 마친 것만 세요. 같은 횟수는 같은 순위예요.</p>
+                </div>
+                <div class="forest-panel hidden" data-forest-panel="all"><ul class="forest-grid" id="forestGrid"></ul></div>
+                <div class="forest-panel hidden" data-forest-panel="stages"><section class="soft-card stage-card"><ol class="stage-guide" data-stage-guide></ol></section></div>
+              </section>
+            </div>
           </div>
         </section>
 

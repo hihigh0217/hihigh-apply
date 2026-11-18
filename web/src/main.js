@@ -114,7 +114,7 @@ const apiRequest = async (path, options = {}) => {
 const showMemberGate = (message = '') => {
   elements.memberView.classList.add('hidden');
   // 임원진 화면을 보고 있으면 그 화면을 그대로 둔다(돌아올 때 로그인 화면이 보임)
-  document.body.classList.remove('member-in');
+  document.body.classList.remove('member-in', 'member-app');
   if (elements.adminView.classList.contains('hidden')) {
     elements.memberGate.classList.remove('hidden');
     document.body.classList.add('gate-open'); // 로그인 화면에서는 위쪽 머리말(앱 설치 · 임원진 로그인)을 숨긴다
@@ -125,11 +125,15 @@ const showMemberGate = (message = '') => {
 const showMemberView = () => {
   const session = readMemberSession();
   elements.memberWho.textContent = session ? `${session.name}님` : '';
-  document.body.classList.add('member-in');
+  document.body.classList.add('member-in', 'member-app');
   elements.memberGate.classList.add('hidden');
   document.body.classList.remove('gate-open');
   elements.memberView.classList.remove('hidden');
   elements.memberTreeChip.classList.add('hidden');
+  const installProxy = document.querySelector('[data-proxy="installAppButton"]');
+  if (installProxy) installProxy.hidden = document.getElementById('installAppButton')?.hidden ?? true;
+  dash.forest = null;
+  setView(location.hash.slice(1) || 'home', { push: false });
   loadActivities();
 };
 
@@ -176,24 +180,33 @@ const treeStageOf = (count) => {
   const progress = next ? (count - cur.min) / (next.min - cur.min) : 1;
   return { index, ...cur, next, remain: next ? next.min - count : 0, progress };
 };
-// 단계별 그림(직접 그린 단순 도형). 단계가 오를수록 줄기 · 잎 · 열매가 늘어난다
+// 단계별 그림(직접 그린 단순 도형): 흙 · 잔디 위에서 씨앗 → 새싹 → … → 열매 나무로 자란다
+const TREE_COLORS = { leaf: '#7DB867', leafDark: '#5E9E4F', leafLight: '#A6D18C', trunk: '#8B6646', soil: '#A97C55', grass: '#D7E9C8', fruit: '#E0574F' };
 const treeSvg = (index) => {
-  const leaf = 'fill="var(--green-700)"';
-  const dark = 'fill="var(--green-900)"';
-  const trunk = 'fill="#8a6a4a"';
-  const ground = '<ellipse cx="60" cy="104" rx="46" ry="9" fill="var(--green-200)"/><path d="M38 104c6-8 38-8 44 0z" fill="#b89a74"/>';
+  const c = TREE_COLORS;
+  const ground = `<ellipse cx="60" cy="106" rx="44" ry="7" fill="${c.grass}"/><path d="M40 106c4-7 36-7 40 0z" fill="${c.soil}"/>`;
+  const canopy = (blobs) => blobs.map(([x, y, r, tone]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${tone === 'd' ? c.leafDark : tone === 'l' ? c.leafLight : c.leaf}"/>`).join('');
+  const trunk = (top, w = 6) => `<path d="M${60 - w / 2} 104 L${60 - w / 3} ${top} h${(w / 3) * 2} L${60 + w / 2} 104z" fill="${c.trunk}"/>`;
+  const branches = (y) => `<path d="M60 ${y + 14}l-11-9M60 ${y + 9}l10-8" stroke="${c.trunk}" stroke-width="3.2" stroke-linecap="round"/>`;
+  const leafPair = (y, size) => `<path d="M60 ${y}c-${size} 0-${size * 1.5}-${size * .6}-${size * 1.7}-${size * 1.4} ${size * .9}-${size * .4} ${size * 1.5} ${size * .4} ${size * 1.7} ${size * 1.4}z" fill="${c.leaf}"/><path d="M60 ${y}c${size} 0 ${size * 1.5}-${size * .6} ${size * 1.7}-${size * 1.4}-${size * .9}-${size * .4}-${size * 1.5} ${size * .4}-${size * 1.7} ${size * 1.4}z" fill="${c.leafDark}"/>`;
   const parts = [
-    '<ellipse cx="60" cy="97" rx="7" ry="5" fill="#8a6a4a"/><path d="M60 93c1-3 3-4 5-4" stroke="var(--green-700)" stroke-width="2" fill="none" stroke-linecap="round"/>',
-    '<path d="M60 100V84" stroke="var(--green-700)" stroke-width="3" stroke-linecap="round"/><ellipse cx="53" cy="83" rx="7" ry="4" transform="rotate(-25 53 83)" ' + leaf + '/><ellipse cx="67" cy="81" rx="7" ry="4" transform="rotate(25 67 81)" ' + leaf + '/>',
-    '<path d="M60 100V68" stroke="var(--green-700)" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="51" cy="86" rx="9" ry="5" transform="rotate(-25 51 86)" ' + leaf + '/><ellipse cx="69" cy="80" rx="9" ry="5" transform="rotate(25 69 80)" ' + leaf + '/><ellipse cx="52" cy="70" rx="8" ry="4.5" transform="rotate(-30 52 70)" ' + dark + '/><ellipse cx="67" cy="66" rx="8" ry="4.5" transform="rotate(30 67 66)" ' + dark + '/>',
-    '<rect x="57" y="62" width="6" height="40" rx="3" ' + trunk + '/><circle cx="60" cy="54" r="18" ' + leaf + '/><circle cx="50" cy="60" r="10" ' + dark + '/><circle cx="71" cy="58" r="9" ' + dark + '/>',
-    '<path d="M55 103l2-38h6l2 38z" ' + trunk + '/><path d="M60 78l-12-10M61 74l11-9" stroke="#8a6a4a" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="44" r="26" ' + leaf + '/><circle cx="42" cy="56" r="14" ' + dark + '/><circle cx="79" cy="54" r="14" ' + dark + '/><circle cx="60" cy="30" r="14" ' + dark + '/>',
-    '<path d="M54 103l3-44h6l3 44z" ' + trunk + '/><path d="M60 78l-16-12M61 72l15-11" stroke="#8a6a4a" stroke-width="3.5" stroke-linecap="round"/><circle cx="60" cy="40" r="30" ' + leaf + '/><circle cx="36" cy="54" r="17" ' + dark + '/><circle cx="85" cy="52" r="17" ' + dark + '/><circle cx="48" cy="24" r="15" ' + dark + '/><circle cx="74" cy="22" r="15" ' + leaf + '/>',
-    '<path d="M54 103l3-44h6l3 44z" ' + trunk + '/><path d="M60 78l-16-12M61 72l15-11" stroke="#8a6a4a" stroke-width="3.5" stroke-linecap="round"/><circle cx="60" cy="40" r="30" ' + leaf + '/><circle cx="36" cy="54" r="17" ' + dark + '/><circle cx="85" cy="52" r="17" ' + dark + '/><circle cx="48" cy="24" r="15" ' + dark + '/><circle cx="74" cy="22" r="15" ' + leaf + '/>'
-      + [[44, 40], [70, 34], [58, 56], [82, 46], [36, 58], [60, 22]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.5" fill="var(--red)"/>`).join('')
+    `<ellipse cx="60" cy="99" rx="8" ry="5.5" fill="#7A5638"/><path d="M60 94c1.5-3.5 4-4.5 6-4.4" stroke="${c.leafDark}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
+    `<path d="M60 102V86" stroke="${c.leafDark}" stroke-width="3" stroke-linecap="round"/>${leafPair(86, 9)}`,
+    `<path d="M60 102V72" stroke="${c.leafDark}" stroke-width="3.2" stroke-linecap="round"/>${leafPair(90, 8)}${leafPair(73, 10)}`,
+    `${trunk(66, 6)}${canopy([[60, 56, 17], [49, 62, 10, 'd'], [71, 61, 10, 'd'], [60, 47, 10, 'l']])}`,
+    `${trunk(58, 8)}${branches(64)}${canopy([[60, 46, 22], [43, 56, 14, 'd'], [77, 55, 14, 'd'], [52, 34, 12, 'l'], [69, 35, 12]])}`,
+    `${trunk(56, 10)}${branches(62)}${canopy([[60, 42, 27], [37, 54, 17, 'd'], [83, 53, 17, 'd'], [47, 27, 15, 'l'], [74, 26, 15], [60, 60, 15, 'd']])}`,
+    `${trunk(56, 10)}${branches(62)}${canopy([[60, 42, 27], [37, 54, 17, 'd'], [83, 53, 17, 'd'], [47, 27, 15, 'l'], [74, 26, 15], [60, 60, 15, 'd']])}`
+      + [[44, 40], [70, 32], [58, 54], [82, 48], [36, 58], [60, 24], [50, 66], [74, 62]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.2" fill="${c.fruit}"/><circle cx="${x - 1.3}" cy="${y - 1.4}" r="1.2" fill="#fff" opacity=".55"/>`).join('')
   ];
   return `<svg viewBox="0 0 120 116" role="img" aria-hidden="true">${ground}${parts[Math.min(index, parts.length - 1)]}</svg>`;
 };
+// 배경 풍경(언덕 + 나무): 머리말 · 왼쪽 메뉴 아래 장식
+const sceneSvg = (w = 320, h = 140) => {
+  const t = (x, y, s, tone) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-2.5" y="-4" width="5" height="22" rx="2" fill="#B9A58C"/><circle cx="0" cy="-14" r="13" fill="${tone}"/><circle cx="-8" cy="-6" r="9" fill="${tone}"/><circle cx="8" cy="-6" r="9" fill="${tone}"/></g>`;
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMaxYMax meet"><ellipse cx="${w * .62}" cy="${h + 30}" rx="${w * .55}" ry="80" fill="#E3EEDB"/><ellipse cx="${w * .2}" cy="${h + 40}" rx="${w * .45}" ry="70" fill="#EDF4E7"/>${t(w * .72, h - 36, 1.6, '#B8D6A6')}${t(w * .84, h - 30, 1.25, '#C9E0B9')}${t(w * .6, h - 26, 1.05, '#D3E6C5')}${t(w * .93, h - 22, .9, '#D9EACD')}<ellipse cx="${w * .3}" cy="${h * .28}" rx="18" ry="8" fill="#EEF2EC"/><ellipse cx="${w * .36}" cy="${h * .24}" rx="12" ry="7" fill="#EEF2EC"/></svg>`;
+};
+
 const renderTree = (count) => {
   const t = treeStageOf(count);
   elements.myTree.innerHTML = `
@@ -209,22 +222,52 @@ const renderTree = (count) => {
   elements.memberTreeChip.textContent = `${t.name} · ${count}회`;
   elements.memberTreeChip.classList.remove('hidden');
 };
-// ---------- 대시보드: 내 나무 · 내 활동 ----------
-const dash = { items: [], tab: 'APPLIED', byActivity: new Map(), loaded: false };
-const dashTreeEl = document.getElementById('dashTree');
-const dashMyList = document.getElementById('dashMyList');
-const dashMyTabs = document.getElementById('dashMyTabs');
-const renderDashTree = (count) => {
-  if (!dashTreeEl) return;
-  const t = treeStageOf(count);
-  const name = readMemberSession()?.name || '';
-  document.getElementById('dashTreeTitle').textContent = `${name}님의 나무`;
-  dashTreeEl.innerHTML = `
-    <div class="dash-tree-art">${treeSvg(t.index)}</div>
-    <p class="dash-tree-stage"><b>${escapeHtml(t.name)}</b><span>참여 ${count}회</span></p>
-    <p class="dash-tree-next">${t.next ? `${escapeHtml(t.next.name)}까지 <b>${t.remain}회</b> 남았어요` : '가장 큰 나무까지 자랐어요'}</p>
-    <div class="dash-tree-bar" role="progressbar" aria-label="다음 단계까지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(t.progress * 100)}"><i style="width:${Math.max(4, Math.round(t.progress * 100))}%"></i></div>`;
+// ---------- 부원 화면: 홈 · 활동 신청 · 나의 활동 · 나무숲 ----------
+const dash = { items: [], tab: 'APPLIED', byActivity: new Map(), count: 0, forest: null, forestTab: 'rank', homeType: 'ALL' };
+const $ = (id) => document.getElementById(id);
+const VIEWS = ['home', 'apply', 'my', 'forest'];
+const stageRange = (i) => { const cur = TREE_STAGES[i]; const next = TREE_STAGES[i + 1]; if (!next) return `${cur.min}회~`; return next.min - 1 === cur.min ? `${cur.min}회` : `${cur.min}~${next.min - 1}회`; };
+
+// 메뉴 열고 닫기(폰)
+const setMenu = (open) => {
+  $('appSide')?.classList.toggle('open', open);
+  $('appScrim').hidden = !open;
+  $('appMenuButton')?.setAttribute('aria-expanded', String(open));
 };
+const setView = (view, { push = true } = {}) => {
+  if (!VIEWS.includes(view)) view = 'home';
+  document.querySelectorAll('[data-panel]').forEach((el) => el.classList.toggle('hidden', el.dataset.panel !== view));
+  $('appNav')?.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view || (view === 'forest' && b.dataset.view === 'home')));
+  setMenu(false);
+  if (push && location.hash !== `#${view}`) history.pushState(null, '', view === 'home' ? location.pathname : `#${view}`);
+  if (view === 'forest') loadForest();
+  window.scrollTo({ top: 0 });
+};
+window.addEventListener('popstate', () => { if (!elements.memberView.classList.contains('hidden')) setView(location.hash.slice(1) || 'home', { push: false }); });
+
+const treeSummaryHtml = (count, { big = false } = {}) => {
+  const t = treeStageOf(count);
+  const pct = Math.max(4, Math.round(t.progress * 100));
+  return `<div class="ts ${big ? 'ts-big' : ''}">
+    <div class="ts-art">${treeSvg(t.index)}</div>
+    <div class="ts-text">
+      <span class="ts-pill">${escapeHtml(t.name)} · ${t.index + 1}단계</span>
+      ${big ? `<p class="ts-count">누적 참여 <b>${count}회</b></p>` : ''}
+      <div class="ts-bar" role="progressbar" aria-label="다음 단계까지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+      <p class="ts-next">${t.next ? `${big ? `${escapeHtml(t.next.name)}까지` : '다음 단계까지'} <b>${t.remain}회</b>` : '가장 큰 나무까지 자랐어요'}</p>
+    </div>
+  </div>`;
+};
+const renderTrees = (count) => {
+  const name = readMemberSession()?.name || '';
+  $('homeTree').innerHTML = treeSummaryHtml(count);
+  $('dashTree').innerHTML = `<h2 class="tree-card-title">${escapeHtml(name)}님의 나무</h2>${treeSummaryHtml(count, { big: true })}`;
+};
+const renderStageGuides = () => {
+  const html = TREE_STAGES.map((st, i) => `<li><span class="sg-art">${treeSvg(i)}</span><b>${escapeHtml(st.name)}</b><small>${stageRange(i)}</small></li>`).join('');
+  document.querySelectorAll('[data-stage-guide]').forEach((el) => { el.innerHTML = html; });
+};
+
 const MY_CHIP = { UPCOMING: ['신청 완료', 'ok'], WAITLISTED: ['대기', 'wait'], PARTICIPATED: ['참여', 'done'] };
 const shortDate = (date) => {
   const [y, m, d] = String(date).split('-').map(Number);
@@ -232,16 +275,16 @@ const shortDate = (date) => {
   return `${m}.${d} (${day})`;
 };
 const renderDashMy = () => {
-  if (!dashMyList) return;
-  dashMyTabs?.querySelectorAll('[data-my-tab]').forEach((b) => { const on = b.dataset.myTab === dash.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
+  const list$ = $('dashMyList');
+  $('dashMyTabs')?.querySelectorAll('[data-my-tab]').forEach((b) => { const on = b.dataset.myTab === dash.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
   const list = dash.tab === 'APPLIED'
     ? dash.items.filter((i) => i.state === 'UPCOMING' || i.state === 'WAITLISTED').sort((a, b) => `${a.activityDate}${a.startTime}`.localeCompare(`${b.activityDate}${b.startTime}`))
     : dash.items.filter((i) => i.state === 'PARTICIPATED');
   if (!list.length) {
-    dashMyList.innerHTML = `<li class="dash-empty">${dash.tab === 'APPLIED' ? '아직 신청한 활동이 없어요. 마음에 드는 활동을 골라 신청해 보세요.' : '참여를 마친 활동이 여기에 쌓여요. 첫 참여를 기다리고 있어요.'}</li>`;
+    list$.innerHTML = `<li class="view-empty">${dash.tab === 'APPLIED' ? '아직 신청한 활동이 없어요. [활동 신청]에서 마음에 드는 활동을 골라 보세요.' : '참여를 마친 활동이 여기에 쌓여요. 첫 참여를 기다리고 있어요.'}</li>`;
     return;
   }
-  dashMyList.innerHTML = list.map((i) => {
+  list$.innerHTML = list.map((i) => {
     const [label, tone] = MY_CHIP[i.state] || ['확인 중', ''];
     return `<li><span class="mm-name">${escapeHtml(i.name)}</span><span class="mm-date">${escapeHtml(shortDate(i.activityDate))}</span><span class="mm-chip ${tone}">${label}</span></li>`;
   }).join('');
@@ -252,16 +295,55 @@ const loadMyDashboard = async () => {
     const data = await memberRequest('/me/activities');
     dash.items = data.items || [];
     dash.byActivity = new Map(dash.items.map((i) => [i.activityId, i]));
-    dash.loaded = true;
-    const count = data.summary?.participated || 0;
-    renderDashTree(count);
-    renderTree(count);
+    dash.count = data.summary?.participated || 0;
+    renderTrees(dash.count);
+    renderTree(dash.count);
     renderDashMy();
   } catch {
-    dash.loaded = false;
-    if (dashTreeEl) dashTreeEl.innerHTML = '<p class="dash-empty">나무를 불러오지 못했어요. 새로고침해 주세요.</p>';
-    if (dashMyList) dashMyList.innerHTML = '<li class="dash-empty">내 활동을 불러오지 못했어요.</li>';
+    $('homeTree').innerHTML = '<p class="view-empty">나무를 불러오지 못했어요.</p>';
+    $('dashMyList').innerHTML = '<li class="view-empty">내 활동을 불러오지 못했어요.</li>';
   }
+};
+
+// 나무숲: 랭킹(상위 3 시상대 + 나머지 표) · 전체 나무숲 · 성장 단계
+const crownSvg = '<svg class="crown" viewBox="0 0 40 24" aria-hidden="true"><path d="M4 20 2 5l10 8 8-11 8 11 10-8-2 15z" fill="#F2C14E"/><rect x="4" y="19" width="32" height="4" rx="1.5" fill="#E2AC2F"/></svg>';
+const renderForest = () => {
+  const rows = dash.forest || [];
+  const status = $('forestStatus');
+  $('forestTabs').querySelectorAll('[data-forest-tab]').forEach((b) => { const on = b.dataset.forestTab === dash.forestTab; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
+  document.querySelectorAll('[data-forest-panel]').forEach((el) => el.classList.toggle('hidden', el.dataset.forestPanel !== dash.forestTab));
+  if (dash.forestTab === 'stages') { status.classList.add('hidden'); return; }
+  if (!rows.length) { status.textContent = '아직 명단에 부원이 없어요.'; status.classList.remove('hidden'); return; }
+  status.classList.add('hidden');
+  const meTag = (r) => (r.me ? '<span class="me-tag">나</span>' : '');
+  const top = rows.slice(0, 3);
+  const order = [top[1], top[0], top[2]].filter(Boolean);
+  $('forestPodium').innerHTML = order.map((r) => {
+    const place = r === top[0] ? 1 : r === top[1] ? 2 : 3;
+    return `<div class="pod pod-${place} ${r.me ? 'is-me' : ''}">
+      <div class="pod-tree">${place === 1 ? crownSvg : ''}${treeSvg(treeStageOf(r.count).index)}<span class="pod-rank">${r.rank}</span></div>
+      <div class="pod-base"><b>${escapeHtml(r.name)}${meTag(r)}</b><span>${r.count}회</span></div>
+    </div>`;
+  }).join('');
+  const rest = rows.slice(3);
+  $('forestTable').innerHTML = rest.length ? rest.map((r) => {
+    const t = treeStageOf(r.count);
+    return `<tr class="${r.me ? 'is-me' : ''}"><td class="rk">${r.rank}</td><td>${escapeHtml(r.name)}${meTag(r)}</td><td><span class="rt-stage"><span class="rt-art">${treeSvg(t.index)}</span>${escapeHtml(t.name)}</span></td><td class="rc">${r.count}회</td></tr>`;
+  }).join('') : '<tr><td colspan="4" class="view-empty">4위부터는 아직 없어요.</td></tr>';
+  $('forestGrid').innerHTML = [...rows].sort((a, b) => a.name.localeCompare(b.name, 'ko-KR')).map((r) => {
+    const t = treeStageOf(r.count);
+    return `<li class="${r.me ? 'is-me' : ''}"><span class="fg-art">${treeSvg(t.index)}</span><b>${escapeHtml(r.name)}${meTag(r)}</b><small>${escapeHtml(t.name)} · ${r.count}회</small></li>`;
+  }).join('');
+};
+const loadForest = async () => {
+  renderForest();
+  try {
+    const data = await memberRequest('/forest');
+    dash.forest = data.members || [];
+  } catch (error) {
+    if (!dash.forest) { $('forestStatus').textContent = error.message; $('forestStatus').classList.remove('hidden'); return; }
+  }
+  renderForest();
 };
 
 // 첫 화면 이름 옆 작은 표시(조용히 불러오고, 실패해도 아무것도 안 띄움)
@@ -458,50 +540,64 @@ const getRoleAvailability = (activity) => {
 const activityThumb = (type) => {
   const bucket = typeLabel(type) === '버킷';
   const art = bucket
-    ? '<circle cx="34" cy="30" r="9"/><path d="M22 52c2-9 7-13 12-13s10 4 12 13"/><circle cx="58" cy="26" r="6"/><path d="M50 44c1-6 4-9 8-9s7 3 8 9"/>'
-    : '<path d="M40 54c-9-6-16-12-16-20a8 8 0 0 1 16-3 8 8 0 0 1 16 3c0 8-7 14-16 20z"/>';
-  return `<div class="act-thumb ${bucket ? 'bucket' : ''}" aria-hidden="true"><svg viewBox="0 0 80 64">${art}</svg><span>${escapeHtml(typeLabel(type))}</span></div>`;
+    ? '<circle cx="31" cy="27" r="8"/><path d="M20 49c2-8 6-12 11-12s9 4 11 12"/><circle cx="52" cy="24" r="6"/><path d="M45 41c1-6 4-9 7-9s6 3 7 9"/><path d="M60 14l3 3 3-3"/>'
+    : '<path d="M40 52c-9-6-16-12-16-20a8 8 0 0 1 16-3 8 8 0 0 1 16 3c0 8-7 14-16 20z"/><path d="M14 56h52"/>';
+  return `<div class="act-thumb ${bucket ? 'bucket' : ''}" aria-hidden="true"><svg viewBox="0 0 80 64">${art}</svg></div>`;
 };
 // 이 활동에 대한 내 신청(내 활동 데이터 기준). 신청 완료 · 대기면 버튼이 취소로 바뀐다
 const myApplicationFor = (activityId) => {
   const mine = dash.byActivity.get(activityId);
   return mine && (mine.state === 'UPCOMING' || mine.state === 'WAITLISTED') ? mine : null;
 };
-const renderActivities = () => {
-  const filtered = state.activities.filter((activity) => state.selectedType === 'ALL' || typeLabel(activity.type) === typeLabel(state.selectedType));
-  elements.activityStatus.classList.toggle('hidden', filtered.length > 0);
-  if (!filtered.length) {
-    elements.activityStatus.textContent = state.selectedType === 'ALL' ? '지금 공개된 활동이 없어요. 새 활동이 열리면 여기에 보여요.' : `지금 공개된 ${typeLabel(state.selectedType)} 활동이 없어요.`;
-    elements.activityList.innerHTML = '';
-    return;
+const todayKst = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+const upcomingActivities = (type) => state.activities
+  .filter((a) => a.activityDate >= todayKst())
+  .filter((a) => type === 'ALL' || typeLabel(a.type) === typeLabel(type))
+  .sort((a, b) => `${a.activityDate}${a.startTime}`.localeCompare(`${b.activityDate}${b.startTime}`));
+const ICON_CAL = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4"/></svg>';
+const ICON_PIN = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17.5s5.5-5 5.5-9.2a5.5 5.5 0 0 0-11 0c0 4.2 5.5 9.2 5.5 9.2z"/><circle cx="10" cy="8.3" r="2"/></svg>';
+const ICON_PPL = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="7" r="3"/><path d="M2.5 16c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6M13.5 4.6a3 3 0 0 1 0 5.4M15.5 11.8c1.1.6 1.8 2 2 4.2"/></svg>';
+const activityCardHtml = (activity) => {
+  const availability = getRoleAvailability(activity);
+  const left = Math.max(0, (availability.capacity || 0) - (availability.count || 0));
+  const mine = myApplicationFor(activity.activityId);
+  const notOpenYet = availability.openAt && Date.now() < availability.openAt.getTime();
+  const seats = notOpenYet
+    ? `${escapeHtml(formatDateTime(availability.openAt))} 신청 시작`
+    : left > 0 ? `모집 ${availability.capacity}명 · 잔여 <b>${left}</b>자리` : availability.available ? `모집 ${availability.capacity}명 · 대기 신청 가능` : `모집 ${availability.capacity}명 · 마감`;
+  let action;
+  if (mine) {
+    const waiting = mine.state === 'WAITLISTED';
+    action = `<span class="act-mine ${waiting ? 'wait' : ''}">${waiting ? '대기 중' : '신청 완료'}${mine.role === 'REPORTER' ? ' · 기자단' : ''}</span>
+      <button class="act-btn ghost" type="button" data-cancel="${escapeHtml(activity.activityId)}" data-cancel-role="${escapeHtml(mine.role || 'MEMBER')}">${waiting ? '대기 취소' : '신청 취소'}</button>`;
+  } else {
+    const label = availability.action === '신청하기' ? '활동 신청하기' : availability.action;
+    action = `<button class="act-btn" type="button" data-apply="${escapeHtml(activity.activityId)}" ${availability.available ? '' : 'disabled'}>${escapeHtml(label)}</button>`;
   }
-
-  elements.activityList.innerHTML = filtered.map((activity) => {
-    const availability = getRoleAvailability(activity);
-    const left = Math.max(0, (availability.capacity || 0) - (availability.count || 0));
-    const mine = myApplicationFor(activity.activityId);
-    const notOpenYet = availability.openAt && Date.now() < availability.openAt.getTime();
-    const seats = notOpenYet
-      ? `${escapeHtml(formatDateTime(availability.openAt))} 신청 시작`
-      : left > 0 ? `잔여 <b>${left}</b>자리` : availability.available ? '정원이 찼어요 · 대기 신청 가능' : '정원이 찼어요';
-    let action;
-    if (mine) {
-      const waiting = mine.state === 'WAITLISTED';
-      action = `<span class="act-mine ${waiting ? 'wait' : ''}">${waiting ? '대기 중' : '신청 완료'}${mine.role === 'REPORTER' ? ' · 기자단' : ''}</span>
-        <button class="act-btn ghost" type="button" data-cancel="${escapeHtml(activity.activityId)}" data-cancel-role="${escapeHtml(mine.role || 'MEMBER')}">${waiting ? '대기 취소' : '신청 취소'}</button>`;
-    } else {
-      action = `<button class="act-btn" type="button" data-apply="${escapeHtml(activity.activityId)}" ${availability.available ? '' : 'disabled'}>${escapeHtml(availability.action)}</button>`;
-    }
-    return `<li class="act-row">
-      ${activityThumb(activity.type)}
-      <div class="act-info">
-        <h3>${escapeHtml(activity.name)}</h3>
-        <p class="act-meta"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4"/></svg><span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))} · ${escapeHtml(activity.place || '장소 추후 공지')}</span></p>
-        <p class="act-meta"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="7" r="3"/><path d="M2.5 16c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6M13.5 4.6a3 3 0 0 1 0 5.4M15.5 11.8c1.1.6 1.8 2 2 4.2"/></svg><span>${seats}</span><button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button></p>
-      </div>
-      <div class="act-action">${action}</div>
-    </li>`;
-  }).join('');
+  const type = typeLabel(activity.type);
+  return `<li class="act-card">
+    ${activityThumb(activity.type)}
+    <div class="act-info">
+      <div class="act-top"><span class="act-type ${type === '버킷' ? 'bucket' : ''}">${escapeHtml(type)}활동</span><button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button></div>
+      <h3>${escapeHtml(activity.name)}</h3>
+      <p class="act-meta">${ICON_CAL}<span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))}</span></p>
+      <p class="act-meta">${ICON_PIN}<span>${escapeHtml(activity.place || '장소 추후 공지')}</span></p>
+      <p class="act-meta">${ICON_PPL}<span>${seats}</span></p>
+    </div>
+    <div class="act-action ${mine ? 'has-mine' : ''}">${action}</div>
+  </li>`;
+};
+const renderActivities = () => {
+  const list = upcomingActivities(state.selectedType);
+  elements.activityStatus.classList.toggle('hidden', list.length > 0);
+  elements.activityStatus.textContent = state.selectedType === 'ALL' ? '지금 모집 중인 활동이 없어요. 새 활동이 열리면 여기에 보여요.' : `지금 모집 중인 ${typeLabel(state.selectedType)} 활동이 없어요.`;
+  elements.activityList.innerHTML = list.map(activityCardHtml).join('');
+  // 홈: 가까운 3개만
+  const home = upcomingActivities(dash.homeType).slice(0, 3);
+  const homeStatus = $('homeActivityStatus');
+  homeStatus.classList.toggle('hidden', home.length > 0);
+  homeStatus.textContent = '지금 모집 중인 활동이 없어요.';
+  $('homeActivityList').innerHTML = home.map(activityCardHtml).join('');
 };
 
 const loadActivities = async () => {
@@ -514,7 +610,10 @@ const loadActivities = async () => {
     renderActivities();
   } catch (error) {
     elements.activityList.innerHTML = '';
+    $('homeActivityList').innerHTML = '';
     elements.activityStatus.textContent = `${error.message} 잠시 후 다시 시도해 주세요.`;
+    $('homeActivityStatus').textContent = elements.activityStatus.textContent;
+    $('homeActivityStatus').classList.remove('hidden');
   }
 };
 
@@ -622,14 +721,14 @@ const showAdminDashboard = async () => {
 };
 
 const openAdminView = async () => {
-  elements.memberView.classList.add('hidden'); elements.memberGate.classList.add('hidden'); document.body.classList.remove('gate-open'); elements.adminView.classList.remove('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' });
+  elements.memberView.classList.add('hidden'); elements.memberGate.classList.add('hidden'); document.body.classList.remove('gate-open', 'member-app'); elements.adminView.classList.remove('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' });
   if (readAdminSession()) { try { await showAdminDashboard(); return; } catch { /* adminRequest가 로그인 화면으로 돌린다 */ return; } }
   showAdminLogin();
 };
 
 const closeAdminView = () => {
   elements.adminView.classList.add('hidden');
-  if (readMemberSession()) { elements.memberGate.classList.add('hidden'); elements.memberView.classList.remove('hidden'); }
+  if (readMemberSession()) { elements.memberGate.classList.add('hidden'); elements.memberView.classList.remove('hidden'); document.body.classList.add('member-app'); }
   else showMemberGate();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
@@ -1267,7 +1366,7 @@ const switchAdminTab = (tab) => {
 
 elements.roleFilters.addEventListener('click', (event) => { const role = event.target.closest('[data-role]')?.dataset.role; if (role) { state.selectedRole = role; setActiveFilter(elements.roleFilters, role, 'role'); renderActivities(); } });
 elements.typeFilters.addEventListener('click', (event) => { const type = event.target.closest('[data-type]')?.dataset.type; if (type) { state.selectedType = type; setActiveFilter(elements.typeFilters, type, 'type'); renderActivities(); } });
-elements.activityList.addEventListener('click', (event) => {
+const onActivityClick = (event) => {
   const applyId = event.target.closest('[data-apply]')?.dataset.apply;
   const rosterId = event.target.closest('[data-roster]')?.dataset.roster;
   const cancelBtn = event.target.closest('[data-cancel]');
@@ -1279,7 +1378,25 @@ elements.activityList.addEventListener('click', (event) => {
   if (applyId) openApplication(applyId);
   if (rosterId) openRoster(rosterId);
   if (cancelId) openCancellation(cancelId);
+};
+elements.activityList.addEventListener('click', onActivityClick);
+$('homeActivityList').addEventListener('click', onActivityClick);
+$('homeTypeFilters').addEventListener('click', (event) => { const t = event.target.closest('[data-type]')?.dataset.type; if (t) { dash.homeType = t; setActiveFilter($('homeTypeFilters'), t, 'type'); renderActivities(); } });
+elements.memberView.addEventListener('click', (event) => {
+  const go = event.target.closest('[data-go]')?.dataset.go;
+  const nav = event.target.closest('[data-view]')?.dataset.view;
+  const proxy = event.target.closest('[data-proxy]')?.dataset.proxy;
+  if (go || nav) setView(go || nav);
+  if (proxy) { setMenu(false); document.getElementById(proxy)?.click(); }
 });
+$('appMenuButton').addEventListener('click', () => setMenu(!$('appSide').classList.contains('open')));
+$('appScrim').addEventListener('click', () => setMenu(false));
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && $('appSide').classList.contains('open')) setMenu(false); });
+$('forestTabs').addEventListener('click', (event) => { const t = event.target.closest('[data-forest-tab]')?.dataset.forestTab; if (t) { dash.forestTab = t; renderForest(); } });
+$('heroArt').innerHTML = sceneSvg(360, 150);
+$('sideTrees').innerHTML = sceneSvg(240, 150);
+$('homeForestArt').innerHTML = [5, 6, 4].map((i) => `<span>${treeSvg(i)}</span>`).join('');
+renderStageGuides();
 elements.adminActivitiesList.addEventListener('click', (event) => {
   const editId = event.target.closest('[data-edit-activity]')?.dataset.editActivity;
   const cancelId = event.target.closest('[data-cancel-activity]')?.dataset.cancelActivity;
@@ -1374,9 +1491,9 @@ elements.memberPhoneForm.addEventListener('submit', submitMemberPhone);
 elements.memberPhone.addEventListener('input', onPhoneInput);
 document.getElementById('gateAdminButton')?.addEventListener('click', () => elements.adminOpenButton.click());
 elements.myActivitiesButton.addEventListener('click', openMyActivities);
-dashMyTabs?.addEventListener('click', (event) => { const t = event.target.closest('[data-my-tab]')?.dataset.myTab; if (t) { dash.tab = t; renderDashMy(); } });
+$('dashMyTabs').addEventListener('click', (event) => { const t = event.target.closest('[data-my-tab]')?.dataset.myTab; if (t) { dash.tab = t; renderDashMy(); } });
 elements.myActivitiesFilters.addEventListener('click', (event) => { const f = event.target.closest('[data-my-filter]')?.dataset.myFilter; if (f) { myState.filter = f; renderMyActivities(); } });
-elements.memberLogoutButton.addEventListener('click', () => { clearMemberToken(); state.activities = []; elements.activityList.innerHTML = ''; showMemberGate(); showToast('로그아웃했어요.'); });
+elements.memberLogoutButton.addEventListener('click', () => { clearMemberToken(); state.activities = []; elements.activityList.innerHTML = ''; $('homeActivityList').innerHTML = ''; dash.items = []; dash.byActivity = new Map(); dash.forest = null; history.replaceState(null, '', location.pathname); showMemberGate(); showToast('로그아웃했어요.'); });
 elements.membersUploadToggle.addEventListener('click', () => { elements.membersUploadForm.classList.toggle('hidden'); if (!elements.membersUploadForm.classList.contains('hidden')) elements.membersText.focus(); });
 elements.membersUploadCancel.addEventListener('click', () => elements.membersUploadForm.classList.add('hidden'));
 elements.membersText.addEventListener('input', renderMembersPreview);

@@ -515,6 +515,39 @@ Resources:
         Project: VolunteerClub
         Environment: !Ref EnvName
 
+  # Members' forest: participation ranking (names + counts only), cached 1 min per Lambda
+  ForestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: forest.lambdaHandler
+      Description: Member forest ranking (names and participation counts only)
+      Timeout: 15
+      MemorySize: 256
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+          MEMBERS_TABLE: !Ref MembersTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:Scan]
+              Resource:
+                - !GetAtt ApplicationsTable.Arn
+                - !GetAtt MembersTable.Arn
+                - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+      Events:
+        Forest:
+          Type: Api
+          Properties:
+            Path: /forest
+            Method: get
+            Auth:
+              Authorizer: MemberAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
   # TEST ONLY: fills demo activities + my applications. No API route; invoked by seed-demo.ps1. Remove before moving to live.
   DemoSeedFunction:
     Type: AWS::Serverless::Function
@@ -537,7 +570,7 @@ Resources:
                 - !GetAtt ApplicationsTable.Arn
                 - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
             - Effect: Allow
-              Action: [dynamodb:GetItem]
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
               Resource: !GetAtt MembersTable.Arn
             - Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:PutItem]

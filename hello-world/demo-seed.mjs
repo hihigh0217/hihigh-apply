@@ -20,7 +20,8 @@ export const DEMO_ACTIVITIES = [
   { n: 6, offset: 4, name: '[테스트] 무료 급식 봉사', type: 'VOLUNTEER', place: '서울역 급식소', time: '11:00', mine: { status: 'CONFIRMED' } },
   { n: 7, offset: 11, name: '[테스트] 버킷 · 방탈출', type: 'BUCKET', place: '강남 방탈출 카페', time: '19:00', mine: null }
 ];
-const FRIENDS = ['테스트친구A', '테스트친구B', '테스트친구C'];
+// 나무숲 랭킹이 비어 보이지 않게 가짜 친구 5명(가짜 번호 010-0000-09xx)도 명단에 넣는다
+const FRIENDS = ['테스트친구A', '테스트친구B', '테스트친구C', '테스트친구D', '테스트친구E'].map((name, i) => ({ name, phone: `0100000090${i + 1}` }));
 
 const applicationItem = ({ activityId, name, password, memberId, status, attendanceStatus, createdAt }) => {
   const normalizedName = normalizeMemberName(name).toLocaleLowerCase('ko-KR');
@@ -42,13 +43,13 @@ const applicationItem = ({ activityId, name, password, memberId, status, attenda
   };
 };
 
-export const buildDemoItems = ({ memberId, memberName, secret, now = Date.now() }) => {
+export const buildDemoItems = ({ memberId, memberName, secret, friends = FRIENDS.map((f) => ({ ...f, memberId: undefined, secret: '0000' })), now = Date.now() }) => {
   const activities = []; const applications = [];
   for (const a of DEMO_ACTIVITIES) {
     const date = kstDate(now + a.offset * DAY);
     const activityId = `ACT-${date.replaceAll('-', '')}-DEMO${a.n}`;
     const createdAt = new Date(now + (a.offset - 7) * DAY).toISOString();
-    const friendCount = (a.n % FRIENDS.length) + 1;
+    const friendCount = ((a.n * 3) % friends.length) + 1;
     const myConfirmed = a.mine?.status === 'CONFIRMED' ? 1 : 0;
     activities.push({
       activityId, name: a.name, type: a.type, activityDate: date, startTime: a.time, place: a.place,
@@ -58,8 +59,8 @@ export const buildDemoItems = ({ memberId, memberName, secret, now = Date.now() 
       confirmedCount: friendCount + myConfirmed, reporterCount: 0, memberWaitlistCount: 0, reporterWaitlistCount: 0,
       activityStatus: 'ACTIVE', createdAt, createdBy: 'demo-seed', updatedAt: createdAt, updatedBy: 'demo-seed', seededDemo: true
     });
-    FRIENDS.slice(0, friendCount).forEach((friend) => applications.push(applicationItem({
-      activityId, name: friend, password: '0000', status: 'CONFIRMED', attendanceStatus: a.offset < 0 ? 'ATTENDED' : undefined, createdAt
+    friends.slice(0, friendCount).forEach((friend) => applications.push(applicationItem({
+      activityId, name: friend.name, password: friend.secret, memberId: friend.memberId, status: 'CONFIRMED', attendanceStatus: a.offset < 0 ? 'ATTENDED' : undefined, createdAt
     })));
     if (a.mine) {
       applications.push(applicationItem({ activityId, name: memberName, password: secret, memberId, createdAt, ...a.mine }));
@@ -91,7 +92,13 @@ export const createHandler = (
   const memberId = memberIdFor(phone, key);
   const member = await memberStore.get(memberId);
   if (!member) return { ok: false, message: '그 전화번호가 명단에 없어요. 임원진 화면 [명단]에서 먼저 올려 주세요.' };
-  const { activities, applications } = buildDemoItems({ memberId, memberName: member.name, secret: memberSecretFor(memberId, key) });
+  const friends = [];
+  for (const f of FRIENDS) {
+    const id = memberIdFor(f.phone, key);
+    await memberStore.addIfMissing({ memberId: id, name: f.name, normalizedName: f.name.toLocaleLowerCase('ko-KR'), phoneLast4: f.phone.slice(-4), loginVersion: 1, createdAt: new Date().toISOString(), createdBy: 'demo-seed' });
+    friends.push({ ...f, memberId: id, secret: memberSecretFor(id, key) });
+  }
+  const { activities, applications } = buildDemoItems({ memberId, memberName: member.name, secret: memberSecretFor(memberId, key), friends });
   await batchPut(client, activitiesTable, activities);
   await batchPut(client, applicationsTable, applications);
   return { ok: true, member: member.name, activities: activities.length, applications: applications.length };
