@@ -1,5 +1,6 @@
-// 로그인 화면 왼쪽: 새싹이 자라 가지가 뻗고 → 하이하이 손 로고가 되는 애니메이션 (SVG, 한 주기 약 9.6초)
-// - 화면 밖이거나 탭이 숨겨지면 멈춤, '동작 줄이기'면 완성된 손을 정지 화면으로
+// 로그인 화면 왼쪽: 귀여운 새싹 → 작은 연두빛으로 모임 → 하이하이 손 로고 '뿅' → 한 번 인사 (SVG, 한 주기 약 9.2초)
+// - 새싹과 손을 억지로 변형하지 않고, 빛이 모이는 짧은 순간으로 이어 준다
+// - 화면 밖이거나 탭이 숨겨지면 멈춤, '동작 줄이기'면 완성된 손 정지 화면
 // - 크기는 고정(viewBox)이라 애니메이션이 패널 · 폼 위치를 움직이지 않음
 import { HAND_PATH, HAND_VIEWBOX } from './hand-path.js';
 
@@ -7,43 +8,17 @@ const NS = 'http://www.w3.org/2000/svg';
 const LOGO = '#285445';
 const LEAF = '#7DB867';
 const LEAF_DARK = '#5E9E4F';
-const STEM = '#5E9E4F';
-const CYCLE = 9.6; // 초
-
-// 손 안쪽을 지나는 가지(손목 → 다섯 손가락) 중심선. 점을 이어 부드러운 곡선으로 만든다
-const STEM_PTS = [[172, 400], [171, 372], [169, 342], [166, 316]];
-const BRANCHES = [
-  { pts: [[166, 316], [132, 306], [100, 286], [60, 240], [24, 193]], start: 2.15, dur: 1.35, width: 82, fat: 34 }, // 엄지
-  { pts: [[166, 314], [122, 286], [84, 206], [59, 104], [50, 50]], start: 1.95, dur: 1.75, width: 62, fat: 32 }, // 검지
-  { pts: [[166, 314], [137, 290], [129, 200], [124, 100], [121, 18]], start: 1.8, dur: 1.9, width: 66, fat: 40 }, // 중지
-  { pts: [[166, 314], [170, 252], [181, 150], [193, 36]], start: 1.9, dur: 1.8, width: 62, fat: 34 }, // 약지
-  { pts: [[166, 316], [205, 300], [225, 250], [244, 150], [252, 70]], start: 2.05, dur: 1.7, width: 66, fat: 32 } // 새끼
-];
-
-// Catmull-Rom → 베지어
-const smoothPath = (pts) => {
-  let d = `M${pts[0][0]} ${pts[0][1]}`;
-  for (let i = 0; i < pts.length - 1; i += 1) {
-    const p0 = pts[i - 1] || pts[i]; const p1 = pts[i]; const p2 = pts[i + 1]; const p3 = pts[i + 2] || p2;
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0]} ${p2[1]}`;
-  }
-  return d;
-};
+const GLOW = '#D9F49A';
+const CYCLE = 9.2; // 초
 
 const clamp = (v) => Math.max(0, Math.min(1, v));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
 const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
 const easeOut = (x) => 1 - (1 - x) ** 3;
-// 자라는 속도에 완급: 빠르게 올라오다 잠깐 숨 고르고 다시 뻗음
-const growEase = (x) => easeOut(x) * 0.86 + Math.sin(x * Math.PI) ** 2 * 0.0 + (x > 0.55 ? easeInOut((x - 0.55) / 0.45) * 0.14 : 0);
+const easeIn = (x) => x * x * x;
+// 살짝 넘쳤다 돌아오는 부드러운 탄성(과하지 않게)
+const softBack = (x) => { const c = 1.25; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
 const mix = (a, b, k) => a + (b - a) * k;
-const hexMix = (h1, h2, k) => {
-  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const [a, b] = [p(h1), p(h2)];
-  return `rgb(${a.map((v, i) => Math.round(mix(v, b[i], k))).join(',')})`;
-};
 const el = (name, attrs = {}, parent) => {
   const n = document.createElementNS(NS, name);
   Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
@@ -52,88 +27,96 @@ const el = (name, attrs = {}, parent) => {
 };
 
 export const initGateSprout = (host) => {
-  if (!host) return;
+  if (!host) return undefined;
   const { w, h } = HAND_VIEWBOX;
+  // 새싹 · 빛 · 손 로고가 모두 같은 중심(손 로고의 가운데)에 맞춰진다
+  const cx = w / 2; const cy = h / 2;
   const svg = el('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': 'HI-HIGH 손 로고', class: 'sprout-svg', overflow: 'visible' });
   const uid = `gs${Math.random().toString(36).slice(2, 7)}`;
   const defs = el('defs', {}, svg);
-  const mask = el('mask', { id: `${uid}m`, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: w, height: h }, defs);
-  el('rect', { x: 0, y: 0, width: w, height: h, fill: 'black' }, mask);
-  const maskStem = el('path', { d: smoothPath(STEM_PTS), stroke: 'white', 'stroke-linecap': 'round', fill: 'none' }, mask);
-  const maskBranches = BRANCHES.map((b) => el('path', { d: smoothPath(b.pts), stroke: 'white', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none' }, mask));
-  const maskPalm = el('circle', { cx: 160, cy: 312, r: 0, fill: 'white' }, mask);
-  const maskAll = el('rect', { x: 0, y: 0, width: w, height: h, fill: 'white', opacity: 0 }, mask);
+  const orbGrad = el('radialGradient', { id: `${uid}o` }, defs);
+  el('stop', { offset: '0%', 'stop-color': '#FFFFFF', 'stop-opacity': 1 }, orbGrad);
+  el('stop', { offset: '45%', 'stop-color': GLOW, 'stop-opacity': 1 }, orbGrad);
+  el('stop', { offset: '100%', 'stop-color': GLOW, 'stop-opacity': 0 }, orbGrad);
+  const haloGrad = el('radialGradient', { id: `${uid}h` }, defs);
+  el('stop', { offset: '0%', 'stop-color': GLOW, 'stop-opacity': 0.75 }, haloGrad);
+  el('stop', { offset: '60%', 'stop-color': GLOW, 'stop-opacity': 0.3 }, haloGrad);
+  el('stop', { offset: '100%', 'stop-color': GLOW, 'stop-opacity': 0 }, haloGrad);
 
-  // 굵어진 줄기 끝이 바닥 아래로 둥글게 삐져나오지 않게 손 아래쪽 경계에서 자른다
-  const clip = el('clipPath', { id: `${uid}c` }, defs);
-  el('rect', { x: -60, y: -60, width: w + 120, height: h + 60 }, clip);
-  const root = el('g', { class: 'sprout-root' }, svg);
-  const hand = el('path', { d: HAND_PATH, fill: LOGO, 'fill-rule': 'evenodd', mask: `url(#${uid}m)` }, root);
-  const lines = el('g', { 'clip-path': `url(#${uid}c)` }, root);
-  const stem = el('path', { d: smoothPath(STEM_PTS), stroke: STEM, 'stroke-width': 7, 'stroke-linecap': 'round', fill: 'none' }, lines);
-  const branches = BRANCHES.map((b) => el('path', { d: smoothPath(b.pts), stroke: STEM, 'stroke-width': 6, 'stroke-linecap': 'round', fill: 'none' }, lines));
-  // 새싹 잎 두 장(기존 새싹 그림과 같은 모양 · 색)
-  const leaves = el('g', {}, root);
-  const leafL = el('path', { d: 'M0 0c-16 0-26-10-30-24 15-7 27 6 30 24z', fill: LEAF }, leaves);
-  const leafR = el('path', { d: 'M0 0c16 0 26-10 30-24-15-7-27 6-30 24z', fill: LEAF_DARK }, leaves);
+  // 1) 새싹: 짧은 줄기 + 둥글고 통통한 잎 두 장 (기존 새싹 그림의 색)
+  const sprout = el('g', {}, svg);
+  const stemTop = { x: cx, y: cy + 4 };
+  const stem = el('path', { d: `M${cx} ${cy + 44} C${cx + 1} ${cy + 30} ${cx - 1} ${cy + 16} ${stemTop.x} ${stemTop.y}`, stroke: LEAF_DARK, 'stroke-width': 5, 'stroke-linecap': 'round', fill: 'none' }, sprout);
+  const leaves = el('g', { transform: `translate(${stemTop.x} ${stemTop.y})` }, sprout);
+  const leafPath = 'M0 0C-3-13-17-24-31-19C-35-7-20 3 0 0Z';
+  const leafL = el('path', { d: leafPath, fill: LEAF }, leaves);
+  const leafR = el('path', { d: leafPath, fill: LEAF_DARK, transform: 'scale(-1 1)' }, leaves);
+  const leafRWrap = el('g', {}, leaves); leafRWrap.appendChild(leafR);
+  // 흙 한 줌(새싹이 서 있는 자리)
+  const soil = el('ellipse', { cx, cy: cy + 45, rx: 16, ry: 4.5, fill: '#B98A62' }, sprout);
+  svg.insertBefore(soil, sprout); // 새싹 뒤에
+
+  // 2) 빛: 가운데로 모이는 작은 연두빛 + 퍼지는 원형 광채
+  const halo = el('circle', { cx, cy, r: 0, fill: `url(#${uid}h)` }, svg);
+  const orb = el('circle', { cx, cy, r: 0, fill: `url(#${uid}o)` }, svg);
+
+  // 3) 손 로고(원본 외곽선 그대로)
+  const handG = el('g', {}, svg);
+  el('path', { d: HAND_PATH, fill: LOGO, 'fill-rule': 'evenodd' }, handG);
 
   host.replaceChildren(svg);
-
-  const lens = { stem: stem.getTotalLength(), branches: branches.map((b) => b.getTotalLength()) };
-  stem.style.strokeDasharray = lens.stem;
-  maskStem.style.strokeDasharray = lens.stem;
-  branches.forEach((b, i) => { b.style.strokeDasharray = lens.branches[i]; maskBranches[i].style.strokeDasharray = lens.branches[i]; });
+  const stemLen = stem.getTotalLength();
+  stem.style.strokeDasharray = stemLen;
 
   const render = (t) => {
-    // 0 ~ 1.6초: 작은 줄기가 올라오고 잎이 펼쳐짐(새싹) → 1.6 ~ 2.0초: 줄기가 위로
-    const appear = seg(t, 0, 0.5);
-    const stemK = growEase(seg(t, 0.15, 2.0));
-    stem.style.strokeDashoffset = lens.stem * (1 - stemK);
-    // 잎: 줄기 끝을 따라가며 펼쳐졌다가(0.6~1.5) 가지가 뻗을 때 작아지며 사라짐(2.3~3.0)
-    const tip = stem.getPointAtLength(Math.max(0.1, lens.stem * Math.min(stemK, 0.42)));
-    const open = easeOut(seg(t, 0.6, 1.5));
-    const away = easeInOut(seg(t, 2.3, 3.0));
-    const leafScale = (0.2 + 0.8 * open) * (1 - 0.75 * away) * 0.95;
-    leaves.setAttribute('transform', `translate(${tip.x} ${tip.y}) scale(${leafScale.toFixed(3)})`);
-    leafL.setAttribute('transform', `rotate(${mix(40, 0, open)})`);
-    leafR.setAttribute('transform', `rotate(${mix(-40, 0, open)})`);
-    leaves.style.opacity = Math.min(appear, 1 - away);
+    // ── 새싹 (0 ~ 2.6초)
+    const rise = easeInOut(seg(t, 0.1, 0.9));
+    stem.style.strokeDashoffset = stemLen * (1 - rise);
+    const open = softBack(seg(t, 0.65, 1.45)); // 잎이 펼쳐짐
+    const fold = easeInOut(seg(t, 2.55, 3.05)); // 잎이 가운데로 오므라듦
+    const leafAngle = mix(55, 0, Math.min(open, 1.08)) + fold * 38;
+    const leafScale = clamp(seg(t, 0.6, 0.95)) * mix(1, 0.85, fold);
+    leafL.setAttribute('transform', `rotate(${leafAngle.toFixed(2)}) scale(${leafScale.toFixed(3)})`);
+    leafRWrap.setAttribute('transform', `rotate(${(-leafAngle).toFixed(2)}) scale(${leafScale.toFixed(3)})`);
+    // 살짝 커지면서 좌우로 아주 작게 흔들림(1.5 ~ 2.6초)
+    const grow = easeInOut(seg(t, 1.45, 2.2));
+    const swayK = seg(t, 1.5, 2.6);
+    const sway = Math.sin(swayK * Math.PI * 2) * 3.2 * Math.sin(swayK * Math.PI);
+    // 작아지며 빛으로 모임(2.7 ~ 3.15초)
+    const shrink = easeIn(seg(t, 2.7, 3.15));
+    const SPROUT = 1.75; // 손 로고 크기에 어울리게 새싹을 키움
+    const sScale = SPROUT * mix(1, 1.12, grow) * (1 - shrink);
+    const pivotY = cy + 44;
+    sprout.setAttribute('transform', `translate(${cx} ${pivotY + (cy - pivotY) * shrink}) rotate(${sway.toFixed(2)}) scale(${Math.max(sScale, 0.001).toFixed(3)}) translate(${-cx} ${-pivotY})`);
+    sprout.style.opacity = t < 0.12 ? 0 : 1 - seg(t, 3.0, 3.15);
+    soil.style.opacity = clamp(seg(t, 0.0, 0.4)) * (1 - easeInOut(seg(t, 2.6, 3.0)));
+    soil.setAttribute('rx', (16 * (0.6 + 0.4 * seg(t, 0, 0.4))).toFixed(2));
 
-    // 1.8 ~ 4.0초: 가지가 갈라져 다섯 손가락 쪽으로 뻗음(조금씩 시간차)
-    const ks = BRANCHES.map((b) => growEase(seg(t, b.start, b.start + b.dur)));
-    branches.forEach((p, i) => { p.style.strokeDashoffset = lens.branches[i] * (1 - ks[i]); });
-    // 줄기 색: 새싹 초록 → 로고 짙은 초록
-    const deepen = easeInOut(seg(t, 2.6, 4.2));
-    const stroke = hexMix(STEM, LOGO, deepen);
-    stem.style.stroke = stroke; branches.forEach((p) => { p.style.stroke = stroke; });
-    // 3.9 ~ 4.8초: 가지가 둥글게 굵어지며 손가락 · 손목 모양이 됨
-    const fat = easeInOut(seg(t, 3.9, 4.8));
-    stem.style.strokeWidth = mix(mix(7, 9, deepen) + 2, 70, fat);
-    branches.forEach((p, i) => { p.style.strokeWidth = mix(mix(7, 9, deepen), BRANCHES[i].fat, fat); });
+    // ── 빛 (2.75 ~ 3.6초): 작은 연두빛 → 부드러운 원형 광채
+    const gather = easeOut(seg(t, 2.75, 3.15));
+    const orbFade = easeInOut(seg(t, 3.25, 3.6));
+    orb.setAttribute('r', (24 * gather * (1 + 0.3 * orbFade)).toFixed(2));
+    orb.style.opacity = gather * (1 - orbFade);
+    const spread = easeOut(seg(t, 3.15, 3.6));
+    halo.setAttribute('r', (mix(18, 150, spread)).toFixed(1));
+    halo.style.opacity = spread > 0 ? (1 - spread) * 0.9 : 0;
 
-    // 4.0 ~ 5.4초: 가지가 굵어지며 손가락 · 손목 모양으로 정리(손 로고가 가지에서부터 드러남), 가지 선은 사라짐
-    const g = easeInOut(seg(t, 4.3, 5.2));
-    maskStem.style.strokeDashoffset = lens.stem * (1 - stemK);
-    maskStem.style.strokeWidth = 4 + g * 150;
-    maskBranches.forEach((p, i) => { p.style.strokeDashoffset = lens.branches[i] * (1 - ks[i]); p.style.strokeWidth = 4 + g * BRANCHES[i].width; });
-    maskPalm.setAttribute('r', (g * 70).toFixed(1));
-    maskAll.setAttribute('opacity', easeInOut(seg(t, 4.9, 5.3)).toFixed(3));
-    hand.style.opacity = seg(t, 4.3, 4.6);
-    // 4.75 ~ 5.4초: 굵은 가지가 걷히면서 손 로고의 안쪽 모양(빈 곳)이 드러남
-    const linesOut = easeInOut(seg(t, 4.75, 5.4));
-    stem.style.opacity = 1 - linesOut; branches.forEach((p) => { p.style.opacity = 1 - linesOut; });
-
-    // 5.4 ~ 5.85초: '뿅' 살짝 커졌다 제자리(짧고 부드러운 탄성)
-    const pop = seg(t, 5.4, 5.85);
-    const s = 1 + Math.sin(pop * Math.PI) * 0.06 * (1 - pop * 0.4);
-    // 5.85 ~ 8.85초: 3초 유지 → 8.85 ~ 9.6초: 은은하게 사라짐
-    const fade = easeInOut(seg(t, 8.85, 9.5));
-    root.setAttribute('transform', `translate(${w / 2} ${h}) scale(${s.toFixed(4)}) translate(${-w / 2} ${-h})`);
-    root.style.opacity = (1 - fade) * (t < 0.5 ? appear : 1);
+    // ── 손 로고 (3.2초 ~): 나타나며 '뿅'(약 7% 커졌다가 돌아옴)
+    const appear = easeOut(seg(t, 3.2, 3.5));
+    const popUp = easeOut(seg(t, 3.2, 3.55));
+    const settle = easeInOut(seg(t, 3.55, 3.95));
+    const hScale = mix(0.55, 1.07, popUp) - 0.07 * settle;
+    // 한 번 인사: 손목 아래를 축으로 살짝 기울었다 돌아옴(4.2 ~ 5.0초)
+    const wave = seg(t, 4.2, 5.0);
+    const tilt = -7 * Math.sin(wave * Math.PI) * (wave < 1 ? 1 : 0);
+    // 3초 유지 → 7.6 ~ 8.3초 은은하게 사라짐 → 쉼
+    const out = easeInOut(seg(t, 7.6, 8.3));
+    handG.setAttribute('transform', `translate(${cx} ${cy}) scale(${hScale.toFixed(4)}) translate(${-cx} ${-cy}) rotate(${tilt.toFixed(2)} ${cx} ${h})`);
+    handG.style.opacity = appear * (1 - out);
   };
 
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let raf = 0; let startAt = 0; let elapsed = 0; let visible = true; let onScreen = true; let frozen = false;
+  let raf = 0; let startAt = 0; let elapsed = 0; let visible = document.visibilityState !== 'hidden'; let onScreen = true; let frozen = false;
   const frame = (now) => {
     if (!startAt) startAt = now - elapsed * 1000;
     elapsed = ((now - startAt) / 1000) % CYCLE;
@@ -143,13 +126,13 @@ export const initGateSprout = (host) => {
   const stop = () => { cancelAnimationFrame(raf); raf = 0; startAt = 0; };
   const sync = () => {
     if (frozen) return;
-    if (reduce.matches) { stop(); render(7); return; } // 완성된 손 정지 화면
+    if (reduce.matches) { stop(); render(6); return; } // 완성된 손 로고만 정지 화면
     if (visible && onScreen) { if (!raf) raf = requestAnimationFrame(frame); } else stop();
   };
   document.addEventListener('visibilitychange', () => { visible = document.visibilityState === 'visible'; sync(); });
   if ('IntersectionObserver' in window) new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; sync(); }).observe(host);
   reduce.addEventListener?.('change', sync);
-  render(reduce.matches ? 7 : 0);
+  render(reduce.matches ? 6 : 0);
   sync();
   // 시험용: 특정 시점 그림 보기
   return { renderAt: (t) => { frozen = true; stop(); render(t); } };
