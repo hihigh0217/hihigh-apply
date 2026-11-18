@@ -388,46 +388,50 @@ footer { width: 100%; margin: 72px auto 0; padding: 28px max(24px, calc((100% - 
 body.gate-open { background: #FAF8F1; }
 body.gate-open .site-header, body.gate-open #app > footer { display: none; }
 body.gate-open main { width: 100%; max-width: none; margin: 0; }
+.member-gate { font-family: 'Pretendard Variable', Pretendard, 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif; }
 .member-gate { --gate-ivory: #FAF8F1; --gate-mint: #E9F1DD; --gate-ink: #173E2E; --gate-sub: #5E6F63; --gate-btn: #1D4F3B; }
 .gate-split { display: grid; grid-template-columns: 3fr 2fr; min-height: calc(100svh - 30px); }
 .gate-left { position: relative; display: grid; place-items: center; overflow: hidden; background: linear-gradient(160deg, #EBF6E3 0%, #E6F4DC 55%, #E2F0D6 100%); }
 .gate-brand { position: absolute; top: 40px; left: 48px; display: flex; align-items: center; gap: 12px; }
 .gate-brand-hand { display: block; height: 47px; width: auto; }
-.gate-brand .gate-word { display: block; height: 30px; width: auto; }
+.gate-brand .gate-word { display: block; font-family: Fredoka, 'Trebuchet MS', sans-serif; font-size: 40px; font-weight: 600; letter-spacing: -.025em; line-height: 1; white-space: nowrap; color: #1E5A41; background: linear-gradient(90deg, #155238, #2F7D4E 55%, #6FA43A); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .gate-scene { width: min(62%, 560px); aspect-ratio: 1120 / 660; }
 .gate-scene svg { display: block; width: 100%; height: 100%; }
 .gate-right { position: relative; display: flex; align-items: center; justify-content: center; padding: 48px 40px 72px; background: var(--gate-ivory); }
 .gate-panel { width: min(100%, 400px); display: flex; flex-direction: column; }
-.gate-eyebrow { margin: 0 0 10px; color: #3E7154; font-size: 13px; font-weight: 800; letter-spacing: .22em; text-align: center; }
-.member-gate h2 { margin: 0 0 40px; color: var(--gate-ink); font-size: 32px; font-weight: 800; letter-spacing: -.02em; text-align: center; word-break: keep-all; }
+.gate-eyebrow { margin: 0 0 10px; color: #3E7154; font-size: 13px; font-weight: 600; letter-spacing: .2em; text-align: center; }
+.member-gate h2 { margin: 0 0 40px; color: var(--gate-ink); font-size: 32px; font-weight: 700; letter-spacing: -.01em; line-height: 1.3; text-align: center; word-break: keep-all; }
 #memberPhoneForm { width: 100%; }
-#memberPhoneForm label { display: block; margin: 0 0 10px; color: var(--gate-ink); font-size: 15px; font-weight: 700; }
+#memberPhoneForm label { display: block; margin: 0 0 10px; color: var(--gate-ink); font-size: 15px; font-weight: 600; letter-spacing: 0; }
 .phone-field { display: flex; align-items: center; min-height: 56px; overflow: hidden; border: 1px solid #C9D6C3; border-radius: 12px; background: #fff; transition: border-color .15s, box-shadow .15s; }
 .phone-field:focus-within { border-color: #3E7154; box-shadow: 0 0 0 4px rgba(62, 113, 84, .13); }
-.phone-prefix { display: flex; align-items: center; align-self: stretch; padding: 0 18px 0 20px; border-right: 1px solid #D5DED0; color: var(--gate-ink); font-size: 19px; font-weight: 800; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
-.phone-field input { flex: 1; min-width: 0; height: 54px; margin: 0; padding: 0 16px; border: 0; outline: 0; border-radius: 0; box-shadow: none !important; background: transparent; color: var(--gate-ink); font-size: 19px; font-weight: 700; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.phone-prefix { display: flex; align-items: center; align-self: stretch; padding: 0 18px 0 20px; border-right: 1px solid #D5DED0; color: var(--gate-ink); font-size: 18px; font-weight: 600; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.phone-field input { flex: 1; min-width: 0; height: 54px; margin: 0; padding: 0 16px; border: 0; outline: 0; border-radius: 0; box-shadow: none !important; background: transparent; color: var(--gate-ink); font-size: 18px; font-weight: 500; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
 .phone-field input::placeholder { color: #9AA59C; font-weight: 500; letter-spacing: 0; }
-.phone-help { display: block; margin: 10px 0 28px; color: var(--gate-sub); font-size: 13px; line-height: 1.5; word-break: keep-all; }
-.gate-submit { width: 100%; min-height: 54px; border: 0; border-radius: 12px; background: var(--gate-btn); color: #fff; font-size: 17px; font-weight: 800; box-shadow: 0 6px 16px rgba(29, 79, 59, .16); transition: background .15s, transform .12s; }
+.phone-help { display: block; margin: 10px 0 28px; color: var(--gate-sub); font-size: 13px; font-weight: 400; line-height: 1.5; word-break: keep-all; }
+.gate-submit { width: 100%; min-height: 54px; border: 0; border-radius: 12px; background: var(--gate-btn); color: #fff; font-size: 17px; font-weight: 600; letter-spacing: .01em; box-shadow: 0 6px 16px rgba(29, 79, 59, .16); transition: background .15s, transform .12s; }
 .gate-submit:hover:not(:disabled) { background: #163F2F; }
 .gate-submit:active:not(:disabled) { transform: translateY(1px); }
 .gate-submit:disabled { opacity: .75; cursor: progress; }
 #memberPhoneForm .form-message { margin: 12px 0 0; font-size: 13px; text-align: center; line-height: 1.5; word-break: keep-all; }
 #memberPhoneForm .form-message:empty { display: none; }
-.gate-keep { margin: 16px 0 0; color: var(--gate-sub); font-size: 13px; text-align: center; }
-.gate-admin { align-self: center; margin-top: 36px; padding: 6px 8px; border: 0; background: none; color: var(--gate-ink); font-size: 15px; font-weight: 600; }
-.gate-admin:hover { text-decoration: underline; text-underline-offset: 4px; }
+.gate-keep { margin: 16px 0 0; color: var(--gate-sub); font-size: 13px; font-weight: 400; text-align: center; }
+/* 운영진 로그인: 연한 세이지 알약형 보조 버튼(메인 로그인보다 덜 눈에 띄게). 마우스를 올리면 배경만 조금 진해짐 */
+.gate-admin { align-self: center; margin-top: 32px; min-height: 38px; padding: 8px 18px; border: 0; border-radius: 999px; background: #E9F0E2; color: #2F5741; font-size: 14.5px; font-weight: 500; letter-spacing: 0; box-shadow: none; transition: background-color .2s ease; }
+.gate-admin:hover { background: #DCE7D3; }
+.gate-admin:active { background: #D2DFC8; }
 .gate-contact { position: absolute; right: 36px; bottom: 28px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .gate-contact-button { padding: 4px 2px; border: 0; background: none; color: #3B4A40; font-size: 13px; font-weight: 600; }
 .gate-contact-button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .gate-contact-note { margin: 0; padding: 8px 12px; border: 1px solid #DCE4D6; border-radius: 10px; background: #fff; color: var(--gate-sub); font-size: 12.5px; white-space: nowrap; }
-.gate-admin:focus-visible, .gate-contact-button:focus-visible { outline: 2px solid #3E7154; outline-offset: 2px; border-radius: 6px; }
+.gate-admin:focus-visible { outline: 2px solid #3E7154; outline-offset: 2px; }
+.gate-contact-button:focus-visible { outline: 2px solid #3E7154; outline-offset: 2px; border-radius: 6px; }
 @media (max-width: 860px) {
   .gate-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: calc(100svh - 30px); }
   .gate-left { display: block; padding: 20px 24px 0; }
   .gate-brand { position: static; gap: 8px; }
   .gate-brand-hand { height: 34px; }
-  .gate-brand .gate-word { height: 22px; }
+  .gate-brand .gate-word { font-size: 29px; }
   .gate-scene { width: min(82%, 300px); margin: 6px auto 4px; aspect-ratio: 1120 / 660; }
   .gate-right { display: block; padding: 28px 24px 24px; }
   .gate-panel { width: 100%; max-width: 420px; margin: 0 auto; }
