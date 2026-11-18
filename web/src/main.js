@@ -1544,5 +1544,5 @@ if ('serviceWorker' in navigator) {
 
 // 신청 시작 전 푸시 알림 (web/src/addon/): [알림 받기] 버튼, 임원진 [알림 설정], 삼성 인터넷 → 크롬 안내
 // 이 화면의 자리(.member-bar · 임원진 메뉴)와 로그인 토큰을 그대로 쓴다. 아래 두 줄을 빼면 기능 전체가 꺼진다.
-window.hihighAddonHost = { config: { apiBase: config.apiBaseUrl } };
+window.hihighAddonHost = { config: { apiBase: config.apiBaseUrl }, memberBar: '#pushSlot' };
 import('./addon/addon.js').catch((error) => console.warn('Addon setup failed', error));

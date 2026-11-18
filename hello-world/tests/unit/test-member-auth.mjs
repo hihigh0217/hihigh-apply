@@ -118,3 +118,23 @@ test('실제 저장소: 틀린 횟수는 설정 표에 부원용 열쇠로 따�
   await store.getFailures('9.9.9.9'); await store.addFailure('9.9.9.9');
   assert.deepEqual(calls, ['member:9.9.9.9', 'member:9.9.9.9']);
 });
+
+test('명단에서 빼기 · 로그인 끊기 → 그 사람 기기의 알림 등록도 지움', async () => {
+  const store = memoryStore(); const removed = [];
+  const h = createHandler(store, () => Date.now(), async (id) => { removed.push(id); return 1; });
+  await h(ev('POST', '/admin/members', { rows: [{ name: '김성현', phone: '01012345678' }] }, asAdmin));
+  const id = memberIdFor('01012345678', KEY);
+  await h(ev('POST', '/admin/members/{memberId}/logout', {}, { ...asAdmin, pathParameters: { memberId: id } }));
+  await h(ev('DELETE', '/admin/members/{memberId}', {}, { ...asAdmin, pathParameters: { memberId: id } }));
+  assert.deepEqual(removed, [id, id]);
+});
+
+test('알림 정리 함수: 그 부원의 등록만 지움', async () => {
+  const { removePushFor } = await import('../../member-auth.mjs');
+  const items = [{ pk: 'PUSHSUB', sk: 'a', id: 'a', memberId: 'm1' }, { pk: 'PUSHSUB', sk: 'b', id: 'b', memberId: 'm2' }, { pk: 'PUSHSUB', sk: 'c', id: 'c', memberId: 'm1' }];
+  const deleted = [];
+  const client = { send: async (cmd) => { if (cmd.constructor.name === 'QueryCommand') return { Items: items }; deleted.push(cmd.input.Key.sk); return {}; } };
+  assert.equal(await removePushFor(client, 'addon')('m1'), 2);
+  assert.deepEqual(deleted.sort(), ['a', 'c']);
+  assert.equal(await removePushFor(client, undefined)('m1'), 0);
+});

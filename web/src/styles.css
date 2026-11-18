@@ -394,7 +394,7 @@ body.gate-open .site-header { display: none; }
 .gate-glow { position: absolute; width: 58%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .45) 40%, transparent 70%); animation: gate-breathe 4.2s ease-in-out infinite; }
 .gate-hand { position: relative; width: min(38%, 190px); aspect-ratio: 270.6 / 400; }
 .gate-hand svg, .gate-hand img { display: block; width: 100%; height: 100%; overflow: visible; }
-.gate-floor { position: absolute; bottom: 17%; width: 30%; height: 16px; border-radius: 50%; background: radial-gradient(closest-side, rgba(36, 92, 69, .18), transparent); filter: blur(3px); }
+.gate-floor { display: none; }
 .gate-caption { position: absolute; left: 0; right: 0; bottom: 26px; margin: 0; display: grid; gap: 4px; justify-items: center; color: var(--green-950); }
 .gate-caption b { font-size: 13px; letter-spacing: .32em; }
 .gate-caption span { color: var(--green-800); font-size: 13px; opacity: .8; }
@@ -427,7 +427,6 @@ body.gate-open .site-header { display: none; }
   .gate-card { grid-template-columns: minmax(0, 1fr); min-height: 0; border-radius: 22px; }
   .gate-art { height: 250px; padding-bottom: 58px; }
   .gate-hand { width: 92px; }
-  .gate-floor { bottom: 64px; width: 90px; }
   .gate-caption { bottom: 14px; }
   .gate-form { padding: 26px 22px 28px; }
   .gate-form h2 { margin-top: 10px; font-size: 26px; }
@@ -684,3 +683,8 @@ body.member-app main { width: 100%; max-width: none; }
   .rt-art svg { width: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { .ts-bar i, .app-side, .home-card { transition: none; } }
+
+/* 신청 시작 전 알림 버튼 자리(위쪽 오른편, 비어 있으면 자리 없음) */
+.push-slot { display: flex; justify-content: flex-end; gap: 8px; margin: 2px 0 0; }
+.push-slot:empty { display: none; }
+.push-slot + .addon-note { margin: 10px 0 14px; }

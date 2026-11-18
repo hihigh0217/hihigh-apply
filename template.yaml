@@ -189,8 +189,6 @@ Resources:
           Properties:
             Path: /push/subscriptions
             Method: delete
-            Auth:
-              Authorizer: MemberAuthorizer
         AdminAddonConfig:
           Type: Api
           Properties:
@@ -481,8 +479,12 @@ Resources:
         Variables:
           MEMBERS_TABLE: !Ref MembersTable
           ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
+          ADDON_TABLE: !Ref AddonTable
       Policies:
         - Statement:
+            - Effect: Allow
+              Action: [dynamodb:Query, dynamodb:DeleteItem]
+              Resource: !GetAtt AddonTable.Arn
             - Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Scan]
               Resource: !GetAtt MembersTable.Arn

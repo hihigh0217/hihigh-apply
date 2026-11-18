@@ -13,6 +13,7 @@ import {
   DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, ScanCommand, UpdateCommand
 } from '@aws-sdk/lib-dynamodb';
 import { createStore as createSettingsStore } from './admin-auth.mjs';
+import { createStore as createAddonStore } from './addon-api.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -175,8 +176,17 @@ const issueMemberToken = (member, key, now = Date.now()) => {
   return { token: signMemberToken({ id: member.memberId, n: member.name, lv: member.loginVersion || 1, exp }, key), name: member.name };
 };
 
+// 명단에서 빼거나 로그인을 끊으면 그 사람 기기의 '신청 시작 전 알림' 등록도 지운다(알림이 계속 가지 않게)
+export const removePushFor = (client = dynamo, table = process.env.ADDON_TABLE) => async (memberId) => {
+  if (!table) return 0;
+  const addonStore = createAddonStore(client, table);
+  const mine = (await addonStore.listSubscriptions()).filter((sub) => sub.memberId === memberId);
+  await Promise.all(mine.map((sub) => addonStore.deleteSubscription(sub.id)));
+  return mine.length;
+};
+
 // ---------- API ----------
-export const createHandler = (store = createMemberStore(), clock = () => Date.now()) => async (event) => {
+export const createHandler = (store = createMemberStore(), clock = () => Date.now(), removePush = removePushFor()) => async (event) => {
   const body = parseBody(event);
   if (!body) return jsonResponse(400, { message: '요청 형식이 올바르지 않아요.' });
   const route = `${event.httpMethod} ${event.resource}`;
@@ -241,14 +251,16 @@ export const createHandler = (store = createMemberStore(), clock = () => Date.no
 
     if (route === 'DELETE /admin/members/{memberId}') {
       await store.remove(memberId);
-      console.log(JSON.stringify({ event: 'member_removed', by: adminName, memberId }));
+      const pushRemoved = await removePush(memberId).catch((error) => { console.warn('push cleanup failed', error?.name); return 0; });
+      console.log(JSON.stringify({ event: 'member_removed', by: adminName, memberId, pushRemoved }));
       return jsonResponse(200, { message: '명단에서 뺐어요.' });
     }
 
     if (route === 'POST /admin/members/{memberId}/logout') {
       const updated = await store.forceLogout(memberId);
       if (!updated) return jsonResponse(404, { message: '명단에 없는 부원이에요.' });
-      console.log(JSON.stringify({ event: 'member_force_logout', by: adminName, memberId }));
+      const pushRemoved = await removePush(memberId).catch((error) => { console.warn('push cleanup failed', error?.name); return 0; });
+      console.log(JSON.stringify({ event: 'member_force_logout', by: adminName, memberId, pushRemoved }));
       return jsonResponse(200, { message: `${updated.name}님 기기의 로그인을 모두 끊었어요.` });
     }
 

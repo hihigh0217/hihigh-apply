@@ -170,10 +170,8 @@ export const createAddonApi = ({
       if ((await store.listSubscriptions()).length >= MAX_SUBSCRIPTIONS) throw new AddonError(503, '알림 등록이 가득 찼어요. 임원진에게 알려 주세요.');
       return addon.subscribe({ id: auth.memberId, name: auth.memberName }, parseBody(event));
     },
-    'DELETE /push/subscriptions': async (event, auth) => {
-      if (!auth?.memberId) throw new AddonError(401, '로그인이 필요해요.');
-      return addon.unsubscribe(parseBody(event));
-    },
+    // 로그아웃 직후(토큰이 지워진 뒤)에도 오므로 로그인 없이 받는다. 등록 주소 · 기기 번호를 아는 그 기기만 지울 수 있다
+    'DELETE /push/subscriptions': async (event) => addon.unsubscribe(parseBody(event)),
     'PUT /admin/addon/config': (event, auth) => {
       if (!auth?.adminName) throw new AddonError(401, '관리자 로그인이 필요합니다.');
       return addon.putConfig(parseBody(event));

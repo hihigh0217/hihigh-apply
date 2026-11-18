@@ -18,6 +18,7 @@ const base = new URL(".", import.meta.url); // 이 파일이 놓인 폴더(/addo
 const host = {
   memberToken: () => read(MEMBER_TOKEN), // 부원 토큰(Authorization 머리글). 로그인이 없는 사이트는 null
   adminToken: () => read(ADMIN_TOKEN),
+  memberBar: ".member-bar", // [알림 받기] 버튼이 들어갈 자리
   adminMenu: "#adminDashboard .admin-menu",
   adminContent: "#adminDashboard .admin-content",
   adminPanels: ADMIN_PANELS,
@@ -327,13 +328,14 @@ function showDiagnostics(box) {
 
 async function setupPush() {
   if (!state.vapidPublicKey) return; // 알림 서버 키가 없으면 버튼을 보이지 않는다
-  const bar = document.querySelector(".member-bar");
+  const bar = document.querySelector(host.memberBar);
   if (!bar) return;
   if (!pushSupported() && !isIos && !isInApp) return; // 지원하지 않는 브라우저
 
   push.button = el("button", { class: "secondary-button small addon-push-button", type: "button", id: "addonPushButton", text: "알림 받기" });
   push.note = el("p", { class: "addon-note", role: "status", hidden: true });
-  bar.insertBefore(push.button, $("myActivitiesButton") || null);
+  const before = $("myActivitiesButton");
+  bar.insertBefore(push.button, before && bar.contains(before) ? before : null);
   bar.after(push.note);
   push.off = el("button", { class: "text-button addon-push-off", type: "button", hidden: true, text: "알림 끄기" });
   const seenYes = el("button", { class: "primary-button addon-ask-button", type: "button", text: "보였어요" });
