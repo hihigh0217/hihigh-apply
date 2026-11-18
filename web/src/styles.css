@@ -387,17 +387,17 @@ footer { width: 100%; margin: 72px auto 0; padding: 28px max(24px, calc((100% - 
 /* ---------- 부원 로그인: 연두빛 둥근 카드 한 장 위에 로고 · 휴대폰 번호 · 로그인 ---------- */
 body.gate-open .site-header { display: none; }
 body.gate-open { background: #D5E2C9; }
-.member-gate { min-height: calc(100vh - 80px); display: grid; align-items: center; padding: 28px 0; }
-.gate-card { position: relative; width: 100%; max-width: 1180px; min-height: min(760px, calc(100vh - 110px)); margin: 0 auto; overflow: hidden; display: flex; flex-direction: column; border-radius: 28px;
+.member-gate { min-height: calc(100vh - 30px); display: grid; align-items: center; padding: 36px 0; }
+.gate-card { position: relative; width: 100%; max-width: 920px; min-height: 0; margin: 0 auto; overflow: hidden; display: flex; flex-direction: column; border-radius: 28px;
   background: linear-gradient(115deg, #EEF5DD 0%, #E5F0D2 45%, #EAF3D8 46%, #E3EFD0 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 0 0 1px rgba(255, 255, 255, .6), 0 24px 50px rgba(52, 82, 52, .16), 0 4px 12px rgba(52, 82, 52, .08); }
 .gate-card::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 0 62%, rgba(255, 255, 255, .35) 62.2%, rgba(255, 255, 255, 0) 75%); }
-.gate-inner { position: relative; width: min(452px, 100%); margin: auto; padding: 72px 0 40px; display: flex; flex-direction: column; align-items: center; }
-.gate-logo { display: flex; align-items: center; gap: 24px; white-space: nowrap; }
-.gate-hand { display: block; height: 96px; aspect-ratio: 270.6 / 400; }
+.gate-inner { position: relative; width: min(420px, 100%); margin: auto; padding: 50px 0 44px; display: flex; flex-direction: column; align-items: center; }
+.gate-logo { display: flex; align-items: center; gap: 20px; white-space: nowrap; }
+.gate-hand { display: block; height: 74px; aspect-ratio: 270.6 / 400; }
 .gate-hand img { display: block; width: 100%; height: 100%; }
-.gate-word { font-size: 104px; font-weight: 900; line-height: 1; letter-spacing: -.02em; color: #1E5A41; background: linear-gradient(90deg, #155238, #2F7D4E 55%, #6FA43A); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-.member-gate h2 { margin: 24px 0 40px; color: #173E2E; font-size: 40px; font-weight: 900; letter-spacing: -.02em; text-align: center; word-break: keep-all; }
+.gate-word { display: block; height: 58px; width: auto; }
+.member-gate h2 { margin: 20px 0 30px; color: #173E2E; font-size: 30px; font-weight: 900; letter-spacing: -.02em; text-align: center; word-break: keep-all; }
 #memberPhoneForm { width: 100%; }
 #memberPhoneForm label { display: block; margin: 0 0 10px; color: #173E2E; font-size: 18px; font-weight: 800; }
 .phone-field { display: flex; align-items: center; overflow: hidden; transition: border-color .15s, box-shadow .15s, background .15s; }
@@ -409,7 +409,7 @@ body.gate-open { background: #D5E2C9; }
 #memberPhoneForm .phone-prefix { padding: 15px 18px 15px 22px; border-right: 1px solid #9AAA9C; margin-right: 4px; font-size: 22px; line-height: 1; padding-top: 0; padding-bottom: 0; }
 #memberPhoneForm .phone-field input { padding: 15px 14px; font-size: 20px; }
 #memberPhoneForm .phone-field input::placeholder { color: #8C9A8E; font-weight: 500; letter-spacing: 0; }
-#memberPhoneForm .phone-help { margin: 12px 0 26px; color: #2C4A3A; font-size: 15px; }
+#memberPhoneForm .phone-help { margin: 10px 0 22px; color: #2C4A3A; font-size: 15px; }
 .gate-submit { width: 100%; min-height: 54px; border: 0; border-radius: 12px; background: #174C38; color: #fff; font-size: 20px; font-weight: 800; transition: background .15s, transform .12s; }
 .gate-submit:hover:not(:disabled) { background: #12402F; }
 .gate-submit:active:not(:disabled) { transform: translateY(1px); }
@@ -418,15 +418,14 @@ body.gate-open { background: #D5E2C9; }
 .gate-keep { margin: 16px 0 14px; color: #2C4A3A; font-size: 15px; text-align: center; }
 .gate-admin { padding: 4px 6px; border: 0; background: none; color: #173E2E; font-size: 16px; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; }
 .gate-admin:hover { color: var(--green-700); }
-.gate-foot { position: relative; margin: 0 0 24px; color: #4F6656; font-size: 15px; font-weight: 800; letter-spacing: .12em; text-align: center; }
 @media (max-width: 800px) {
   .member-gate { min-height: 0; display: block; padding: 0; }
   main:has(> .member-gate:not(.hidden)) { width: 100%; }
   .gate-card { min-height: 100svh; border-radius: 0; box-shadow: none; }
   .gate-inner { width: 100%; padding: 56px 22px 32px; margin-top: 0; }
   .gate-logo { gap: 14px; }
-  .gate-hand { height: 62px; }
-  .gate-word { font-size: clamp(44px, 15vw, 62px); }
+  .gate-hand { height: 60px; }
+  .gate-word { height: auto; width: min(220px, 58vw); }
   .member-gate h2 { margin: 22px 0 40px; font-size: 28px; }
 }
 @media (max-width: 360px) {
