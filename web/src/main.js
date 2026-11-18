@@ -114,7 +114,10 @@ const apiRequest = async (path, options = {}) => {
 const showMemberGate = (message = '') => {
   elements.memberView.classList.add('hidden');
   // 임원진 화면을 보고 있으면 그 화면을 그대로 둔다(돌아올 때 로그인 화면이 보임)
-  if (elements.adminView.classList.contains('hidden')) elements.memberGate.classList.remove('hidden');
+  if (elements.adminView.classList.contains('hidden')) {
+    elements.memberGate.classList.remove('hidden');
+    document.body.classList.add('gate-open'); // 로그인 화면에서는 위쪽 머리말(앱 설치 · 임원진 로그인)을 숨긴다
+  }
   elements.memberPhoneMessage.textContent = message;
 };
 
@@ -122,6 +125,7 @@ const showMemberView = () => {
   const session = readMemberSession();
   elements.memberWho.textContent = session ? `${session.name}님` : '';
   elements.memberGate.classList.add('hidden');
+  document.body.classList.remove('gate-open');
   elements.memberView.classList.remove('hidden');
   elements.memberTreeChip.classList.add('hidden');
   loadActivities();
@@ -537,7 +541,7 @@ const showAdminDashboard = async () => {
 };
 
 const openAdminView = async () => {
-  elements.memberView.classList.add('hidden'); elements.memberGate.classList.add('hidden'); elements.adminView.classList.remove('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' });
+  elements.memberView.classList.add('hidden'); elements.memberGate.classList.add('hidden'); document.body.classList.remove('gate-open'); elements.adminView.classList.remove('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' });
   if (readAdminSession()) { try { await showAdminDashboard(); return; } catch { /* adminRequest가 로그인 화면으로 돌린다 */ return; } }
   showAdminLogin();
 };
