@@ -863,3 +863,4 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
 .side-push[hidden] { display: none; }
 .push-dialog { margin: auto; max-width: 100vw; max-height: 100vh; overflow: visible; }
 .push-card { width: min(calc(100vw - 32px), 400px); box-sizing: border-box; }
+.name-tag { margin-left: 4px; padding: 1px 6px; border-radius: 6px; background: #EEF2EA; color: #5E6F63; font-size: 12px; font-weight: 500; white-space: nowrap; }

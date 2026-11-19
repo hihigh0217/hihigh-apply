@@ -885,6 +885,7 @@ const renderAdminActivityOptions = () => {
 
 const loadAdminApplications = async () => {
   elements.adminMessage.textContent = '불러오는 중이에요…'; elements.adminApplicationsBody.innerHTML = '';
+  const namesReady = loadNameTags();
   try {
     const applications = [];
     let nextToken = '';
@@ -902,8 +903,34 @@ const loadAdminApplications = async () => {
     } while (nextToken);
 
     state.adminApplications = applications;
+    await namesReady;
     renderAdminApplications();
   } catch (error) { elements.adminMessage.textContent = error.message; }
+};
+
+// 동명이인 구분: 명단(부원 번호 → 뒤 4자리)을 같이 받아, 이름이 같은 부원이 둘 이상이면 이름 옆에 (…1234)를 붙인다
+const nameTagState = { byId: new Map(), dupNames: new Set() };
+const loadNameTags = async () => {
+  try {
+    const data = await adminRequest('/admin/members');
+    const list = data.members || [];
+    nameTagState.byId = new Map(list.map((m) => [m.memberId, m]));
+    const count = new Map();
+    list.forEach((m) => { const k = String(m.name || '').replace(/\s+/g, ''); count.set(k, (count.get(k) || 0) + 1); });
+    nameTagState.dupNames = new Set([...count].filter(([, n]) => n > 1).map(([k]) => k));
+  } catch { /* 명단을 못 받아도 신청 목록은 그대로 보여 준다 */ }
+};
+const phoneLast4Of = (application) => nameTagState.byId.get(application.memberId)?.phoneLast4 || '';
+const isSameNameCase = (application, applications) => {
+  const key = String(application.name || '').replace(/\s+/g, '');
+  if (nameTagState.dupNames.has(key)) return true;
+  // 명단에서 빠진 사람까지: 이번 목록에 같은 이름인데 다른 부원 번호가 있으면 동명이인
+  return applications.some((a) => a.memberId && application.memberId && a.memberId !== application.memberId && String(a.name || '').replace(/\s+/g, '') === key);
+};
+const nameWithTag = (application, applications) => {
+  const last4 = phoneLast4Of(application);
+  const tag = last4 && isSameNameCase(application, applications) ? ` <small class="name-tag" title="전화번호 뒤 4자리(동명이인 구분)">…${escapeHtml(last4)}</small>` : '';
+  return `${escapeHtml(application.name)}${tag}`;
 };
 
 const renderAdminApplications = () => {
@@ -942,7 +969,7 @@ const renderAdminApplications = () => {
     const attendanceControl = application.status === 'CONFIRMED' && !activityCancelled
       ? `<select class="attendance-select ${escapeHtml(attendanceStatus.toLowerCase())}" data-attendance-application="${escapeHtml(application.applicationId)}" aria-label="${escapeHtml(application.name)} 출석 상태"><option value="ATTENDED" ${attendanceStatus === 'ATTENDED' ? 'selected' : ''}>참여</option><option value="ABSENT" ${attendanceStatus === 'ABSENT' ? 'selected' : ''}>불참</option></select>`
       : '<span class="muted-text">-</span>';
-    return `<tr><td><strong>${escapeHtml(activity?.name || application.activityId)}</strong></td><td>${escapeHtml(roleLabel(application.applicantRole))}</td><td>${escapeHtml(application.name)}</td><td><span class="status-pill ${escapeHtml(application.displayStatus.toLowerCase())}">${escapeHtml(statusLabel(application.displayStatus))}</span></td><td>${attendanceControl}</td><td>${escapeHtml(formatDateTime(application.createdAt))}</td><td><span class="table-actions">${editNameAction}${replacementAction}${cancelApplicationAction}</span></td></tr>`;
+    return `<tr><td><strong>${escapeHtml(activity?.name || application.activityId)}</strong></td><td>${escapeHtml(roleLabel(application.applicantRole))}</td><td>${nameWithTag(application, state.adminApplications)}</td><td><span class="status-pill ${escapeHtml(application.displayStatus.toLowerCase())}">${escapeHtml(statusLabel(application.displayStatus))}</span></td><td>${attendanceControl}</td><td>${escapeHtml(formatDateTime(application.createdAt))}</td><td><span class="table-actions">${editNameAction}${replacementAction}${cancelApplicationAction}</span></td></tr>`;
   };
 
   elements.adminApplicationsBody.innerHTML = [...grouped.entries()]
@@ -1069,7 +1096,7 @@ const exportApplicationsCsv = async () => {
   try {
     const applications = await loadAllApplicationsForExport();
     if (!applications.length) throw new Error('다운로드할 신청자가 없습니다.');
-    const headers = ['활동 ID', '활동명', '신청 구분', '이름', '상태', '출석', '접수 시각', '취소 시각', '대기 승격 시각', '대타 확정 시각'];
+    const headers = ['활동 ID', '활동명', '신청 구분', '이름', '전화 뒤 4자리', '상태', '출석', '접수 시각', '취소 시각', '대기 승격 시각', '대타 확정 시각'];
     const rows = applications.map((application) => {
       const activity = adminActivityById(application.activityId) || publicActivityById(application.activityId);
       const displayStatus = isActivityCancelled(application.activityId) ? 'ACTIVITY_CANCELLED' : application.status;
@@ -1078,6 +1105,7 @@ const exportApplicationsCsv = async () => {
         activity?.name || '',
         roleLabel(application.applicantRole),
         application.name,
+        phoneLast4Of(application),
         statusLabel(displayStatus),
         application.status === 'CONFIRMED' && displayStatus !== 'ACTIVITY_CANCELLED' ? attendanceLabel(application.attendanceStatus) : '-',
         application.createdAt || '',

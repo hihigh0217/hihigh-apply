@@ -81,6 +81,7 @@ const publicAdminItem = (item) => ({
   applicantKey: item.applicantKey,
   applicationId: item.applicationId,
   applicantRole: item.applicantRole,
+  memberId: item.memberId, // 부원 로그인 뒤 신청분만 있음. 화면에서 동명이인을 전화번호 뒤 4자리로 구분하는 데 씀
   name: item.name,
   status: item.status,
   attendanceStatus: item.attendanceStatus === 'ABSENT' ? 'ABSENT' : 'ATTENDED',
@@ -118,7 +119,7 @@ export const createAdminApplicationsHandler = (
     TableName: applicationsTable,
     Limit: limit,
     ExclusiveStartKey: exclusiveStartKey,
-    ProjectionExpression: 'activityId, applicantKey, applicationId, applicantRole, #name, #status, attendanceStatus, attendanceUpdatedAt, createdAt, cancelledAt, promotedAt, replacementResolvedAt, replacedByApplicationId, assignedAsReplacementAt, replacedApplicationId',
+    ProjectionExpression: 'activityId, applicantKey, applicationId, memberId, applicantRole, #name, #status, attendanceStatus, attendanceUpdatedAt, createdAt, cancelledAt, promotedAt, replacementResolvedAt, replacedByApplicationId, assignedAsReplacementAt, replacedApplicationId',
     ExpressionAttributeNames: {
       '#name': 'name',
       '#status': 'status'
