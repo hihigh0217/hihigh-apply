@@ -707,6 +707,26 @@ const renderCalendar = () => {
     }).join('')
     + '<div class="cal-cell blank"></div>'.repeat(trailing);
 };
+// 홈 카드 요약: 캘린더(이번 달 작은 달력) · 활동 신청(모집 중 개수 + 가까운 2개)
+const renderHomeShortcuts = () => {
+  const month = todayKst().slice(0, 7);
+  const [y, m] = month.split('-').map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const today = todayKst();
+  const busy = new Set(state.activities.filter((a) => String(a.activityDate || '').startsWith(month)).map((a) => a.activityDate));
+  const monthCount = state.activities.filter((a) => String(a.activityDate || '').startsWith(month)).length;
+  $('homeCalMini').innerHTML = `<span class="hcm"><span class="hcm-title">${m}월 · 활동 ${monthCount}개</span><span class="hcm-count"><b>${monthCount}</b>개 일정 · ${m}월</span><span class="hcm-grid">${
+    ['일', '월', '화', '수', '목', '금', '토'].map((d) => `<i class="hcm-w">${d}</i>`).join('')
+    + '<i></i>'.repeat(first)
+    + Array.from({ length: days }, (_, i) => { const d = `${month}-${String(i + 1).padStart(2, '0')}`; return `<i class="${busy.has(d) ? 'on' : ''}${d === today ? ' today' : ''}">${i + 1}</i>`; }).join('')
+  }</span></span>`;
+  const open = upcomingActivities('ALL');
+  $('homeApplySummary').innerHTML = `<span class="has"><span class="has-count"><b>${open.length}</b>개 모집 중</span>${open.slice(0, 2).map((a) => {
+    const n = daysUntil(a.activityDate);
+    return `<span class="has-row"><em>${n === 0 ? '오늘' : n === 1 ? '내일' : `D-${n}`}</em><span>${escapeHtml(a.name)}</span></span>`;
+  }).join('')}${open.length ? '' : '<span class="has-row muted">새 활동이 열리면 여기에 보여요</span>'}</span>`;
+};
 // 달력에서 활동을 누르면: [활동 신청]으로 가서 그 카드를 보여 준다
 const goToActivity = (activityId) => {
   state.selectedType = 'ALL';
@@ -801,6 +821,7 @@ const renderActivities = () => {
   homeStatus.textContent = '지금 모집 중인 활동이 없어요.';
   $('homeActivityList').innerHTML = home.map(activityCardHtml).join('');
   renderCalendar();
+  renderHomeShortcuts();
 };
 
 const loadActivities = async () => {

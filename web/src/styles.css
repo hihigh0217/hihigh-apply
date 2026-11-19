@@ -933,7 +933,7 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
   [data-panel="my"] .view-head p:not(.eyebrow-soft), [data-panel="forest"] .view-head p:not(.eyebrow-soft) { display: none; }
 
   /* 홈: 인사 + 작은 나무 + 다가오는 활동 2개 */
-  .hero2, .home-cards, #homeTypeFilters { display: none !important; }
+  .hero2, .home-card.mine, .home-card.forest, #homeTypeFilters { display: none !important; }
   .m-greet h1 { margin: 6px 0 16px; color: var(--ink); font-size: 24px; font-weight: 800; letter-spacing: -.02em; word-break: keep-all; }
   .m-tree { display: flex; align-items: center; gap: 10px; width: 100%; padding: 16px; border: 1px solid #D9E3CF; border-radius: 20px; background: #EEF4E6; color: inherit; text-align: left; }
   .m-tree > span:first-child { flex: 1; min-width: 0; }
@@ -1174,3 +1174,42 @@ button.cal-event:hover { background: #24392B; }
 .user-menu button + button { border-top: 1px solid #F0F2EC; border-radius: 0; }
 .user-menu button:hover, .user-menu button:active { background: #F4F7F1; }
 .user-menu .um-logout { color: #A3484E; }
+
+/* 홈은 카드 4개로만: 나의 활동 · 나무숲 랭킹 · 캘린더 · 활동 신청 (모집 중인 활동 목록은 [활동 신청]에서) */
+[data-panel="home"] .sec-head, #homeActivityStatus, #homeActivityList { display: none !important; }
+.home-card.calendar { background: #EEF2F7; border-color: #DEE5EF; }
+.home-card.calendar .hc-icon { background: #DCE4F0; color: #3C5A86; }
+.home-card.apply { background: #FBF0EA; border-color: #F2DED2; }
+.home-card.apply .hc-icon { background: #F6DCCD; color: #B0552F; }
+.home-card { grid-template-rows: auto 1fr; align-items: start; }
+.hcm { display: grid; justify-items: start; gap: 8px; margin-top: 14px; }
+.hcm-count { display: none; }
+.hcm-title { color: #3C5A86; font-size: 13px; font-weight: 700; }
+.hcm-grid { display: grid; grid-template-columns: repeat(7, 26px); gap: 3px; }
+.hcm-grid i { display: grid; place-items: center; height: 22px; border-radius: 7px; color: #6B7684; font-size: 11px; font-style: normal; }
+.hcm-grid i.hcm-w { color: #8A95A3; font-size: 10.5px; font-weight: 700; }
+.hcm-grid i.on { background: #3C5A86; color: #fff; font-weight: 700; }
+.hcm-grid i.today { box-shadow: inset 0 0 0 1.5px #1E2A22; color: #1E2A22; font-weight: 700; }
+.hcm-grid i.on.today { color: #fff; }
+.has { display: grid; gap: 8px; margin-top: 18px; }
+.has-count { color: #8A4A2C; font-size: 14px; font-weight: 600; }
+.has-count b { margin-right: 2px; color: #B0552F; font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.has-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 9px 12px; border-radius: 12px; background: rgba(255, 255, 255, .75); color: var(--ink); font-size: 14px; font-weight: 600; }
+.has-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.has-row em { flex: none; padding: 2px 8px; border-radius: 999px; background: #F6DCCD; color: #9A4524; font-size: 12px; font-style: normal; font-weight: 700; }
+.has-row.muted { color: #8A7A70; font-weight: 500; }
+@media (max-width: 860px) {
+  /* 폰 홈: 나무 카드 아래에 캘린더 · 활동 신청 두 칸 */
+  .home-cards { grid-template-columns: 1fr 1fr; margin: 12px 0 0; }
+  .home-card { grid-template-rows: auto auto 1fr; align-items: start; }
+  .hcm { margin-top: 10px; }
+  .hcm-grid, .hcm-title { display: none; }
+  .hcm-count { display: block; color: #3C5A86; font-size: 12.5px; font-weight: 600; }
+  .hcm-count b { margin-right: 2px; font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+  .has { margin-top: 10px; gap: 6px; }
+  .has-count b { font-size: 26px; }
+  .has-count { font-size: 12.5px; }
+  .has-row { padding: 0; background: none; font-size: 12.5px; }
+  .has-row:nth-of-type(n + 3) { display: none; }
+  .has-row em { padding: 1px 6px; font-size: 12px; }
+}
