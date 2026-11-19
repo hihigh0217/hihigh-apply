@@ -127,6 +127,7 @@ const showMemberGate = (message = '') => {
 const showMemberView = () => {
   const session = readMemberSession();
   elements.memberWho.textContent = session ? `${session.name}님` : '';
+  $('greetTitle').textContent = session ? `${session.name}님, 안녕하세요 👋` : '안녕하세요 👋';
   document.body.classList.add('member-in', 'member-app');
   elements.memberGate.classList.add('hidden');
   document.body.classList.remove('gate-open');
@@ -305,11 +306,25 @@ const setMenu = (open) => {
   $('appScrim').hidden = !open;
   $('appMenuButton')?.setAttribute('aria-expanded', String(open));
 };
+// 폰: 이름을 누르면 나오는 메뉴(알림 설정 · 앱 설치 · 임원진 로그인 · 로그아웃)
+const setUserMenu = (open) => {
+  const menu = $('userMenu');
+  if (!menu) return;
+  if (open) menu.querySelectorAll('[data-mirror]').forEach((b) => { b.hidden = document.getElementById(b.dataset.mirror)?.hidden ?? true; });
+  menu.hidden = !open;
+  $('userMenuButton')?.setAttribute('aria-expanded', String(open));
+};
+const isPhone = () => window.matchMedia('(max-width: 860px)').matches;
 const setView = (view, { push = true } = {}) => {
   if (!VIEWS.includes(view)) view = 'home';
   document.querySelectorAll('[data-panel]').forEach((el) => el.classList.toggle('hidden', el.dataset.panel !== view));
-  $('appNav')?.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('#appNav [data-view], #mTabbar [data-view]').forEach((b) => {
+    const on = b.dataset.view === view;
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
   setMenu(false);
+  setUserMenu(false);
   if (push && location.hash !== `#${view}`) history.pushState(null, '', view === 'home' ? location.pathname : `#${view}`);
   if (view === 'forest') loadForest();
   window.scrollTo({ top: 0 });
@@ -332,6 +347,7 @@ const treeSummaryHtml = (count, { big = false } = {}) => {
 const renderTrees = (count) => {
   const name = readMemberSession()?.name || '';
   $('homeTree').innerHTML = treeSummaryHtml(count);
+  $('homeTreeM').innerHTML = treeSummaryHtml(count);
   $('dashTree').innerHTML = `<h2 class="tree-card-title">${escapeHtml(name)}님의 나무</h2>${treeSummaryHtml(count, { big: true })}${fruitPickerHtml(count)}`;
 };
 // 열매 고르기: 열매 나무(마지막 단계)가 되면 나의 활동 나무 카드 아래에 나온다. 고른 열매는 나무숲에서도 보인다
@@ -374,10 +390,16 @@ const shortDate = (date) => {
 };
 const renderDashMy = () => {
   const list$ = $('dashMyList');
-  $('dashMyTabs')?.querySelectorAll('[data-my-tab]').forEach((b) => { const on = b.dataset.myTab === dash.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
-  const list = dash.tab === 'APPLIED'
-    ? dash.items.filter((i) => i.state === 'UPCOMING' || i.state === 'WAITLISTED').sort((a, b) => `${a.activityDate}${a.startTime}`.localeCompare(`${b.activityDate}${b.startTime}`))
-    : dash.items.filter((i) => i.state === 'PARTICIPATED');
+  const applied = dash.items.filter((i) => i.state === 'UPCOMING' || i.state === 'WAITLISTED').sort((a, b) => `${a.activityDate}${a.startTime}`.localeCompare(`${b.activityDate}${b.startTime}`));
+  const done = dash.items.filter((i) => i.state === 'PARTICIPATED');
+  const counts = { APPLIED: applied.length, DONE: done.length };
+  $('dashMyTabs')?.querySelectorAll('[data-my-tab]').forEach((b) => {
+    const on = b.dataset.myTab === dash.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on));
+    let n = b.querySelector('.tab-count');
+    if (!n) { n = document.createElement('span'); n.className = 'tab-count m-only'; b.append(n); }
+    n.textContent = ` ${counts[b.dataset.myTab] ?? 0}`;
+  });
+  const list = dash.tab === 'APPLIED' ? applied : done;
   if (!list.length) {
     list$.innerHTML = `<li class="view-empty">${dash.tab === 'APPLIED' ? '아직 신청한 활동이 없어요. [활동 신청]에서 마음에 드는 활동을 골라 보세요.' : '참여를 마친 활동이 여기에 쌓여요. 첫 참여를 기다리고 있어요.'}</li>`;
     return;
@@ -400,6 +422,7 @@ const loadMyDashboard = async () => {
     renderDashMy();
   } catch {
     $('homeTree').innerHTML = '<p class="view-empty">나무를 불러오지 못했어요.</p>';
+    $('homeTreeM').innerHTML = $('homeTree').innerHTML;
     $('dashMyList').innerHTML = '<li class="view-empty">내 활동을 불러오지 못했어요.</li>';
   }
 };
@@ -427,7 +450,7 @@ const renderForest = () => {
   const rest = rows.slice(3);
   $('forestTable').innerHTML = rest.length ? rest.map((r) => {
     const t = treeStageOf(r.count);
-    return `<tr class="${r.me ? 'is-me' : ''}"><td class="rk">${r.rank}</td><td>${escapeHtml(r.name)}${meTag(r)}</td><td><span class="rt-stage"><span class="rt-art">${treeSvg(t.index, r.fruit)}</span>${escapeHtml(t.name)}</span></td><td class="rc">${r.count}회</td></tr>`;
+    return `<tr class="${r.me ? 'is-me' : ''}"><td class="rk">${r.rank}</td><td class="rn">${escapeHtml(r.name)}${meTag(r)}</td><td class="rs"><span class="rt-stage"><span class="rt-art">${treeSvg(t.index, r.fruit)}</span><span class="rt-name">${escapeHtml(t.name)}</span></span></td><td class="rc">${r.count}회</td></tr>`;
   }).join('') : '<tr><td colspan="4" class="view-empty">4위부터는 아직 없어요.</td></tr>';
   $('forestGrid').innerHTML = [...rows].sort((a, b) => a.name.localeCompare(b.name, 'ko-KR')).map((r) => {
     const t = treeStageOf(r.count);
@@ -660,17 +683,24 @@ const activityCardHtml = (activity) => {
     action = `<span class="act-mine ${waiting ? 'wait' : ''}">${waiting ? '대기 중' : '신청 완료'}${mine.role === 'REPORTER' ? ' · 기자단' : ''}</span>
       <button class="act-btn ghost" type="button" data-cancel="${escapeHtml(activity.activityId)}" data-cancel-role="${escapeHtml(mine.role || 'MEMBER')}">${waiting ? '대기 취소' : '신청 취소'}</button>`;
   } else {
-    const label = availability.action === '신청하기' ? '활동 신청하기' : availability.action;
-    action = `<button class="act-btn" type="button" data-apply="${escapeHtml(activity.activityId)}" ${availability.available ? '' : 'disabled'}>${escapeHtml(label)}</button>`;
+    const label = availability.action === '신청하기' ? '<span class="d-only">활동 </span>신청<span class="d-only">하기</span>' : escapeHtml(availability.action);
+    action = `<button class="act-btn" type="button" data-apply="${escapeHtml(activity.activityId)}" ${availability.available ? '' : 'disabled'}>${label}</button>`;
   }
   const type = typeLabel(activity.type);
+  // 폰 전용: 왼쪽 날짜 칸 + 한 줄 요약
+  const [, mm, dd] = String(activity.activityDate || '').split('-').map(Number);
+  const wd = shortDate(activity.activityDate).match(/\((.)\)/)?.[1] || '';
+  const subSeats = notOpenYet ? `${formatDateTime(availability.openAt)} 오픈` : left > 0 ? `${left}자리 남음` : availability.available ? '대기 신청 가능' : '마감';
+  const sub = [`${wd} ${String(activity.startTime || '').slice(0, 5)}`.trim(), activity.place || '장소 추후 공지', subSeats].filter(Boolean).join(' · ');
   return `<li class="act-card">
+    <div class="act-date m-only" aria-hidden="true"><small>${mm || ''}월</small><b>${String(dd || '').padStart(2, '0')}</b></div>
     <div class="act-info">
       <div class="act-top"><span class="act-type ${type === '버킷' ? 'bucket' : ''}">${escapeHtml(type)}활동</span><button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button></div>
       <h3>${escapeHtml(activity.name)}</h3>
       <p class="act-meta">${ICON_CAL}<span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))}</span></p>
       <p class="act-meta">${ICON_PIN}<span>${escapeHtml(activity.place || '장소 추후 공지')}</span></p>
       <p class="act-meta">${ICON_PPL}<span>${seats}</span></p>
+      <p class="act-sub m-only">${escapeHtml(sub)}</p>
     </div>
     <div class="act-action ${mine ? 'has-mine' : ''}">${action}</div>
   </li>`;
@@ -1709,7 +1739,18 @@ elements.memberView.addEventListener('click', (event) => {
   const nav = event.target.closest('[data-view]')?.dataset.view;
   const proxy = event.target.closest('[data-proxy]')?.dataset.proxy;
   if (go || nav) setView(go || nav);
-  if (proxy) { setMenu(false); document.getElementById(proxy)?.click(); }
+  if (proxy) { setMenu(false); setUserMenu(false); document.getElementById(proxy)?.click(); }
+});
+$('userMenuButton').addEventListener('click', (event) => { if (!isPhone()) return; event.stopPropagation(); setUserMenu($('userMenu').hidden); });
+document.addEventListener('click', (event) => { if (!$('userMenu').hidden && !event.target.closest('#userMenu')) setUserMenu(false); });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') setUserMenu(false); });
+// 폰 · 나의 활동: 열매 고르기와 성장 단계는 눌렀을 때만 펼친다
+$('myExtrasButton').addEventListener('click', () => {
+  const panel = document.querySelector('[data-panel="my"]');
+  const open = !panel.classList.contains('extras-open');
+  panel.classList.toggle('extras-open', open);
+  $('myExtrasButton').setAttribute('aria-expanded', String(open));
+  if (open) $('dashTree').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 $('appMenuButton').addEventListener('click', () => setMenu(!$('appSide').classList.contains('open')));
 $('appScrim').addEventListener('click', () => setMenu(false));

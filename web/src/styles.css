@@ -889,3 +889,117 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
   .admin-view .season-confirm { width: 100%; }
   .admin-view .season-confirm input { flex: 1; width: auto; }
 }
+
+/* ───── 폰(860px 이하): 한 화면 한 기능 + 아래 탭 ─────
+   노트북 화면은 그대로. 폰에서만 보이는 조각은 .m-only, 노트북에서만은 .d-only */
+.m-only, .m-tabbar, .user-menu { display: none; }
+.user-menu-button { display: contents; color: inherit; font: inherit; }
+@media (max-width: 860px) {
+  .m-only { display: revert; }
+  .d-only { display: none !important; }
+  .user-menu-button svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* 위쪽: 로고 왼쪽, 이름(▾) 오른쪽. 왼쪽 서랍 메뉴는 쓰지 않는다 */
+  .app-side, .app-scrim, .menu-button { display: none !important; }
+  .app-main { padding: 0 20px calc(96px + env(safe-area-inset-bottom)); }
+  .app-top { position: relative; min-height: 58px; }
+  .app-user { gap: 8px; }
+  .user-menu-button { display: inline-flex; align-items: center; gap: 4px; padding: 6px 2px; border: 0; background: none; color: #3B4A40; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .user-menu:not([hidden]) { display: grid; position: absolute; z-index: 30; top: 52px; right: 0; width: 180px; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 12px 30px rgba(20, 40, 25, .18); }
+  .user-menu button { padding: 11px 12px; border: 0; border-radius: 9px; background: none; color: var(--ink); font-size: 14px; font-weight: 600; text-align: left; }
+  .user-menu button[hidden] { display: none; }
+  .user-menu button + button { border-top: 1px solid #F0F2EC; border-radius: 0; }
+  .user-menu button:active { background: #F4F7F1; }
+  .user-menu .um-logout { color: #A3484E; }
+
+  /* 아래 탭 */
+  .m-tabbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: fixed; z-index: 35; left: 0; right: 0; bottom: 0; padding: 8px 6px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid #E7EBE2; background: #FFFDF8; }
+  .m-tabbar button { display: grid; justify-items: center; gap: 3px; padding: 4px 0; border: 0; background: none; color: #8A938B; font-size: 11.5px; font-weight: 600; }
+  .m-tabbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .m-tabbar button.active { color: #1E5A41; }
+  .m-tabbar button.active svg { stroke-width: 2.1; }
+  .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
+
+  /* 화면 제목: 짧게 */
+  .view-head { margin: 6px 0 16px; }
+  .view-head h1 { font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+  .view-head p { margin-top: 2px; font-size: 14px; }
+  .eyebrow-soft, .back-link { display: none !important; }
+  [data-panel="my"] .view-head p, [data-panel="forest"] .view-head p { display: none; }
+
+  /* 홈: 인사 + 작은 나무 + 다가오는 활동 2개 */
+  .hero2, .home-cards, #homeTypeFilters { display: none !important; }
+  .m-greet h1 { margin: 6px 0 2px; color: var(--ink); font-size: 24px; font-weight: 800; letter-spacing: -.02em; word-break: keep-all; }
+  .m-greet > p { margin: 0 0 16px; color: #5F6A62; font-size: 14px; }
+  .m-tree { display: flex; align-items: center; gap: 10px; width: 100%; padding: 16px; border: 1px solid #D9E3CF; border-radius: 20px; background: #EEF4E6; color: inherit; text-align: left; }
+  .m-tree > span:first-child { flex: 1; min-width: 0; }
+  .m-tree .ts { grid-template-columns: 76px minmax(0, 1fr); gap: 14px; }
+  .m-tree .ts-text { gap: 6px; }
+  .m-tree .ts-name b { font-size: 20px; }
+  .m-tree .ts-name span { font-size: 12.5px; }
+  .m-tree .ts-bar { height: 8px; }
+  .m-tree .ts-next { font-size: 12.5px; }
+  .m-tree-go { flex: none; width: 8px; height: 8px; border-top: 1.8px solid #7A857D; border-right: 1.8px solid #7A857D; transform: rotate(45deg); }
+  [data-panel="home"] .sec-head { margin: 22px 0 10px; }
+  [data-panel="home"] .sec-head h2 { font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+  #homeActivityList > li:nth-child(n + 3) { display: none; }
+
+  /* 활동 카드: 날짜 | 이름 · 한 줄 요약 | 버튼 */
+  .act-cards { gap: 10px; }
+  .act-card { grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: "date info action"; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; }
+  .act-date { grid-area: date; display: grid; justify-items: center; }
+  .act-date small { color: #7A857D; font-size: 11px; }
+  .act-date b { color: var(--ink); font-size: 19px; font-weight: 800; line-height: 1.2; }
+  .act-top { justify-content: flex-start; gap: 8px; margin-bottom: 0; }
+  .act-type { padding: 2px 7px; font-size: 11px; font-weight: 700; }
+  .act-roster { font-size: 11px; }
+  .act-info h3 { margin: 4px 0 2px; overflow: hidden; font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .act-info .act-meta { display: none; }
+  .act-sub { margin: 0; overflow: hidden; color: #6A746C; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .act-action, .act-action.has-mine { grid-template-columns: auto; justify-items: center; gap: 4px; padding: 0; }
+  .act-btn { min-height: 38px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; font-weight: 600; }
+  .act-mine { display: grid; place-items: center; min-height: 38px; padding: 0 12px; border-radius: 10px; background: #E6F0E2; color: #2F6B4A; font-size: 13px; font-weight: 600; }
+  .act-btn.ghost { min-height: 0; padding: 2px 4px; border: 0; background: none; color: #8A928C; font-size: 11.5px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+  .apply-filters { margin-bottom: 14px; }
+  .apply-filters .segmented button { white-space: nowrap; }
+
+  /* 나의 활동: 큰 나무 가운데 → 기록 */
+  .my-grid { gap: 18px; }
+  [data-panel="my"] .tree-card { padding: 18px 16px 16px; border-color: #D9E3CF; border-radius: 22px; background: #EEF4E6; }
+  .tree-card-title { display: none; }
+  .ts-big { grid-template-columns: minmax(0, 1fr); grid-template-areas: "art" "text"; justify-items: center; gap: 4px; text-align: center; }
+  .ts-big .ts-art svg { width: 150px; }
+  .ts-big .ts-text { width: 100%; gap: 8px; justify-items: center; }
+  .ts-big .ts-name { justify-content: center; gap: 6px; }
+  .ts-big .ts-name b { font-size: 24px; }
+  .ts-big .ts-name span { font-size: 14px; }
+  .ts-big .ts-count { display: none; }
+  .ts-big .ts-next { font-size: 12.5px; }
+  [data-panel="my"] .soft-card:not(.tree-card) { padding: 0; border: 0; border-radius: 0; background: none; }
+  [data-panel="my"] .card-head h2 { font-size: 17px; }
+  .dash-tabs { display: grid; grid-template-columns: 1fr 1fr; margin: 10px 0 6px; padding: 4px; border-radius: 12px; background: #EEF1EA; }
+  .dash-tabs button { padding: 9px; border-radius: 9px; color: #5F6A62; font-size: 13.5px; font-weight: 600; }
+  .dash-tabs button.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .06); }
+  .my-mini { max-height: none; overflow: visible; }
+  .m-all-records { display: block; margin: 10px auto 0; }
+  [data-panel="my"] .fruit-picker, [data-panel="my"] .fruit-hint, [data-panel="my"] .stage-card { display: none; }
+  [data-panel="my"].extras-open .fruit-picker, [data-panel="my"].extras-open .fruit-hint { display: block; text-align: left; }
+  [data-panel="my"].extras-open .stage-card { display: block; margin-top: 18px; }
+
+  /* 나무숲: 랭킹 / 전체 나무숲 두 칸 */
+  .forest-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 14px; padding: 4px; border-radius: 12px; background: #EEF1EA; }
+  .forest-tabs button { padding: 9px; border: 0; border-radius: 9px; background: none; color: #5F6A62; font-size: 13.5px; font-weight: 600; }
+  .forest-tabs button.active { border: 0; background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .06); }
+  .rank-card { padding: 0; border: 0; background: none; }
+  .rank-table thead { display: none; }
+  .rank-table tr { display: flex; align-items: center; gap: 12px; padding: 0 4px; border-bottom: 1px solid #EEF0EA; }
+  .rank-table tr.is-me { border-radius: 12px; border-bottom: 0; background: #EEF4E6; }
+  .rank-table tr.is-me td { background: none; }
+  .rank-table td { padding: 11px 0; border-bottom: 0; }
+  .rank-table .rk { order: 1; width: 22px; color: #7A857D; font-weight: 800; text-align: center; }
+  .rank-table .rs { order: 2; }
+  .rank-table .rn { order: 3; flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; }
+  .rank-table .rc { order: 4; color: #5F6A62; font-size: 13px; font-weight: 500; }
+  .rt-name { display: none; }
+  .rt-art svg { width: 34px; }
+}
