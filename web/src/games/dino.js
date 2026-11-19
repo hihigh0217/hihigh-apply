@@ -1,23 +1,23 @@
 // 하이 점프 (공룡 달리기 모티브, 오리지널 그림)
 // - 탭/스페이스 = 점프, 길게 누르면 더 높이. 시간이 갈수록 빨라지고 장애물 조합이 늘어 변별력이 생긴다.
-// - 화면 크기와 상관없이 같은 세계(480×220)를 보고, 120Hz 고정 계산이라 기기에 따라 유불리가 없다.
+// - 화면을 꽉 채우되, 앞을 내다보는 가로 폭은 모든 기기에서 360으로 같다(넓은 화면은 양옆 여백). 120Hz 고정 계산이라 기기에 따라 유불리가 없다.
 // - 점수 = 달린 거리(m). 최고 속도에서 1초에 약 24m(서버 점수 검사 기준과 맞춤).
 export const HELP = '탭(스페이스)으로 점프, 길게 누르면 더 높이 뛰어요. 낮게 나는 새는 뛰어넘고, 높게 나는 새는 그냥 달리면 지나가요. 갈수록 빨라져요!';
-export const W = 480;
-export const H = 220;
-const GROUND = 190;
+export const W = 360;
+const MIN_H = 300;
 const STEP = 1 / 120;
-export const SPEED = { start: 260, max: 620, accel: 4.6 }; // 초당 가속 — 약 78초 뒤 최고 속도
-export const METER = 26;
+export const SPEED = { start: 195, max: 465, accel: 3.45 }; // 초당 가속 — 약 78초 뒤 최고 속도
+export const METER = 19.5;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export const createGame = (canvas, { onOver, best = 0 } = {}) => {
   const ctx = canvas.getContext('2d');
   let s; let raf = 0; let last = 0; let acc = 0; let holding = false; let state = 'ready';
+  let H = MIN_H; let GROUND = 240; let scale = 1; let offX = 0;
 
   const reset = () => {
-    s = { t: 0, dist: 0, speed: SPEED.start, y: GROUND, vy: 0, onGround: true, hold: 0, obs: [], next: 1.2, clouds: [{ x: 120, y: 50 }, { x: 330, y: 80 }, { x: 520, y: 40 }], flash: 0, lastHundred: 0 };
+    s = { t: 0, dist: 0, speed: SPEED.start, y: GROUND, vy: 0, onGround: true, hold: 0, obs: [], next: 1.2, clouds: [{ x: 90, y: -150 }, { x: 260, y: -110 }, { x: 420, y: -170 }], flash: 0, lastHundred: 0 };
   };
   const score = () => Math.floor(s.dist / METER);
 
@@ -52,12 +52,12 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     s.next -= dt; if (s.next <= 0) spawn();
     for (const o of s.obs) o.x -= s.speed * dt;
     s.obs = s.obs.filter((o) => o.x + o.w > -10);
-    for (const c of s.clouds) { c.x -= s.speed * 0.15 * dt; if (c.x < -60) { c.x = W + rand(20, 120); c.y = rand(30, 90); } }
+    for (const c of s.clouds) { c.x -= s.speed * 0.15 * dt; if (c.x < -60) { c.x = W + rand(20, 120); c.y = -rand(100, 180); } }
     const hundred = Math.floor(score() / 100);
     if (hundred > s.lastHundred) { s.lastHundred = hundred; s.flash = 0.6; }
     s.flash = Math.max(0, s.flash - dt);
     // 충돌(여유 4px)
-    const px = 62; const pw = 30; const ph = 32; const py = s.y - ph;
+    const px = 48; const pw = 30; const ph = 32; const py = s.y - ph;
     for (const o of s.obs) {
       if (px + 4 < o.x + o.w - 3 && px + pw - 4 > o.x + 3 && py + 4 < o.y + o.h - 2 && py + ph - 2 > o.y + 3) return over();
     }
@@ -68,14 +68,19 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
   // ---------- 그리기 ----------
   const fit = () => {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
-    const w = canvas.clientWidth || W;
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(w * H / W * dpr);
-    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    const cw = canvas.clientWidth || W; const ch = canvas.clientHeight || MIN_H;
+    canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+    scale = Math.min(cw / W, ch / MIN_H); offX = (cw - W * scale) / 2;
+    const oldGround = GROUND;
+    H = ch / scale; GROUND = Math.round(H - Math.max(40, H * 0.2));
+    if (s) { s.y += GROUND - oldGround; for (const o of s.obs) o.y += GROUND - oldGround; }
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, offX * dpr, 0);
+    if (state !== 'run') draw?.();
   };
   const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); };
   const drawPlayer = () => {
-    const x = 62; const y = s.y - 32; const squash = s.onGround ? Math.sin(s.t * 22) * 1.2 : 0;
-    ctx.fillStyle = 'rgba(30,60,40,.12)'; ctx.beginPath(); ctx.ellipse(77, GROUND + 3, 14 - (GROUND - s.y) / 12, 3, 0, 0, Math.PI * 2); ctx.fill();
+    const x = 48; const y = s.y - 32; const squash = s.onGround ? Math.sin(s.t * 22) * 1.2 : 0;
+    ctx.fillStyle = 'rgba(30,60,40,.12)'; ctx.beginPath(); ctx.ellipse(63, GROUND + 3, 14 - (GROUND - s.y) / 12, 3, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#2F7A55'; rr(x, y + squash, 30, 32 - squash, 11);
     ctx.fillStyle = '#E6F2E0'; rr(x + 6, y + 14 + squash, 18, 14, 7);
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 12, y + 10 + squash, 4.2, 0, 7); ctx.arc(x + 22, y + 10 + squash, 4.2, 0, 7); ctx.fill();
@@ -103,17 +108,21 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     }
   };
   const draw = () => {
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = s.flash > 0 && Math.floor(s.flash * 10) % 2 ? '#EEF6E4' : '#F7F9F2'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#E3EBDD'; for (const c of s.clouds) { ctx.beginPath(); ctx.ellipse(c.x, c.y, 22, 8, 0, 0, 7); ctx.ellipse(c.x + 14, c.y - 5, 14, 8, 0, 0, 7); ctx.fill(); }
-    ctx.fillStyle = '#DCE6D3'; ctx.fillRect(0, GROUND, W, H - GROUND);
-    ctx.fillStyle = '#C3D2B8'; const off = (s.dist * 1) % 40; for (let x = -off; x < W; x += 40) ctx.fillRect(x, GROUND + 10, 14, 2);
+    if (!s) return;
+    const L = -offX / scale; const R = W + offX / scale; // 화면 전체(양옆 여백 포함)
+    ctx.fillStyle = s.flash > 0 && Math.floor(s.flash * 10) % 2 ? '#EEF6E4' : '#F7F9F2'; ctx.fillRect(L, 0, R - L, H);
+    ctx.fillStyle = '#DCE6D3'; ctx.fillRect(L, GROUND, R - L, H - GROUND);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip(); // 게임 세계는 가로 360만 보이게(넓은 화면이라고 더 멀리 보이지 않게)
+    ctx.fillStyle = '#E3EBDD'; for (const c of s.clouds) { const cy = GROUND + c.y; ctx.beginPath(); ctx.ellipse(c.x, cy, 22, 8, 0, 0, 7); ctx.ellipse(c.x + 14, cy - 5, 14, 8, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#C3D2B8'; const off = s.dist % 40; for (let x = -off; x < W; x += 40) ctx.fillRect(x, GROUND + 10, 14, 2);
     for (const o of s.obs) drawObs(o);
     drawPlayer();
-    ctx.fillStyle = '#1E2A22'; ctx.font = '700 18px Pretendard Variable, Pretendard, sans-serif'; ctx.textAlign = 'right';
-    ctx.fillText(`${score()}m`, W - 14, 28);
-    ctx.fillStyle = '#7A857D'; ctx.font = '500 12px Pretendard Variable, Pretendard, sans-serif';
-    ctx.fillText(`최고 ${Math.max(best, state === 'over' ? score() : 0)}m`, W - 14, 46);
+    ctx.restore();
+    if (offX > 2) { const g = ctx.createLinearGradient(W, 0, W + 24, 0); g.addColorStop(0, 'rgba(247,249,242,0)'); g.addColorStop(1, 'rgba(247,249,242,1)'); ctx.fillStyle = g; ctx.fillRect(W - 24, 0, 24, H); }
+    ctx.fillStyle = '#1E2A22'; ctx.font = '800 22px Pretendard Variable, Pretendard, sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(`${score()}m`, W - 12, 44);
+    ctx.fillStyle = '#7A857D'; ctx.font = '600 12px Pretendard Variable, Pretendard, sans-serif';
+    ctx.fillText(`최고 ${Math.max(best, state === 'over' ? score() : 0)}m`, W - 12, 62);
   };
 
   const loop = (now) => {
@@ -140,6 +149,7 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
   window.addEventListener('resize', fit);
 
   reset(); fit(); draw();
+  requestAnimationFrame(() => { fit(); draw(); });
   return {
     start() { reset(); state = 'run'; acc = 0; last = performance.now(); raf = requestAnimationFrame(loop); },
     setBest(v) { best = v; draw(); },

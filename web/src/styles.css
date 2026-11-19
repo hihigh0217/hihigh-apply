@@ -1205,38 +1205,33 @@ button.cal-event:hover { background: #24392B; }
   .has-row em { padding: 1px 6px; font-size: 12px; }
 }
 
-/* ───── 이스터에그 미니게임 창 ───── */
+/* ───── 이스터에그 미니게임: 화면을 꽉 채움 ───── */
 [data-panel="my"] .ts-art { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; }
-.game-dialog { width: min(calc(100vw - 24px), 560px); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow-y: auto; border: 0; border-radius: 22px; background: #fff; box-shadow: 0 24px 60px rgba(20, 40, 25, .25); }
-.game-dialog::backdrop { background: rgba(20, 30, 22, .55); }
-.game-card { padding: 20px 20px 18px; }
-.game-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.game-eyebrow { margin: 0; color: #2F7A55; font-size: 11px; font-weight: 800; letter-spacing: .14em; }
-.game-head h2 { margin: 2px 0 0; color: var(--ink); font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
-.game-period { margin: 2px 0 0; color: var(--ink-muted); font-size: 12.5px; word-break: keep-all; }
-.game-close { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #F0F2EC; color: var(--ink); font-size: 20px; cursor: pointer; }
-.game-stage { position: relative; overflow: hidden; border-radius: 16px; background: #F7F9F2; touch-action: none; user-select: none; -webkit-user-select: none; }
-.game-stage canvas { display: block; width: 100%; aspect-ratio: 480 / 220; }
-.game-overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; background: rgba(247, 249, 242, .86); text-align: center; }
+html.game-open, html.game-open body { overflow: hidden; }
+dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: #F7F9F2; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.game-dialog::backdrop { background: #F7F9F2; }
+.game-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.game-close { position: absolute; z-index: 3; top: calc(12px + env(safe-area-inset-top)); left: 12px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .85); color: #1E2A22; font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
+.game-overlay { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; padding: 70px 16px 24px; background: rgba(247, 249, 242, .55); cursor: pointer; }
 .game-overlay[hidden] { display: none; }
-.game-overlay p { display: grid; gap: 4px; margin: 0; color: var(--ink); font-size: 15px; font-weight: 600; }
-.game-overlay p b { font-size: 34px; font-weight: 800; letter-spacing: -.02em; }
-.game-overlay p small { color: #4F6A57; font-size: 13px; font-weight: 600; }
-.game-start { min-height: 42px; padding: 0 22px; border: 0; border-radius: 999px; background: #1E5A41; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
-.game-start[hidden] { display: none; }
-.game-help { margin: 10px 2px 0; color: var(--ink-muted); font-size: 12.5px; line-height: 1.5; word-break: keep-all; }
-.game-rank { margin-top: 14px; padding: 14px 14px 10px; border-radius: 16px; background: #F7F8F4; }
-.game-rank-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-size: 14px; }
-.game-rank-head span { color: var(--ink-muted); font-size: 12.5px; }
-.game-rank ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.game-rank li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 10px; font-size: 14px; }
-.game-rank li.me { background: #E6F0E2; }
-.game-rank li.empty { display: block; color: var(--ink-muted); font-size: 13px; text-align: center; }
-.gr-rank { color: #2F7A55; font-weight: 800; text-align: center; }
-.gr-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gr-name em { margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: #2F7A55; color: #fff; font-size: 11px; font-style: normal; font-weight: 700; }
-.game-me { margin: 8px 4px 0; color: #4F6A57; font-size: 13px; font-weight: 600; }
-@media (max-width: 860px) {
-  .game-card { padding: 16px 14px 14px; }
-  .game-head h2 { font-size: 20px; }
-}
+.game-overlay[data-mode="over"] { background: rgba(30, 42, 34, .35); cursor: default; }
+.game-panel { display: grid; justify-items: center; gap: 6px; width: min(100%, 340px); text-align: center; }
+.game-overlay[data-mode="over"] .game-panel { padding: 22px 18px 18px; border-radius: 22px; background: #fff; box-shadow: 0 18px 44px rgba(20, 40, 25, .22); }
+.game-kicker { margin: 0; color: #2F7A55; font-size: 11px; font-weight: 800; letter-spacing: .16em; }
+.game-panel h2 { margin: 0; color: #1E2A22; font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
+.game-tap { margin: 6px 0 0; padding: 8px 16px; border-radius: 999px; background: #1E5A41; color: #fff; font-size: 14px; font-weight: 700; animation: gameTap 1.4s ease-in-out infinite; }
+@keyframes gameTap { 50% { transform: scale(1.05); } }
+.game-score { margin: 0; color: #1E2A22; font-size: 46px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.game-score small { margin-left: 2px; font-size: 20px; }
+.game-badge { margin: 0; padding: 3px 10px; border-radius: 999px; background: #FFF1C2; color: #8A6410; font-size: 12.5px; font-weight: 700; }
+.game-badge[hidden] { display: none; }
+.game-rank-wrap { width: 100%; margin-top: 8px; }
+.game-rank { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; text-align: left; }
+.game-rank li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; font-size: 14px; }
+.game-rank li:first-child span:first-child { color: #C08A12; }
+.game-rank li > span:first-child { color: #2F7A55; font-weight: 800; text-align: center; }
+.game-rank li.me { background: #E6F0E2; font-weight: 700; }
+.game-rank li.gap { display: block; padding: 0; color: #9AA39C; text-align: center; line-height: 1; }
+.game-rank .gn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-sub { margin: 6px 0 0; color: #7A857D; font-size: 12.5px; }
+.game-again { width: 100%; min-height: 46px; margin-top: 10px; border: 0; border-radius: 14px; background: #1E5A41; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
