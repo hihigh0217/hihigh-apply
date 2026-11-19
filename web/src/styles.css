@@ -1145,3 +1145,17 @@ button.cal-event:hover { background: #24392B; }
   .admin-view .members-head-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
   .admin-view .members-head-actions #membersSyncToggle { grid-column: 1 / -1; order: -1; }
 }
+
+/* 왼쪽 위 로고: 소개 사이트 첫 화면 HI-HIGH와 같은 글씨(Fredoka 600)와 글자별 색 그라데이션 */
+.brand-word { display: inline-flex; align-items: flex-end; font-family: Fredoka, "Trebuchet MS", sans-serif; font-weight: 600; letter-spacing: -.025em; line-height: 1; white-space: nowrap; }
+.brand-word > span { color: #205244; }
+.brand-word > span:nth-child(2) { color: color-mix(in srgb, #205244 66%, #3e8061); }
+.brand-word > span:nth-child(3) { color: color-mix(in srgb, #205244 32%, #3e8061); }
+.brand-word > span:nth-child(4) { color: #3e8061; }
+.brand-word > span:nth-child(5) { color: color-mix(in srgb, #3e8061 65%, #729544); }
+.brand-word > span:nth-child(6) { color: color-mix(in srgb, #3e8061 33%, #729544); }
+.brand-word > span:nth-child(7) { color: #729544; }
+.side-brand img { width: 21px; }
+.side-brand .brand-word { font-size: 24px; }
+.app-top-brand img { width: 18px; }
+.app-top-brand .brand-word { font-size: 22px; }
