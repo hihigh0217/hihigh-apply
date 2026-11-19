@@ -527,7 +527,10 @@ body.member-app main { width: 100%; max-width: none; }
 .more-link { padding: 6px 2px; border: 0; background: none; color: #5A645D; font-size: 14px; font-weight: 600; }
 .more-link::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 7px; border-top: 1.6px solid currentColor; border-right: 1.6px solid currentColor; transform: translateY(-1px) rotate(45deg); }
 .more-link:hover { color: var(--green-900); }
-#refreshActivitiesButton::after { display: none; }
+.refresh-button { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 7px 13px; border: 1px solid var(--soft-line); border-radius: 999px; background: #fff; color: #4F5A52; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.refresh-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.refresh-button:hover { color: var(--green-900); border-color: #CBD5C7; }
+.refresh-button:active svg { transform: rotate(90deg); }
 
 /* 활동 카드 */
 .act-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
@@ -929,8 +932,7 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
 
   /* 홈: 인사 + 작은 나무 + 다가오는 활동 2개 */
   .hero2, .home-cards, #homeTypeFilters { display: none !important; }
-  .m-greet h1 { margin: 6px 0 2px; color: var(--ink); font-size: 24px; font-weight: 800; letter-spacing: -.02em; word-break: keep-all; }
-  .m-greet > p { margin: 0 0 16px; color: #5F6A62; font-size: 14px; }
+  .m-greet h1 { margin: 6px 0 16px; color: var(--ink); font-size: 24px; font-weight: 800; letter-spacing: -.02em; word-break: keep-all; }
   .m-tree { display: flex; align-items: center; gap: 10px; width: 100%; padding: 16px; border: 1px solid #D9E3CF; border-radius: 20px; background: #EEF4E6; color: inherit; text-align: left; }
   .m-tree > span:first-child { flex: 1; min-width: 0; }
   .m-tree .ts { grid-template-columns: 76px minmax(0, 1fr); gap: 14px; }
@@ -981,6 +983,8 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
   .dash-tabs button { padding: 9px; border-radius: 9px; color: #5F6A62; font-size: 13.5px; font-weight: 600; }
   .dash-tabs button.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .06); }
   .my-mini { max-height: none; overflow: visible; }
+  .my-extras-button { justify-self: center; margin-top: 12px; padding: 8px 16px; border: 1px solid #CFDDC4; border-radius: 999px; background: rgba(255, 255, 255, .7); color: #2F6B4A; font-size: 13px; font-weight: 600; }
+  [data-panel="my"] .tree-card #dashTree { display: grid; justify-items: stretch; }
   .m-all-records { display: block; margin: 10px auto 0; }
   [data-panel="my"] .fruit-picker, [data-panel="my"] .fruit-hint, [data-panel="my"] .stage-card { display: none; }
   [data-panel="my"].extras-open .fruit-picker, [data-panel="my"].extras-open .fruit-hint { display: block; text-align: left; }

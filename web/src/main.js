@@ -127,7 +127,7 @@ const showMemberGate = (message = '') => {
 const showMemberView = () => {
   const session = readMemberSession();
   elements.memberWho.textContent = session ? `${session.name}님` : '';
-  $('greetTitle').textContent = session ? `${session.name}님, 안녕하세요 👋` : '안녕하세요 👋';
+  $('greetTitle').textContent = session ? `${session.name}님, 안녕하세요` : '안녕하세요';
   document.body.classList.add('member-in', 'member-app');
   elements.memberGate.classList.add('hidden');
   document.body.classList.remove('gate-open');
@@ -348,7 +348,7 @@ const renderTrees = (count) => {
   const name = readMemberSession()?.name || '';
   $('homeTree').innerHTML = treeSummaryHtml(count);
   $('homeTreeM').innerHTML = treeSummaryHtml(count);
-  $('dashTree').innerHTML = `<h2 class="tree-card-title">${escapeHtml(name)}님의 나무</h2>${treeSummaryHtml(count, { big: true })}${fruitPickerHtml(count)}`;
+  $('dashTree').innerHTML = `<h2 class="tree-card-title">${escapeHtml(name)}님의 나무</h2>${treeSummaryHtml(count, { big: true })}<button class="my-extras-button m-only" type="button" data-my-extras aria-expanded="${dash.extrasOpen ? 'true' : 'false'}">${dash.extrasOpen ? '접기' : '열매 고르기 · 단계 보기'}</button>${fruitPickerHtml(count)}`;
 };
 // 열매 고르기: 열매 나무(마지막 단계)가 되면 나의 활동 나무 카드 아래에 나온다. 고른 열매는 나무숲에서도 보인다
 const fruitPickerHtml = (count) => {
@@ -1745,12 +1745,11 @@ $('userMenuButton').addEventListener('click', (event) => { if (!isPhone()) retur
 document.addEventListener('click', (event) => { if (!$('userMenu').hidden && !event.target.closest('#userMenu')) setUserMenu(false); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') setUserMenu(false); });
 // 폰 · 나의 활동: 열매 고르기와 성장 단계는 눌렀을 때만 펼친다
-$('myExtrasButton').addEventListener('click', () => {
-  const panel = document.querySelector('[data-panel="my"]');
-  const open = !panel.classList.contains('extras-open');
-  panel.classList.toggle('extras-open', open);
-  $('myExtrasButton').setAttribute('aria-expanded', String(open));
-  if (open) $('dashTree').scrollIntoView({ behavior: 'smooth', block: 'start' });
+$('dashTree').addEventListener('click', (event) => {
+  if (!event.target.closest('[data-my-extras]')) return;
+  dash.extrasOpen = !dash.extrasOpen;
+  document.querySelector('[data-panel="my"]').classList.toggle('extras-open', dash.extrasOpen);
+  renderTrees(dash.count);
 });
 $('appMenuButton').addEventListener('click', () => setMenu(!$('appSide').classList.contains('open')));
 $('appScrim').addEventListener('click', () => setMenu(false));

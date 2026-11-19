@@ -110,8 +110,7 @@
               <section class="view" data-panel="home" aria-label="홈">
                 <!-- 폰 홈: 인사 + 작은 나무 카드 -->
                 <div class="m-greet m-only">
-                  <h1 id="greetTitle">안녕하세요 👋</h1>
-                  <p>이번 주에도 함께 하이하이!</p>
+                  <h1 id="greetTitle">안녕하세요</h1>
                   <button class="m-tree" type="button" data-go="my" aria-label="나의 활동으로 가기"><span id="homeTreeM"></span><span class="m-tree-go" aria-hidden="true"></span></button>
                 </div>
                 <header class="hero2">
@@ -147,7 +146,7 @@
               <section class="view hidden" data-panel="apply" aria-labelledby="applyTitle">
                 <div class="view-head">
                   <div><h1 id="applyTitle">활동 신청</h1><p>함께할 봉사와 버킷 활동을 골라 신청해 보세요.</p></div>
-                  <button class="more-link" id="refreshActivitiesButton" type="button">새로고침</button>
+                  <button class="refresh-button" id="refreshActivitiesButton" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16.2 3.2v3.4h-3.4"/></svg>새로고침</button>
                 </div>
                 <div class="apply-filters">
                   <div class="chips" id="typeFilters" role="group" aria-label="활동 유형"><button class="active" type="button" data-type="ALL">전체</button><button type="button" data-type="VOLUNTEER">봉사활동</button><button type="button" data-type="BUCKET">버킷활동</button></div>
@@ -163,7 +162,7 @@
                 <div class="my-grid">
                   <section class="soft-card tree-card" aria-label="내 나무"><div id="dashTree"></div></section>
                   <section class="soft-card" aria-labelledby="dashMyTitle">
-                    <div class="card-head"><h2 id="dashMyTitle"><span class="d-only">내 활동</span><span class="m-only">기록</span></h2><button class="more-link d-only" id="myActivitiesButton" type="button">전체 기록</button><button class="more-link m-only" id="myExtrasButton" type="button" aria-expanded="false">열매 고르기 · 단계 보기</button></div>
+                    <div class="card-head"><h2 id="dashMyTitle"><span class="d-only">내 활동</span><span class="m-only">기록</span></h2><button class="more-link d-only" id="myActivitiesButton" type="button">전체 기록</button></div>
                     <div class="segmented dash-tabs" id="dashMyTabs" role="tablist" aria-label="내 활동 구분">
                       <button class="active" type="button" role="tab" data-my-tab="APPLIED">신청한 활동</button>
                       <button type="button" role="tab" data-my-tab="DONE">참여 완료</button>
