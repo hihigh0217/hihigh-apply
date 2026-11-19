@@ -248,6 +248,31 @@ const treeSvg = (index, fruitId = 'apple') => {
   return `<svg viewBox="0 0 120 116" role="img" aria-hidden="true">${stages[i]}</svg>`;
 };
 // 배경 풍경(언덕 + 나무): 머리말 · 왼쪽 메뉴 아래 장식
+// 홈 첫 화면 오른쪽: 나뭇가지에 앉은 동글동글한 새 두 마리 + 멀리 나는 새(가볍게)
+const birdsSvg = () => {
+  const bird = (x, y, s, body, belly, wing, flip = false) => `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})">
+    <path d="M-19 -2 -31 -10 -29 5Z" fill="${wing}"/>
+    <ellipse cx="0" cy="0" rx="21" ry="19" fill="${body}"/>
+    <ellipse cx="5" cy="6" rx="12" ry="10" fill="${belly}"/>
+    <path d="M-12 -2c4-6 13-5 15 2-4 6-12 6-15-2z" fill="${wing}"/>
+    <circle cx="9" cy="-6" r="2.4" fill="#2D3A30"/><circle cx="9.8" cy="-6.8" r=".8" fill="#fff"/>
+    <ellipse cx="12" cy="0" rx="3.2" ry="1.9" fill="#F3B6AE" opacity=".8"/>
+    <path d="M18 -4 25 -1.5 18 1Z" fill="#E9A24B"/>
+    <path d="M-3 18v5M4 18v5" stroke="#9C7C5C" stroke-width="2" stroke-linecap="round"/>
+  </g>`;
+  return `<svg viewBox="40 14 325 122" aria-hidden="true" focusable="false">
+    <path d="M60 52q6-5 12 0q6-5 12 0" fill="none" stroke="#9DB896" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M100 34q4-3.5 8 0q4-3.5 8 0" fill="none" stroke="#B7CBB0" stroke-width="2" stroke-linecap="round"/>
+    <path d="M362 100C320 104 270 116 214 116c-20 0-36-3-50-8" fill="none" stroke="#A88A6A" stroke-width="5" stroke-linecap="round"/>
+    <path d="M300 106c8-12 22-14 30-10" fill="none" stroke="#A88A6A" stroke-width="3.2" stroke-linecap="round"/>
+    <ellipse cx="170" cy="104" rx="10" ry="5" fill="#B8D3A2" transform="rotate(-25 170 104)"/>
+    <ellipse cx="186" cy="114" rx="9" ry="4.5" fill="#A6C78E" transform="rotate(20 186 114)"/>
+    <ellipse cx="334" cy="92" rx="10" ry="5" fill="#B8D3A2" transform="rotate(-30 334 92)"/>
+    <ellipse cx="346" cy="104" rx="9" ry="4.5" fill="#A6C78E" transform="rotate(15 346 104)"/>
+    ${bird(222, 94, 1.15, '#A9CB8F', '#E8F2DC', '#8DB574')}
+    ${bird(292, 86, 1.05, '#F1D29C', '#FBF1DC', '#E2B46F', true)}
+  </svg>`;
+};
 const sceneSvg = (w = 320, h = 140) => {
   const t = (x, y, s, tone) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-2.5" y="-4" width="5" height="22" rx="2" fill="#B9A58C"/><circle cx="0" cy="-14" r="13" fill="${tone}"/><circle cx="-8" cy="-6" r="9" fill="${tone}"/><circle cx="8" cy="-6" r="9" fill="${tone}"/></g>`;
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMaxYMax meet"><ellipse cx="${w * .62}" cy="${h + 30}" rx="${w * .55}" ry="80" fill="#E3EEDB"/><ellipse cx="${w * .2}" cy="${h + 40}" rx="${w * .45}" ry="70" fill="#EDF4E7"/>${t(w * .72, h - 36, 1.6, '#B8D6A6')}${t(w * .84, h - 30, 1.25, '#C9E0B9')}${t(w * .6, h - 26, 1.05, '#D3E6C5')}${t(w * .93, h - 22, .9, '#D9EACD')}<ellipse cx="${w * .3}" cy="${h * .28}" rx="18" ry="8" fill="#EEF2EC"/><ellipse cx="${w * .36}" cy="${h * .24}" rx="12" ry="7" fill="#EEF2EC"/></svg>`;
@@ -608,13 +633,6 @@ const getRoleAvailability = (activity) => {
 };
 
 // 대표 사진이 아직 없어서(활동 데이터에 사진 칸 없음) 유형별 그림 타일로 대신한다
-const activityThumb = (type) => {
-  const bucket = typeLabel(type) === '버킷';
-  const art = bucket
-    ? '<circle cx="31" cy="27" r="8"/><path d="M20 49c2-8 6-12 11-12s9 4 11 12"/><circle cx="52" cy="24" r="6"/><path d="M45 41c1-6 4-9 7-9s6 3 7 9"/><path d="M60 14l3 3 3-3"/>'
-    : '<path d="M40 52c-9-6-16-12-16-20a8 8 0 0 1 16-3 8 8 0 0 1 16 3c0 8-7 14-16 20z"/><path d="M14 56h52"/>';
-  return `<div class="act-thumb ${bucket ? 'bucket' : ''}" aria-hidden="true"><svg viewBox="0 0 80 64">${art}</svg></div>`;
-};
 // 이 활동에 대한 내 신청(내 활동 데이터 기준). 신청 완료 · 대기면 버튼이 취소로 바뀐다
 const myApplicationFor = (activityId) => {
   const mine = dash.byActivity.get(activityId);
@@ -647,7 +665,6 @@ const activityCardHtml = (activity) => {
   }
   const type = typeLabel(activity.type);
   return `<li class="act-card">
-    ${activityThumb(activity.type)}
     <div class="act-info">
       <div class="act-top"><span class="act-type ${type === '버킷' ? 'bucket' : ''}">${escapeHtml(type)}활동</span><button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button></div>
       <h3>${escapeHtml(activity.name)}</h3>
@@ -1603,7 +1620,7 @@ $('appMenuButton').addEventListener('click', () => setMenu(!$('appSide').classLi
 $('appScrim').addEventListener('click', () => setMenu(false));
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && $('appSide').classList.contains('open')) setMenu(false); });
 $('forestTabs').addEventListener('click', (event) => { const t = event.target.closest('[data-forest-tab]')?.dataset.forestTab; if (t) { dash.forestTab = t; renderForest(); } });
-$('heroArt').innerHTML = sceneSvg(360, 150);
+$('heroArt').innerHTML = birdsSvg();
 $('sideTrees').innerHTML = sceneSvg(240, 150);
 $('homeForestArt').innerHTML = [4, 6, 5].map((i) => `<span>${treeSvg(i)}</span>`).join('');
 renderStageGuides();
