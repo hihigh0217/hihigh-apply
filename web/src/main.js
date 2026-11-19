@@ -680,24 +680,6 @@ const daysUntil = (date) => {
   if (!y || !m || !d) return -1;
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86400000);
 };
-// 캘린더에 추가: .ics 파일을 만들어 내려받는다(휴대폰에서 열면 캘린더 앱에 들어감). 끝나는 시간이 없어서 2시간으로 둔다
-const icsText = (activity) => {
-  const esc = (v) => String(v || '').replace(/[\\,;]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
-  const [h = 10, mi = 0] = String(activity.startTime || '10:00').split(':').map(Number);
-  const start = new Date(`${activity.activityDate}T${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}:00+09:00`);
-  const stamp = (dt) => dt.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//HI-HIGH//apply//KO', 'BEGIN:VEVENT',
-    `UID:${esc(activity.activityId)}@hihigh`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(new Date(start.getTime() + 2 * 3600 * 1000))}`,
-    `SUMMARY:${esc(`[HI-HIGH] ${activity.name}`)}`, `LOCATION:${esc(activity.place)}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-};
-const downloadIcs = (activityId) => {
-  const activity = state.activities.find((a) => a.activityId === activityId);
-  if (!activity) return;
-  const url = URL.createObjectURL(new Blob([icsText(activity)], { type: 'text/calendar;charset=utf-8' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: `hihigh-${activity.activityDate}.ics` });
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
 // 홈: 다음 내 활동 한 줄(신청 완료한 것 중 가장 가까운 것, 없으면 숨김)
 const renderHomeNext = () => {
   const el = $('homeNext');
@@ -744,11 +726,10 @@ const activityCardHtml = (activity) => {
     dleft >= 0 && dleft <= 7 ? `<span class="act-dday${dleft <= 1 ? ' soon' : ''}">${dleft === 0 ? '오늘' : dleft === 1 ? '내일' : `D-${dleft}`}</span>` : '',
     !mine && !notOpenYet && left > 0 && left <= 3 ? '<span class="act-hot">마감 임박</span>' : ''
   ].join('');
-  const calendar = mine && mine.state === 'UPCOMING' ? `<button class="act-roster act-ics" type="button" data-ics="${escapeHtml(activity.activityId)}">캘린더에 추가</button>` : '';
   return `<li class="act-card">
     <div class="act-date m-only" aria-hidden="true"><small>${mm || ''}월</small><b>${String(dd || '').padStart(2, '0')}</b></div>
     <div class="act-info">
-      <div class="act-top"><span class="act-type ${type === '버킷' ? 'bucket' : ''}">${escapeHtml(type)}활동</span>${badges}<span class="act-links">${calendar}<button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button></span></div>
+      <div class="act-top"><span class="act-type ${type === '버킷' ? 'bucket' : ''}">${escapeHtml(type)}활동</span>${badges}<span class="act-links"><button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button></span></div>
       <h3>${escapeHtml(activity.name)}</h3>
       <p class="act-meta">${ICON_CAL}<span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))}</span></p>
       <p class="act-meta">${ICON_PIN}<span>${escapeHtml(activity.place || '장소 추후 공지')}</span></p>
@@ -1772,8 +1753,6 @@ const switchAdminTab = (tab) => {
 elements.roleFilters.addEventListener('click', (event) => { const role = event.target.closest('[data-role]')?.dataset.role; if (role) { state.selectedRole = role; setActiveFilter(elements.roleFilters, role, 'role'); renderActivities(); } });
 elements.typeFilters.addEventListener('click', (event) => { const type = event.target.closest('[data-type]')?.dataset.type; if (type) { state.selectedType = type; setActiveFilter(elements.typeFilters, type, 'type'); renderActivities(); } });
 const onActivityClick = (event) => {
-  const icsId = event.target.closest('[data-ics]')?.dataset.ics;
-  if (icsId) { downloadIcs(icsId); return; }
   const applyId = event.target.closest('[data-apply]')?.dataset.apply;
   const rosterId = event.target.closest('[data-roster]')?.dataset.roster;
   const cancelBtn = event.target.closest('[data-cancel]');

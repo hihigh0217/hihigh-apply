@@ -1021,7 +1021,7 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
 .more-link, .refresh-button, .apply-filters .segmented button, .my-extras-button, .cta-button { min-height: 36px; }
 .more-link:not(.m-only), .refresh-button { display: inline-flex; align-items: center; }
 .apply-filters .segmented button { padding-block: 0; }
-/* 작은 글씨 링크(신청 현황 · 캘린더에 추가)는 글자는 그대로, 누르는 영역만 넓게 */
+/* 작은 글씨 링크(신청 현황)는 글자는 그대로, 누르는 영역만 넓게 */
 .act-roster { position: relative; }
 .act-roster::after { content: ''; position: absolute; inset: -12px -6px; }
 .me-tag { font-size: 12px; }
@@ -1074,7 +1074,7 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
   .apply-filters .segmented { background: #EEF1EA; }
   .apply-filters .segmented button.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .06); }
   .dash-tabs button, .forest-tabs button { min-height: 36px; padding-block: 0; }
-  /* 활동 카드: 1줄 유형 · D-day / 이름 / 요약 / 캘린더 · 신청 현황 */
+  /* 활동 카드: 1줄 유형 · D-day / 이름 / 요약 / 신청 현황 */
   .act-info { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
   .act-top { display: contents; }
   .act-info h3 { flex-basis: 100%; order: 2; }
