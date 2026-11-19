@@ -297,7 +297,7 @@ const renderTree = (count) => {
 // ---------- 부원 화면: 홈 · 활동 신청 · 나의 활동 · 나무숲 ----------
 const dash = { fruit: null, items: [], tab: 'APPLIED', byActivity: new Map(), count: 0, forest: null, forestTab: 'rank', homeType: 'ALL' };
 const $ = (id) => document.getElementById(id);
-const VIEWS = ['home', 'apply', 'my', 'forest'];
+const VIEWS = ['home', 'calendar', 'apply', 'my', 'forest'];
 const stageRange = (i) => { const cur = TREE_STAGES[i]; const next = TREE_STAGES[i + 1]; if (!next) return `${cur.min}회~`; return next.min - 1 === cur.min ? `${cur.min}회` : `${cur.min}~${next.min - 1}회`; };
 
 // 메뉴 열고 닫기(폰)
@@ -327,6 +327,7 @@ const setView = (view, { push = true } = {}) => {
   setUserMenu(false);
   if (push && location.hash !== `#${view}`) history.pushState(null, '', view === 'home' ? location.pathname : `#${view}`);
   if (view === 'forest') loadForest();
+  if (view === 'calendar') renderCalendar();
   window.scrollTo({ top: 0 });
 };
 window.addEventListener('popstate', () => { if (!elements.memberView.classList.contains('hidden')) setView(location.hash.slice(1) || 'home', { push: false }); });
@@ -680,6 +681,68 @@ const daysUntil = (date) => {
   if (!y || !m || !d) return -1;
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86400000);
 };
+// 캘린더: 소개 사이트 /schedule 과 같은 달력 + 이달의 활동. 활동을 누르면 [활동 신청]의 그 카드로 간다
+const cal = { month: null };
+const renderCalendar = () => {
+  if (!cal.month) cal.month = todayKst().slice(0, 7);
+  const [year, mon] = cal.month.split('-').map(Number);
+  const firstDay = new Date(Date.UTC(year, mon - 1, 1)).getUTCDay();
+  const days = new Date(Date.UTC(year, mon, 0)).getUTCDate();
+  const trailing = (7 - ((firstDay + days) % 7)) % 7; // 마지막 주의 남는 칸도 그려 격자가 끊기지 않게
+  const today = todayKst();
+  const items = state.activities.filter((a) => String(a.activityDate || '').startsWith(cal.month))
+    .sort((a, b) => `${a.activityDate}${a.startTime}`.localeCompare(`${b.activityDate}${b.startTime}`));
+  const canGo = (a) => a.activityDate >= today;
+  const eventHtml = (a) => canGo(a)
+    ? `<button type="button" class="cal-event" data-cal-go="${escapeHtml(a.activityId)}" title="${escapeHtml(a.name)}">${escapeHtml(a.name)}</button>`
+    : `<span class="cal-event" title="${escapeHtml(a.name)}">${escapeHtml(a.name)}</span>`;
+  $('calMonthTitle').textContent = `${year}년 ${mon}월`;
+  $('calGrid').innerHTML = ['일', '월', '화', '수', '목', '금', '토'].map((d) => `<div class="cal-weekday">${d}</div>`).join('')
+    + '<div class="cal-cell blank"></div>'.repeat(firstDay)
+    + Array.from({ length: days }, (_, i) => {
+      const date = `${cal.month}-${String(i + 1).padStart(2, '0')}`;
+      const isToday = date === today;
+      return `<div class="cal-cell"${isToday ? ' data-today aria-current="date"' : ''}><strong>${i + 1}${isToday ? '<span class="sr-only"> (오늘)</span>' : ''}</strong>${items.filter((a) => a.activityDate === date).map(eventHtml).join('')}</div>`;
+    }).join('')
+    + '<div class="cal-cell blank"></div>'.repeat(trailing);
+  $('calList').innerHTML = items.length ? items.map((a) => {
+    const [, m, d] = a.activityDate.split('-').map(Number);
+    const wd = shortDate(a.activityDate).match(/\((.)\)/)?.[1] || '';
+    const recruiting = canGo(a) && a.memberRecruitmentStatus !== 'CLOSED';
+    return `<article class="cal-card">
+      <div class="cal-date"><strong>${d}</strong><span>${m}월 (${wd})</span></div>
+      <div class="cal-content">
+        <h3>${escapeHtml(a.name)}</h3>
+        <p class="cal-meta"><span>${escapeHtml(a.place || '장소 미정')}</span><span>${escapeHtml(String(a.startTime || '').slice(0, 5) || '시간 미정')}</span></p>
+        <div class="cal-tags"><span class="cal-tag">${escapeHtml(typeLabel(a.type))}</span><span class="cal-tag ${recruiting ? 'green' : 'gray'}">${recruiting ? '모집 중' : '마감'}</span></div>
+      </div>
+      ${canGo(a) ? `<button type="button" class="cal-arrow" data-cal-go="${escapeHtml(a.activityId)}" aria-label="${escapeHtml(a.name)} 신청하러 가기">↗</button>` : ''}
+    </article>`;
+  }).join('') : '<div class="cal-empty"><b>이달에 등록된 일정이 없어요</b><p>다른 달을 확인하거나 다음 활동을 기다려 주세요.</p></div>';
+};
+// 달력에서 활동을 누르면: [활동 신청]으로 가서 그 카드를 보여 준다
+const goToActivity = (activityId) => {
+  state.selectedType = 'ALL';
+  setActiveFilter(elements.typeFilters, 'ALL', 'type');
+  renderActivities();
+  setView('apply');
+  const card = document.querySelector(`#activityList [data-roster="${CSS.escape(activityId)}"]`)?.closest('.act-card');
+  if (!card) return;
+  setTimeout(() => { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 1800); }, 50);
+};
+document.addEventListener('click', (event) => {
+  const shift = event.target.closest?.('[data-cal-shift]')?.dataset.calShift;
+  if (shift) {
+    const [y, m] = cal.month.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1 + Number(shift), 1));
+    cal.month = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+    renderCalendar();
+    return;
+  }
+  const go = event.target.closest?.('[data-cal-go]')?.dataset.calGo;
+  if (go) goToActivity(go);
+});
+
 // 홈: 다음 내 활동 한 줄(신청 완료한 것 중 가장 가까운 것, 없으면 숨김)
 const renderHomeNext = () => {
   const el = $('homeNext');
@@ -750,6 +813,7 @@ const renderActivities = () => {
   homeStatus.classList.toggle('hidden', home.length > 0);
   homeStatus.textContent = '지금 모집 중인 활동이 없어요.';
   $('homeActivityList').innerHTML = home.map(activityCardHtml).join('');
+  renderCalendar();
 };
 
 const loadActivities = async () => {

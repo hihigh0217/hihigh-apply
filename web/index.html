@@ -78,7 +78,8 @@
               <button class="side-brand brand-home" type="button" data-go="home" aria-label="홈으로"><img src="/hihigh-hand-gate.png" alt="" /><b>HI-HIGH</b></button>
               <nav class="side-nav" id="appNav">
                 <button type="button" data-view="home" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/><path d="M10 19v-5h4v5"/></svg><span>홈</span></button>
-                <button type="button" data-view="apply"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>활동 신청</span></button>
+                <button type="button" data-view="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>캘린더</span></button>
+                <button type="button" data-view="apply"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="4.5" width="13" height="16" rx="2.5"/><path d="M9.5 4.5V3.2h5v1.3"/><path d="M9 11h6M9 15h4"/></svg><span>활동 신청</span></button>
                 <button type="button" data-view="my"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8"/><path d="M12 12c0-3.5-2.6-6-6.5-6 0 3.6 2.6 6 6.5 6z"/><path d="M12 13c0-3.2 2.4-5.5 6-5.5 0 3.3-2.4 5.5-6 5.5z"/></svg><span>나의 활동</span></button>
                 <button type="button" data-view="forest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.5 4M17 6h2.5a2.5 2.5 0 0 1-2.5 4"/></svg><span>나무숲 랭킹</span></button>
               </nav>
@@ -144,6 +145,20 @@
                 <ul class="act-cards" id="homeActivityList" aria-live="polite"></ul>
               </section>
 
+              <!-- 캘린더(소개 사이트 일정 · 캘린더와 같은 모양) -->
+              <section class="view hidden" data-panel="calendar" aria-labelledby="calTitle">
+                <div class="view-head"><div><p class="eyebrow-soft">CALENDAR</p><h1 id="calTitle">하이하이의 일정</h1><p>다가오는 모임과 봉사 활동을 달력으로 확인해요.</p></div></div>
+                <div class="cal-section">
+                  <div class="cal-head">
+                    <h2 id="calMonthTitle"></h2>
+                    <div class="cal-actions"><button type="button" data-cal-shift="-1" aria-label="이전 달">←</button><button type="button" data-cal-shift="1" aria-label="다음 달">→</button></div>
+                  </div>
+                  <div class="cal-grid" id="calGrid"></div>
+                  <div class="cal-head cal-list-head"><h2>이달의 활동</h2></div>
+                  <div class="cal-list" id="calList"></div>
+                </div>
+              </section>
+
               <!-- 활동 신청 -->
               <section class="view hidden" data-panel="apply" aria-labelledby="applyTitle">
                 <div class="view-head">
@@ -201,7 +216,8 @@
           <!-- 폰: 아래 탭 -->
           <nav class="m-tabbar" id="mTabbar" aria-label="화면 이동">
             <button type="button" data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/><path d="M10 19v-5h4v5"/></svg><span>홈</span></button>
-            <button type="button" data-view="apply"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>신청</span></button>
+            <button type="button" data-view="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>일정</span></button>
+            <button type="button" data-view="apply"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="4.5" width="13" height="16" rx="2.5"/><path d="M9.5 4.5V3.2h5v1.3"/><path d="M9 11h6M9 15h4"/></svg><span>신청</span></button>
             <button type="button" data-view="my"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8"/><path d="M12 12c0-3.5-2.6-6-6.5-6 0 3.6 2.6 6 6.5 6z"/><path d="M12 13c0-3.2 2.4-5.5 6-5.5 0 3.3-2.4 5.5-6 5.5z"/></svg><span>내 활동</span></button>
             <button type="button" data-view="forest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.5 4M17 6h2.5a2.5 2.5 0 0 1-2.5 4"/></svg><span>나무숲</span></button>
           </nav>
