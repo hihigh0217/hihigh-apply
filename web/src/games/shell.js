@@ -1,6 +1,6 @@
 // 미니게임 공통 틀: 화면을 꽉 채우는 게임 창 · 이번 기간 게임 불러오기 · 한 판 시작/점수 저장 · 죽으면 랭킹
 // main.js 에서 나의 활동 나무 그림을 빠르게 두 번 누르면 import('./games/shell.js') 로 처음 불러온다(평소엔 안 받음).
-const LOADERS = { dino: () => import('./dino.js'), stairs: () => import('./stairs.js') };
+const LOADERS = { dino: () => import('./dino.js'), stairs: () => import('./stairs.js'), zigzag: () => import('./zigzag.js') };
 
 let dialog = null;
 let current = null;

@@ -15,7 +15,8 @@ const KST = 9 * 3600000;
 // maxRate: 1초에 올릴 수 있는 최대 점수(게임 안 최고 속도 기준) — 이보다 빠르면 조작으로 보고 거절
 export const GAMES = [
   { id: 'dino', name: '하이 점프', unit: 'm', maxRate: 24, slack: 30 },
-  { id: 'stairs', name: '하이 계단', unit: '칸', maxRate: 12, slack: 10 }
+  { id: 'stairs', name: '하이 계단', unit: '칸', maxRate: 12, slack: 10 },
+  { id: 'zigzag', name: '하이 달려', unit: 'm', maxRate: 25, slack: 20 }
 ];
 export const PERIOD_DAYS = 14;
 export const ANCHOR = Date.UTC(2026, 10, 16) - KST; // 2026-11-16(월) 00:00 KST부터 2주씩
