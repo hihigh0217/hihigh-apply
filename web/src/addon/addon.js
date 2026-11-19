@@ -10,7 +10,7 @@ const ADMIN_TOKEN = "hihighAdminToken";
 const SW_CONFIG_CACHE = "hihigh-addon-config"; // sw-push.js 와 같은 이름
 const SW_CONFIG_KEY = "/__addon-config";
 const PREVIEW_KEY = "hihighAddonSettingsPreview"; // 서버 연결 전: 이 기기에만 저장하는 설정
-const ADMIN_PANELS = ["adminApplicationsPanel", "adminActivitiesPanel", "adminMonthlyPanel", "adminMembersPanel"];
+const ADMIN_PANELS = ["adminApplicationsPanel", "adminActivitiesPanel", "adminMonthlyPanel", "adminMembersPanel", "adminSeasonPanel"];
 const base = new URL(".", import.meta.url); // 이 파일이 놓인 폴더(/addon/)
 
 // 사이트마다 다른 부분. 기본값은 새 신청 사이트(부원 로그인 있음)이고,

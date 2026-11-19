@@ -211,7 +211,7 @@
                 <section class="admin-menu-group"><h2>신청</h2><button class="active" type="button" data-admin-tab="applications">신청자 관리</button></section>
                 <section class="admin-menu-group"><h2>활동</h2><button type="button" data-admin-tab="activities">활동 관리</button></section>
                 <section class="admin-menu-group"><h2>부원</h2><button type="button" data-admin-tab="members">명단</button><button type="button" data-admin-tab="monthly">활동 횟수 · MVP</button></section>
-                <section class="admin-menu-group"><h2>설정</h2><button type="button" id="adminChangePasswordButton">비밀번호 변경</button></section>
+                <section class="admin-menu-group"><h2>설정</h2><button type="button" data-admin-tab="season">기수 리셋</button><button type="button" id="adminChangePasswordButton">비밀번호 변경</button></section>
               </nav>
             </aside>
             <div class="app-scrim" id="adminScrim" hidden></div>
@@ -282,6 +282,40 @@
                 <h3>조회 기간 내 보정 기록</h3>
                 <div class="table-wrap"><table><thead><tr><th>이름</th><th>활동 날짜</th><th>보정</th><th>사유</th><th>처리자</th><th>작업</th></tr></thead><tbody id="adjustmentBody"></tbody></table></div>
               </section>
+            </section>
+
+            <section id="adminSeasonPanel" class="hidden season-panel">
+              <p class="admin-meta">새 기수를 시작할 때 지난 기수 기록을 정리해서 사이트를 가볍게 해요.</p>
+              <div class="season-grid">
+                <article class="season-box del">
+                  <h3>지워지는 것</h3>
+                  <ul>
+                    <li>지난 활동(오늘보다 앞 날짜) <b id="seasonCountActivities">-</b>개</li>
+                    <li>그 활동의 신청 기록 <b id="seasonCountApplications">-</b>건</li>
+                    <li>누적 횟수 수동 보정 <b id="seasonCountAdjustments">-</b>건</li>
+                    <li>그래서 <b>모든 부원 나무가 씨앗부터</b> 다시 자라요</li>
+                  </ul>
+                </article>
+                <article class="season-box keep">
+                  <h3>남는 것</h3>
+                  <ul>
+                    <li>오늘 · 앞으로 열릴 활동 <b id="seasonCountKeep">-</b>개와 그 신청</li>
+                    <li>부원 명단(명단 정리는 [명단] › 새 기수 명단 맞추기)</li>
+                    <li>임원진 비밀번호 · 알림 설정</li>
+                  </ul>
+                </article>
+              </div>
+              <ol class="season-steps">
+                <li>
+                  <div><b>엑셀 백업 받기</b><span>활동 목록 · 신청자 전체 · 부원별 누적 참여 횟수, 파일 3개가 내려받아져요.</span></div>
+                  <button class="secondary-button admin-action" id="seasonBackupButton" type="button">백업 받기</button>
+                </li>
+                <li>
+                  <div><b>확인 문구 적고 리셋</b><span>되돌릴 수 없어요. 확인 칸에 <q>리셋</q>을 적어 주세요.</span></div>
+                  <div class="season-confirm"><input id="seasonConfirmInput" type="text" placeholder="리셋" autocomplete="off" aria-label="확인 문구" /><button class="danger-button admin-action" id="seasonResetButton" type="button" disabled>기수 리셋</button></div>
+                </li>
+              </ol>
+              <p id="seasonMessage" class="admin-meta" role="status"></p>
             </section>
 
             <section id="adminMembersPanel" class="hidden">

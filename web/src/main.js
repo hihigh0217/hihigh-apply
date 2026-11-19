@@ -1599,7 +1599,7 @@ const submitMembersUpload = async (event) => {
   finally { button.disabled = membersState.rows.length === 0; if (!membersState.rows.length) button.textContent = '올리기'; }
 };
 
-const ADMIN_TITLES = { applications: '신청자 관리', activities: '활동 관리', members: '명단', monthly: '활동 횟수 · MVP' };
+const ADMIN_TITLES = { applications: '신청자 관리', activities: '활동 관리', members: '명단', monthly: '활동 횟수 · MVP', season: '기수 리셋' };
 const setAdminTitle = (title) => { const h = $('adminPageTitle'); if (h) h.textContent = title; document.title = `${title} · HI-HIGH 임원진`; };
 // 임원진 메뉴 열고 닫기(폰)
 const setAdminMenu = (open) => {
@@ -1607,6 +1607,70 @@ const setAdminMenu = (open) => {
   const scrim = $('adminScrim'); if (scrim) scrim.hidden = !open;
   $('adminMenuButton')?.setAttribute('aria-expanded', String(open));
 };
+// ---------- 기수 리셋: 엑셀 백업(파일 3개) → '리셋' 적기 → 지난 활동 · 신청 · 보정 삭제 ----------
+const seasonState = { backupDone: false, preview: null };
+const downloadCsv = (fileName, headers, rows) => {
+  const csv = `\uFEFF${[headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n')}`;
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url; link.download = fileName; document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+const paintSeasonButton = () => {
+  const ready = seasonState.backupDone && $('seasonConfirmInput').value.trim() === '리셋';
+  $('seasonResetButton').disabled = !ready;
+};
+const loadSeasonPreview = async () => {
+  seasonState.backupDone = false; $('seasonConfirmInput').value = ''; paintSeasonButton();
+  $('seasonMessage').textContent = '지울 개수를 세는 중이에요…';
+  try {
+    const p = await adminRequest('/admin/season/reset', { method: 'POST', body: JSON.stringify({ dryRun: true }) });
+    seasonState.preview = p;
+    $('seasonCountActivities').textContent = p.activities; $('seasonCountApplications').textContent = p.applications;
+    $('seasonCountAdjustments').textContent = p.adjustments; $('seasonCountKeep').textContent = p.keepActivities;
+    $('seasonMessage').textContent = `${p.today} 기준이에요. 먼저 [백업 받기]를 눌러 주세요.`;
+  } catch (error) { $('seasonMessage').textContent = error.message; }
+};
+const backupSeason = async () => {
+  const button = $('seasonBackupButton'); button.disabled = true; button.textContent = '파일 만드는 중…';
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    const [acts, totals] = await Promise.all([adminRequest('/admin/activities'), adminRequest('/admin/stats/monthly?mode=total'), loadNameTags()]);
+    const activities = acts.activities || [];
+    const actById = new Map(activities.map((a) => [a.activityId, a]));
+    const applications = []; let nextToken = '';
+    do {
+      const q = new URLSearchParams({ limit: '100' }); if (nextToken) q.set('nextToken', nextToken);
+      const d = await adminRequest(`/admin/applications?${q}`); applications.push(...(d.applications || [])); nextToken = d.nextToken || '';
+    } while (nextToken);
+    downloadCsv(`기수백업_활동_${day}.csv`, ['활동 ID', '활동명', '종류', '날짜', '시작', '장소', '일반 정원', '기자단 정원', '확정(일반)', '확정(기자단)', '상태'],
+      activities.map((a) => [a.activityId, a.name, typeLabel(a.type), a.activityDate, a.startTime, a.place, a.memberCapacity, a.reporterCapacity, a.confirmedCount || 0, a.reporterCount || 0, a.activityStatus === 'CANCELLED' ? '활동 취소' : '진행']));
+    downloadCsv(`기수백업_신청자_${day}.csv`, ['활동명', '날짜', '구분', '이름', '전화 뒤 4자리', '상태', '출석', '접수 시각'],
+      applications.map((a) => { const act = actById.get(a.activityId); return [act?.name || a.activityId, act?.activityDate || '', roleLabel(a.applicantRole), a.name, phoneLast4Of(a), statusLabel(a.status), a.status === 'CONFIRMED' ? attendanceLabel(a.attendanceStatus) : '-', a.createdAt || '']; }));
+    downloadCsv(`기수백업_누적참여횟수_${day}.csv`, ['순위', '이름', '전화 뒤 4자리', '참여 횟수', '사이트 기록', '수동 보정'],
+      (totals.leaderboard || []).map((p) => [p.rank, p.name, phoneLast4Of(p), p.count, p.siteCount ?? p.count, p.manualCount ?? 0]));
+    seasonState.backupDone = true; paintSeasonButton();
+    $('seasonMessage').textContent = `백업 파일 3개를 내려받았어요(활동 ${activities.length}개 · 신청 ${applications.length}건). 확인 칸에 '리셋'을 적으면 버튼이 눌려요.`;
+  } catch (error) { $('seasonMessage').textContent = error.message || '백업을 만들지 못했어요.'; }
+  finally { button.disabled = false; button.textContent = '백업 받기'; }
+};
+const resetSeason = async () => {
+  const p = seasonState.preview;
+  if (!window.confirm(`지난 활동 ${p?.activities ?? '?'}개와 신청 기록 ${p?.applications ?? '?'}건, 보정 ${p?.adjustments ?? '?'}건을 지울까요?\n모든 부원 나무가 씨앗부터 다시 시작해요. 되돌릴 수 없어요.`)) return;
+  const button = $('seasonResetButton'); button.disabled = true; button.textContent = '지우는 중…';
+  try {
+    const r = await adminRequest('/admin/season/reset', { method: 'POST', body: JSON.stringify({ confirm: $('seasonConfirmInput').value.trim(), backupConfirmed: seasonState.backupDone }) });
+    showToast(r.message);
+    await Promise.all([loadAdminActivities(), loadAdminApplications(), loadActivities()]);
+    await loadSeasonPreview();
+    $('seasonMessage').textContent = r.message;
+  } catch (error) { $('seasonMessage').textContent = error.message; button.textContent = '기수 리셋'; paintSeasonButton(); }
+  finally { button.textContent = '기수 리셋'; }
+};
+$('seasonBackupButton').addEventListener('click', backupSeason);
+$('seasonConfirmInput').addEventListener('input', paintSeasonButton);
+$('seasonResetButton').addEventListener('click', resetSeason);
+
 const switchAdminTab = (tab) => {
   setAdminTitle(ADMIN_TITLES[tab] || '임원진 관리');
   setAdminMenu(false);
@@ -1616,6 +1680,8 @@ const switchAdminTab = (tab) => {
   elements.adminActivitiesPanel.classList.toggle('hidden', tab !== 'activities');
   elements.adminMonthlyPanel.classList.toggle('hidden', tab !== 'monthly');
   elements.adminMembersPanel.classList.toggle('hidden', tab !== 'members');
+  $('adminSeasonPanel').classList.toggle('hidden', tab !== 'season');
+  if (tab === 'season') loadSeasonPreview();
   if (tab === 'monthly') loadMonthlyStats();
   if (tab === 'members') loadMembers();
 };

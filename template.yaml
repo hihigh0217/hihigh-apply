@@ -978,6 +978,36 @@ Resources:
         Project: VolunteerClub
         Environment: !Ref EnvName
 
+  # 기수 리셋: 지난 활동 · 그 신청 기록 · 수동 보정을 지운다(엑셀 백업 + 확인 문구가 있어야 실행)
+  AdminSeasonResetFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: admin-season-reset.lambdaHandler
+      Description: Deletes past activities, their applications and manual adjustments for a new club generation
+      Timeout: 120
+      MemorySize: 256
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+          ADJUSTMENTS_TABLE: !Ref ActivityAdjustmentsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:Scan, dynamodb:BatchWriteItem, dynamodb:DeleteItem]
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+                - !GetAtt ApplicationsTable.Arn
+                - !GetAtt ActivityAdjustmentsTable.Arn
+      Events:
+        AdminSeasonReset:
+          Type: Api
+          Properties:
+            Path: /admin/season/reset
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+
   GetAdminMonthlyStatsFunction:
     Type: AWS::Serverless::Function
     Properties:

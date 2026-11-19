@@ -864,3 +864,24 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
 .push-dialog { margin: auto; max-width: 100vw; max-height: 100vh; overflow: visible; }
 .push-card { width: min(calc(100vw - 32px), 400px); box-sizing: border-box; }
 .name-tag { margin-left: 4px; padding: 1px 6px; border-radius: 6px; background: #EEF2EA; color: #5E6F63; font-size: 12px; font-weight: 500; white-space: nowrap; }
+/* 기수 리셋 */
+.admin-view .season-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0 18px; }
+.admin-view .season-box { padding: 16px 18px; border: 1px solid #E6EAE2; border-radius: 14px; background: #fff; }
+.admin-view .season-box.del { border-color: #F0DADA; background: #FFFAFA; }
+.admin-view .season-box h3 { margin: 0 0 8px; font-size: 15px; }
+.admin-view .season-box ul { margin: 0; padding-left: 18px; color: #4F5E54; font-size: 14px; line-height: 1.9; word-break: keep-all; }
+.admin-view .season-box b { color: var(--ink); }
+.admin-view .season-steps { display: grid; gap: 10px; margin: 0 0 12px; padding: 0; list-style: none; counter-reset: step; }
+.admin-view .season-steps li { counter-increment: step; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid #E6EAE2; border-radius: 14px; background: #fff; }
+.admin-view .season-steps li > div:first-child { display: grid; gap: 3px; flex: 1 1 260px; }
+.admin-view .season-steps li > div:first-child b::before { content: counter(step) ". "; color: #3E7154; }
+.admin-view .season-steps span { color: #6A746C; font-size: 13px; word-break: keep-all; }
+.admin-view .season-confirm { display: flex; gap: 8px; }
+.admin-view .season-confirm input { width: 120px; min-height: 40px; margin: 0; padding: 0 12px; border: 1px solid #D8DFD3; border-radius: 10px; font: inherit; }
+.admin-view .danger-button.admin-action { background: #B5444B; color: #fff; border: 0; }
+.admin-view .danger-button.admin-action:disabled { background: #E7C9CB; cursor: not-allowed; }
+@media (max-width: 860px) {
+  .admin-view .season-grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-view .season-confirm { width: 100%; }
+  .admin-view .season-confirm input { flex: 1; width: auto; }
+}
