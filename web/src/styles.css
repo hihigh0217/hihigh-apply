@@ -1159,3 +1159,18 @@ button.cal-event:hover { background: #24392B; }
 .side-brand .brand-word { font-size: 24px; }
 .app-top-brand img { width: 18px; }
 .app-top-brand .brand-word { font-size: 22px; }
+
+/* 노트북도 폰처럼: 이름(▾)을 누르면 알림 설정 · 1365 아이디 · 앱 설치 · 임원진 로그인 · 로그아웃 메뉴.
+   왼쪽 메뉴 아래 링크와 따로 있던 로그아웃 버튼은 숨긴다(버튼 자체는 메뉴가 대신 누르므로 남겨 둠) */
+.side-foot { display: none; }
+#memberLogoutButton { display: none; }
+.app-top { position: relative; }
+.user-menu-button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 4px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.user-menu-button svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.user-menu-button:hover { color: var(--green-900); }
+.user-menu:not([hidden]) { display: grid; position: absolute; z-index: 30; top: calc(100% + 2px); right: 0; width: 190px; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 12px 30px rgba(20, 40, 25, .18); }
+.user-menu button { padding: 11px 12px; border: 0; border-radius: 9px; background: none; color: var(--ink); font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.user-menu button[hidden] { display: none; }
+.user-menu button + button { border-top: 1px solid #F0F2EC; border-radius: 0; }
+.user-menu button:hover, .user-menu button:active { background: #F4F7F1; }
+.user-menu .um-logout { color: #A3484E; }

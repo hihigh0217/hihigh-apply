@@ -314,7 +314,6 @@ const setUserMenu = (open) => {
   menu.hidden = !open;
   $('userMenuButton')?.setAttribute('aria-expanded', String(open));
 };
-const isPhone = () => window.matchMedia('(max-width: 860px)').matches;
 const setView = (view, { push = true } = {}) => {
   if (!VIEWS.includes(view)) view = 'home';
   document.querySelectorAll('[data-panel]').forEach((el) => el.classList.toggle('hidden', el.dataset.panel !== view));
@@ -1843,7 +1842,7 @@ elements.memberView.addEventListener('click', (event) => {
   if (go || nav) setView(go || nav);
   if (proxy) { setMenu(false); setUserMenu(false); document.getElementById(proxy)?.click(); }
 });
-$('userMenuButton').addEventListener('click', (event) => { if (!isPhone()) return; event.stopPropagation(); setUserMenu($('userMenu').hidden); });
+$('userMenuButton').addEventListener('click', (event) => { event.stopPropagation(); setUserMenu($('userMenu').hidden); });
 document.addEventListener('click', (event) => { if (!$('userMenu').hidden && !event.target.closest('#userMenu')) setUserMenu(false); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') setUserMenu(false); });
 // 폰 · 나의 활동: 열매 고르기와 성장 단계는 눌렀을 때만 펼친다
