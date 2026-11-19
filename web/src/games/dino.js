@@ -1,0 +1,154 @@
+// 하이 점프 (공룡 달리기 모티브, 오리지널 그림)
+// - 탭/스페이스 = 점프, 길게 누르면 더 높이. 시간이 갈수록 빨라지고 장애물 조합이 늘어 변별력이 생긴다.
+// - 화면 크기와 상관없이 같은 세계(480×220)를 보고, 120Hz 고정 계산이라 기기에 따라 유불리가 없다.
+// - 점수 = 달린 거리(m). 최고 속도에서 1초에 약 24m(서버 점수 검사 기준과 맞춤).
+export const HELP = '탭(스페이스)으로 점프, 길게 누르면 더 높이 뛰어요. 낮게 나는 새는 뛰어넘고, 높게 나는 새는 그냥 달리면 지나가요. 갈수록 빨라져요!';
+export const W = 480;
+export const H = 220;
+const GROUND = 190;
+const STEP = 1 / 120;
+export const SPEED = { start: 260, max: 620, accel: 4.6 }; // 초당 가속 — 약 78초 뒤 최고 속도
+export const METER = 26;
+
+const rand = (a, b) => a + Math.random() * (b - a);
+
+export const createGame = (canvas, { onOver, best = 0 } = {}) => {
+  const ctx = canvas.getContext('2d');
+  let s; let raf = 0; let last = 0; let acc = 0; let holding = false; let state = 'ready';
+
+  const reset = () => {
+    s = { t: 0, dist: 0, speed: SPEED.start, y: GROUND, vy: 0, onGround: true, hold: 0, obs: [], next: 1.2, clouds: [{ x: 120, y: 50 }, { x: 330, y: 80 }, { x: 520, y: 40 }], flash: 0, lastHundred: 0 };
+  };
+  const score = () => Math.floor(s.dist / METER);
+
+  // 장애물: 콘(작음) · 기둥(큼) · 콘 2~3개 · 새(낮게/높게)
+  const spawn = () => {
+    const t = s.t; const pool = ['cone', 'cone', 'pole'];
+    if (t > 12) pool.push('double');
+    if (t > 25) pool.push('birdLow', 'birdHigh');
+    if (t > 45) pool.push('triple', 'pole');
+    const k = pool[Math.floor(Math.random() * pool.length)];
+    const o = { k, x: W + 20 };
+    if (k === 'cone') Object.assign(o, { w: 18, h: 28, y: GROUND - 28 });
+    if (k === 'pole') Object.assign(o, { w: 20, h: 44, y: GROUND - 44 });
+    if (k === 'double') Object.assign(o, { w: 40, h: 28, y: GROUND - 28 });
+    if (k === 'triple') Object.assign(o, { w: 60, h: 30, y: GROUND - 30 });
+    if (k === 'birdLow') Object.assign(o, { w: 30, h: 18, y: GROUND - 40 });
+    if (k === 'birdHigh') Object.assign(o, { w: 30, h: 18, y: GROUND - 74 }); // 그냥 달리면 지나감, 뛰면 부딪힘
+    s.obs.push(o);
+    // 다음 장애물까지 시간: 처음엔 넉넉하다가 점점 촘촘하게(최소 0.55초)
+    const tight = Math.max(0.5, 1 - t / 140);
+    s.next = Math.max(0.55, rand(0.8, 1.6) * tight + (k === 'triple' ? 0.25 : 0));
+  };
+
+  const step = (dt) => {
+    s.t += dt;
+    s.speed = Math.min(SPEED.max, SPEED.start + SPEED.accel * s.t);
+    s.dist += s.speed * dt;
+    // 점프: 누르고 있으면 0.2초까지 중력이 약해져 더 높이
+    const g = holding && s.vy < 0 && s.hold < 0.2 ? 1100 : 2900;
+    if (!s.onGround) { s.vy += g * dt; s.y += s.vy * dt; if (holding) s.hold += dt; }
+    if (s.y >= GROUND) { s.y = GROUND; s.vy = 0; s.onGround = true; }
+    s.next -= dt; if (s.next <= 0) spawn();
+    for (const o of s.obs) o.x -= s.speed * dt;
+    s.obs = s.obs.filter((o) => o.x + o.w > -10);
+    for (const c of s.clouds) { c.x -= s.speed * 0.15 * dt; if (c.x < -60) { c.x = W + rand(20, 120); c.y = rand(30, 90); } }
+    const hundred = Math.floor(score() / 100);
+    if (hundred > s.lastHundred) { s.lastHundred = hundred; s.flash = 0.6; }
+    s.flash = Math.max(0, s.flash - dt);
+    // 충돌(여유 4px)
+    const px = 62; const pw = 30; const ph = 32; const py = s.y - ph;
+    for (const o of s.obs) {
+      if (px + 4 < o.x + o.w - 3 && px + pw - 4 > o.x + 3 && py + 4 < o.y + o.h - 2 && py + ph - 2 > o.y + 3) return over();
+    }
+  };
+
+  const jump = () => { if (state === 'run' && s.onGround) { s.vy = -720; s.onGround = false; s.hold = 0; } };
+
+  // ---------- 그리기 ----------
+  const fit = () => {
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const w = canvas.clientWidth || W;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(w * H / W * dpr);
+    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  };
+  const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); };
+  const drawPlayer = () => {
+    const x = 62; const y = s.y - 32; const squash = s.onGround ? Math.sin(s.t * 22) * 1.2 : 0;
+    ctx.fillStyle = 'rgba(30,60,40,.12)'; ctx.beginPath(); ctx.ellipse(77, GROUND + 3, 14 - (GROUND - s.y) / 12, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2F7A55'; rr(x, y + squash, 30, 32 - squash, 11);
+    ctx.fillStyle = '#E6F2E0'; rr(x + 6, y + 14 + squash, 18, 14, 7);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 12, y + 10 + squash, 4.2, 0, 7); ctx.arc(x + 22, y + 10 + squash, 4.2, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1E2A22'; ctx.beginPath(); ctx.arc(x + 13.5, y + 10.5 + squash, 2, 0, 7); ctx.arc(x + 23, y + 9.5 + squash, 2, 0, 7); ctx.fill();
+    ctx.fillStyle = '#F7A3A3'; ctx.beginPath(); ctx.ellipse(x + 7, y + 15 + squash, 2.6, 1.6, 0, 0, 7); ctx.ellipse(x + 27, y + 15 + squash, 2.6, 1.6, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#2F7A55'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    const leg = s.onGround ? Math.sin(s.t * 22) * 3 : 2;
+    ctx.beginPath(); ctx.moveTo(x + 9, y + 31); ctx.lineTo(x + 9 + leg, s.y + 1); ctx.moveTo(x + 21, y + 31); ctx.lineTo(x + 21 - leg, s.y + 1); ctx.stroke();
+  };
+  const drawObs = (o) => {
+    if (o.k.startsWith('bird')) {
+      const flap = Math.sin(s.t * 18) * 5;
+      ctx.fillStyle = '#7A6FD8'; ctx.beginPath(); ctx.ellipse(o.x + 15, o.y + 10, 13, 8, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(o.x + 10, o.y + 8); ctx.lineTo(o.x + 18, o.y - 2 + flap); ctx.lineTo(o.x + 22, o.y + 8); ctx.fill();
+      ctx.fillStyle = '#F29A3A'; ctx.beginPath(); ctx.moveTo(o.x + 1, o.y + 10); ctx.lineTo(o.x - 6, o.y + 12); ctx.lineTo(o.x + 2, o.y + 14); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(o.x + 7, o.y + 8, 2.6, 0, 7); ctx.fill(); ctx.fillStyle = '#1E2A22'; ctx.beginPath(); ctx.arc(o.x + 6.5, o.y + 8.3, 1.2, 0, 7); ctx.fill();
+      return;
+    }
+    const n = o.k === 'double' ? 2 : o.k === 'triple' ? 3 : 1; const w = o.w / n;
+    for (let i = 0; i < n; i += 1) {
+      const x = o.x + i * w;
+      if (o.k === 'pole') { ctx.fillStyle = '#C9824A'; rr(x + 3, o.y, w - 6, o.h, 4); ctx.fillStyle = '#E8A86E'; rr(x, o.y, w, 8, 3); continue; }
+      ctx.fillStyle = '#F2894B'; ctx.beginPath(); ctx.moveTo(x + w / 2, o.y); ctx.lineTo(x + w - 1, o.y + o.h); ctx.lineTo(x + 1, o.y + o.h); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillRect(x + w * .3, o.y + o.h * .5, w * .4, 3.5);
+    }
+  };
+  const draw = () => {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = s.flash > 0 && Math.floor(s.flash * 10) % 2 ? '#EEF6E4' : '#F7F9F2'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#E3EBDD'; for (const c of s.clouds) { ctx.beginPath(); ctx.ellipse(c.x, c.y, 22, 8, 0, 0, 7); ctx.ellipse(c.x + 14, c.y - 5, 14, 8, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#DCE6D3'; ctx.fillRect(0, GROUND, W, H - GROUND);
+    ctx.fillStyle = '#C3D2B8'; const off = (s.dist * 1) % 40; for (let x = -off; x < W; x += 40) ctx.fillRect(x, GROUND + 10, 14, 2);
+    for (const o of s.obs) drawObs(o);
+    drawPlayer();
+    ctx.fillStyle = '#1E2A22'; ctx.font = '700 18px Pretendard Variable, Pretendard, sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(`${score()}m`, W - 14, 28);
+    ctx.fillStyle = '#7A857D'; ctx.font = '500 12px Pretendard Variable, Pretendard, sans-serif';
+    ctx.fillText(`최고 ${Math.max(best, state === 'over' ? score() : 0)}m`, W - 14, 46);
+  };
+
+  const loop = (now) => {
+    const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; acc += dt;
+    while (state === 'run' && acc >= STEP) { step(STEP); acc -= STEP; }
+    draw();
+    if (state === 'run') raf = requestAnimationFrame(loop);
+  };
+  const over = () => { state = 'over'; holding = false; cancelAnimationFrame(raf); draw(); onOver?.(score(), s.t); };
+
+  const press = (e) => {
+    if (e.type === 'keydown') { if (!['Space', 'ArrowUp', 'KeyW'].includes(e.code)) return; e.preventDefault(); if (e.repeat) return; }
+    else e.preventDefault();
+    holding = true;
+    if (state === 'run') jump();
+  };
+  const release = (e) => { if (e.type === 'keyup' && !['Space', 'ArrowUp', 'KeyW'].includes(e.code)) return; holding = false; };
+  const onHide = () => { if (document.hidden && state === 'run') over(); }; // 다른 앱으로 나가면 그 판은 끝
+  canvas.addEventListener('pointerdown', press);
+  window.addEventListener('pointerup', release);
+  window.addEventListener('keydown', press);
+  window.addEventListener('keyup', release);
+  document.addEventListener('visibilitychange', onHide);
+  window.addEventListener('resize', fit);
+
+  reset(); fit(); draw();
+  return {
+    start() { reset(); state = 'run'; acc = 0; last = performance.now(); raf = requestAnimationFrame(loop); },
+    setBest(v) { best = v; draw(); },
+    get state() { return state; },
+    destroy() {
+      state = 'over'; cancelAnimationFrame(raf);
+      canvas.removeEventListener('pointerdown', press); window.removeEventListener('pointerup', release);
+      window.removeEventListener('keydown', press); window.removeEventListener('keyup', release);
+      document.removeEventListener('visibilitychange', onHide); window.removeEventListener('resize', fit);
+    }
+  };
+};

@@ -1204,3 +1204,39 @@ button.cal-event:hover { background: #24392B; }
   .has-row:nth-of-type(n + 3) { display: none; }
   .has-row em { padding: 1px 6px; font-size: 12px; }
 }
+
+/* ───── 이스터에그 미니게임 창 ───── */
+[data-panel="my"] .ts-art { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; }
+.game-dialog { width: min(calc(100vw - 24px), 560px); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow-y: auto; border: 0; border-radius: 22px; background: #fff; box-shadow: 0 24px 60px rgba(20, 40, 25, .25); }
+.game-dialog::backdrop { background: rgba(20, 30, 22, .55); }
+.game-card { padding: 20px 20px 18px; }
+.game-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.game-eyebrow { margin: 0; color: #2F7A55; font-size: 11px; font-weight: 800; letter-spacing: .14em; }
+.game-head h2 { margin: 2px 0 0; color: var(--ink); font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.game-period { margin: 2px 0 0; color: var(--ink-muted); font-size: 12.5px; word-break: keep-all; }
+.game-close { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #F0F2EC; color: var(--ink); font-size: 20px; cursor: pointer; }
+.game-stage { position: relative; overflow: hidden; border-radius: 16px; background: #F7F9F2; touch-action: none; user-select: none; -webkit-user-select: none; }
+.game-stage canvas { display: block; width: 100%; aspect-ratio: 480 / 220; }
+.game-overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; background: rgba(247, 249, 242, .86); text-align: center; }
+.game-overlay[hidden] { display: none; }
+.game-overlay p { display: grid; gap: 4px; margin: 0; color: var(--ink); font-size: 15px; font-weight: 600; }
+.game-overlay p b { font-size: 34px; font-weight: 800; letter-spacing: -.02em; }
+.game-overlay p small { color: #4F6A57; font-size: 13px; font-weight: 600; }
+.game-start { min-height: 42px; padding: 0 22px; border: 0; border-radius: 999px; background: #1E5A41; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+.game-start[hidden] { display: none; }
+.game-help { margin: 10px 2px 0; color: var(--ink-muted); font-size: 12.5px; line-height: 1.5; word-break: keep-all; }
+.game-rank { margin-top: 14px; padding: 14px 14px 10px; border-radius: 16px; background: #F7F8F4; }
+.game-rank-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-size: 14px; }
+.game-rank-head span { color: var(--ink-muted); font-size: 12.5px; }
+.game-rank ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.game-rank li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 10px; font-size: 14px; }
+.game-rank li.me { background: #E6F0E2; }
+.game-rank li.empty { display: block; color: var(--ink-muted); font-size: 13px; text-align: center; }
+.gr-rank { color: #2F7A55; font-weight: 800; text-align: center; }
+.gr-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-name em { margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: #2F7A55; color: #fff; font-size: 11px; font-style: normal; font-weight: 700; }
+.game-me { margin: 8px 4px 0; color: #4F6A57; font-size: 13px; font-weight: 600; }
+@media (max-width: 860px) {
+  .game-card { padding: 16px 14px 14px; }
+  .game-head h2 { font-size: 20px; }
+}

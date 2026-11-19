@@ -1855,6 +1855,19 @@ $('userMenuButton').addEventListener('click', (event) => { event.stopPropagation
 document.addEventListener('click', (event) => { if (!$('userMenu').hidden && !event.target.closest('#userMenu')) setUserMenu(false); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') setUserMenu(false); });
 // 폰 · 나의 활동: 열매 고르기와 성장 단계는 눌렀을 때만 펼친다
+// 이스터에그: 나의 활동의 나무 그림을 빠르게 두 번 누르면 미니게임(게임 코드는 이때 처음 받는다)
+let lastArtTap = 0;
+const openSecretGames = async () => {
+  try {
+    const { openGames } = await import('./games/shell.js');
+    openGames({ get: (path) => memberRequest(path), post: (path, body) => memberRequest(path, { method: 'POST', body: JSON.stringify(body) }) });
+  } catch { showToast('게임을 불러오지 못했어요. 잠시 후 다시 해 주세요.'); }
+};
+$('dashTree').addEventListener('click', (event) => {
+  if (!event.target.closest('.ts-art')) return;
+  const now = Date.now();
+  if (now - lastArtTap < 450) { lastArtTap = 0; openSecretGames(); } else lastArtTap = now;
+});
 $('dashTree').addEventListener('click', (event) => {
   if (!event.target.closest('[data-my-extras]')) return;
   dash.extrasOpen = !dash.extrasOpen;

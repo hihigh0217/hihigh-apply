@@ -468,6 +468,66 @@ Resources:
         - Key: Environment
           Value: !Ref EnvName
 
+  # 이스터에그 미니게임 기간별 최고 점수(board = 게임#기간, memberId)
+  GameScoresTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: board
+          AttributeType: S
+        - AttributeName: memberId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: board
+          KeyType: HASH
+        - AttributeName: memberId
+          KeyType: RANGE
+      Tags:
+        - Key: Project
+          Value: VolunteerClub
+        - Key: Environment
+          Value: !Ref EnvName
+
+  GamesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: games.lambdaHandler
+      Description: Easter-egg mini games — rotation, ranking, score checks
+      Environment:
+        Variables:
+          GAME_SCORES_TABLE: !Ref GameScoresTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:Query]
+              Resource: !GetAtt GameScoresTable.Arn
+      Events:
+        GameCurrent:
+          Type: Api
+          Properties:
+            Path: /games/current
+            Method: get
+            Auth:
+              Authorizer: MemberAuthorizer
+        GameStart:
+          Type: Api
+          Properties:
+            Path: /games/start
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        GameScore:
+          Type: Api
+          Properties:
+            Path: /games/score
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+
   MemberAuthFunction:
     Type: AWS::Serverless::Function
     Properties:
