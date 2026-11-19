@@ -106,3 +106,23 @@ describe('GET /admin/stats/monthly', () => {
     assert.equal(result.statusCode, 400);
   });
 });
+
+describe('동명이인: 부원 번호로 따로 셈', () => {
+  it('이름이 같아도 부원 번호가 다르면 다른 사람, 예전(이름만) 기록은 같은 이름이 한 명일 때만 합침', async () => {
+    const apps = [
+      { activityId: 'ACT-SEP-001', memberId: 'm1', applicantRole: 'MEMBER', name: '김민수', status: 'CONFIRMED' },
+      { activityId: 'ACT-SEP-002', memberId: 'm1', applicantRole: 'MEMBER', name: '김민수', status: 'CONFIRMED' },
+      { activityId: 'ACT-SEP-001', memberId: 'm2', applicantRole: 'MEMBER', name: '김민수', status: 'CONFIRMED' },
+      { activityId: 'ACT-SEP-001', memberId: 'm3', applicantRole: 'MEMBER', name: '이하늘', status: 'CONFIRMED' },
+      { activityId: 'ACT-SEP-002', applicantRole: 'MEMBER', name: '이하늘', status: 'CONFIRMED' }
+    ];
+    const h = createAdminMonthlyStatsHandler({ send: async (c) => ({ Items: c.input.TableName === 'acts' ? activities : apps }) }, 'acts', 'apps', () => new Date('2026-09-30T00:00:00.000Z'));
+    const body = JSON.parse((await h(event({ mode: 'total' }))).body);
+    const rows = body.participants || body.leaderboard || body.rows;
+    const find = (id) => rows.find((r) => r.memberId === id);
+    assert.equal(find('m1').count, 2);
+    assert.equal(find('m2').count, 1);
+    assert.equal(find('m3').count, 2, '이름만 있던 예전 기록이 같은 이름 한 명에게 합쳐짐');
+    assert.equal(rows.filter((r) => r.name === '김민수').length, 2);
+  });
+});

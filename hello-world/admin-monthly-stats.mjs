@@ -70,11 +70,14 @@ const buildLeaderboard = (applications, activityById) => {
       continue;
     }
 
-    const identity = normalizeName(application);
+    // 같은 사람 판단: 전화번호 로그인 뒤 신청은 부원 번호(memberId)로, 그 전 신청은 이름으로
+    const identity = application.memberId ? `m:${application.memberId}` : (normalizeName(application) ? `n:${normalizeName(application)}` : '');
     if (!identity) continue;
 
     if (!people.has(identity)) {
       people.set(identity, {
+        memberId: application.memberId || undefined,
+        nameKey: normalizeName(application),
         name: application.name,
         activities: new Set(),
         latestActivityDate: ''
@@ -90,9 +93,21 @@ const buildLeaderboard = (applications, activityById) => {
     }
   }
 
+  // 예전(이름만) 기록은 같은 이름의 부원이 딱 한 명일 때만 그 사람에게 합친다(동명이인이면 따로 둔다)
+  const byNameKey = new Map();
+  for (const [key, person] of people) if (key.startsWith('m:')) byNameKey.set(person.nameKey, [...(byNameKey.get(person.nameKey) || []), person]);
+  for (const [key, person] of [...people]) {
+    if (!key.startsWith('n:')) continue;
+    const owners = byNameKey.get(person.nameKey) || [];
+    if (owners.length !== 1) continue;
+    person.activities.forEach((id) => owners[0].activities.add(id));
+    people.delete(key);
+  }
+
   const participants = [...people.values()]
     .map((person) => ({
       name: person.name,
+      ...(person.memberId ? { memberId: person.memberId } : {}),
       count: person.activities.size
     }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ko-KR'));
@@ -131,7 +146,7 @@ export const createAdminMonthlyStatsHandler = (
       }),
       scanAll(documentClient, {
         TableName: applicationsTable,
-        ProjectionExpression: 'activityId, applicationId, applicantRole, #name, normalizedName, #status, attendanceStatus',
+        ProjectionExpression: 'activityId, applicationId, memberId, applicantRole, #name, normalizedName, #status, attendanceStatus',
         ExpressionAttributeNames: { '#name': 'name', '#status': 'status' }
       })
     ]);
@@ -160,9 +175,12 @@ export const createAdminMonthlyStatsHandler = (
           item.status === 'ACTIVE' && item.activityDate <= new Date(now().getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10)
           && (!startDate || item.activityDate >= startDate) && (!endDate || item.activityDate <= endDate))
       : [];
-    const people = new Map(leaderboard.map((person) => [normalizeName(person), { ...person, siteCount: person.count, manualCount: 0 }]));
+    const people = new Map(leaderboard.map((person) => [person.memberId ? `m:${person.memberId}` : `n:${normalizeName(person)}`, { ...person, siteCount: person.count, manualCount: 0 }]));
+    // 수동 보정은 이름으로 적으므로: 같은 이름이 한 명이면 그 사람에게, 동명이인이거나 없으면 이름 줄로 따로
     for (const adjustment of adjustments) {
-      const key = normalizeName(adjustment);
+      const nameKey = normalizeName(adjustment);
+      const same = [...people.entries()].filter(([, p]) => normalizeName(p) === nameKey);
+      const key = same.length === 1 ? same[0][0] : `n:${nameKey}`;
       if (!people.has(key)) people.set(key, { name: adjustment.name, siteCount: 0, manualCount: 0 });
       people.get(key).manualCount += adjustment.count;
     }

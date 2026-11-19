@@ -1138,7 +1138,7 @@ const exportApplicationsCsv = async () => {
 const renderMonthlyStats = (data) => {
   const winners = data.mode === 'total' ? (data.leaderboard || []).filter((person) => person.rank === 1) : data.mvp || [];
   const winnerText = winners.length
-    ? winners.map((item) => `${item.name} (${item.count}회)`).join(', ')
+    ? winners.map((item) => { const tag = phoneLast4Of(item) && isSameNameCase(item, data.leaderboard || []) ? ` …${phoneLast4Of(item)}` : ''; return `${item.name}${tag} (${item.count}회)`; }).join(', ')
     : '아직 참여 기록이 없습니다.';
 
   elements.monthlyStatsSummary.innerHTML = `
@@ -1150,7 +1150,7 @@ const renderMonthlyStats = (data) => {
   elements.monthlyStatsBody.innerHTML = (data.leaderboard || []).map((person) => `
     <tr class="${person.rank === 1 ? 'mvp-row' : ''}">
       <td><strong>${person.rank === 1 ? '🏆 ' : ''}${person.rank}위</strong></td>
-      <td>${escapeHtml(person.name)}</td>
+      <td>${nameWithTag(person, data.leaderboard || [])}</td>
       <td><strong>${person.count}회</strong>${data.mode === 'total' ? `<br><small>사이트 ${person.siteCount}회 · 보정 ${person.manualCount > 0 ? '+' : ''}${person.manualCount}회</small>` : ''}</td>
     </tr>`).join('');
 
@@ -1174,7 +1174,7 @@ const loadMonthlyStats = async () => {
     const query = total
       ? new URLSearchParams({ mode: 'total', startDate: elements.statsStartDate.value, endDate: elements.statsEndDate.value })
       : new URLSearchParams({ month });
-    const data = await adminRequest(`/admin/stats/monthly?${query}`);
+    const [data] = await Promise.all([adminRequest(`/admin/stats/monthly?${query}`), loadNameTags()]);
     state.monthlyStats = data;
     renderMonthlyStats(data);
     return data;
@@ -1194,10 +1194,11 @@ const exportMonthlyStatsCsv = async () => {
   try {
     const data = await loadMonthlyStats();
     if (!data?.leaderboard?.length) throw new Error('다운로드할 참여 기록이 없습니다.');
-    const headers = ['순위', '이름', '참여 횟수', '사이트 기록', '수동 보정'];
+    const headers = ['순위', '이름', '전화 뒤 4자리', '참여 횟수', '사이트 기록', '수동 보정'];
     const rows = data.leaderboard.map((person) => [
       person.rank,
       person.name,
+      phoneLast4Of(person),
       person.count,
       person.siteCount ?? person.count,
       person.manualCount ?? 0
