@@ -75,7 +75,7 @@
         <section id="memberView" class="member-app hidden">
           <div class="app-shell">
             <aside class="app-side" id="appSide" aria-label="메뉴">
-              <div class="side-brand"><img src="/hihigh-hand-gate.png" alt="" /><b>HI-HIGH</b></div>
+              <button class="side-brand brand-home" type="button" data-go="home" aria-label="홈으로"><img src="/hihigh-hand-gate.png" alt="" /><b>HI-HIGH</b></button>
               <nav class="side-nav" id="appNav">
                 <button type="button" data-view="home" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/><path d="M10 19v-5h4v5"/></svg><span>홈</span></button>
                 <button type="button" data-view="apply"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>활동 신청</span></button>
@@ -95,7 +95,7 @@
             <div class="app-main">
               <div class="app-top">
                 <button class="menu-button" id="appMenuButton" type="button" aria-label="메뉴 열기" aria-controls="appSide" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-                <span class="app-top-brand"><img src="/hihigh-hand-gate.png" alt="" />HI-HIGH</span>
+                <button class="app-top-brand brand-home" type="button" data-go="home" aria-label="홈으로"><img src="/hihigh-hand-gate.png" alt="" />HI-HIGH</button>
                 <div class="app-user"><button class="user-menu-button" id="userMenuButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="userMenu"><span id="memberWho"></span><svg class="m-only" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3"/></svg></button><span id="memberTreeChip" class="tree-chip hidden"></span><button class="user-logout" id="memberLogoutButton" type="button">로그아웃</button></div>
                 <!-- 폰: 이름을 누르면 나오는 메뉴 -->
                 <div class="user-menu" id="userMenu" role="menu" hidden>

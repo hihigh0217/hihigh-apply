@@ -1007,3 +1007,8 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
   .rt-name { display: none; }
   .rt-art svg { width: 34px; }
 }
+
+/* 왼쪽 위 로고 = 홈으로 */
+.brand-home { border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
+.side-brand.brand-home { width: 100%; }
+.brand-home:focus-visible { outline: 2px solid var(--green-700); outline-offset: 2px; border-radius: 8px; }
