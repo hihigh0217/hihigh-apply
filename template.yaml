@@ -635,7 +635,9 @@ Resources:
               Resource: !GetAtt MembersTable.Arn
             - Effect: Allow
               Action: [dynamodb:Query]
-              Resource: !Sub '${ApplicationsTable.Arn}/index/MemberIndex'
+              Resource:
+                - !Sub '${ApplicationsTable.Arn}/index/MemberIndex'
+                - !GetAtt ApplicationsTable.Arn
             - Effect: Allow
               Action: [dynamodb:BatchGetItem]
               Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'

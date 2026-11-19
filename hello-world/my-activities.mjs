@@ -63,6 +63,37 @@ export const summarize = (applications, activityById, now) => {
   };
 };
 
+// 대기 순번: 같은 활동 · 같은 구분(일반/기자단)의 대기자 중 먼저 신청한 사람 수 + 1 (신청 현황 화면과 같은 순서: 신청 시각 순)
+export const waitlistPosition = (mine, waitlisted) => 1 + waitlisted.filter((o) => o.applicantKey !== mine.applicantKey && (
+  String(o.createdAt || '') < String(mine.createdAt || '')
+  || (String(o.createdAt || '') === String(mine.createdAt || '') && String(o.applicantKey) < String(mine.applicantKey))
+)).length;
+
+const addWaitlistNumbers = async (client, applicationsTable, items, applications) => {
+  await Promise.all(items.filter((i) => i.state === 'WAITLISTED').map(async (item) => {
+    const mine = applications.find((a) => a.activityId === item.activityId && a.status === 'WAITLISTED' && a.applicantRole === item.role);
+    if (!mine) return;
+    try {
+      const list = []; let start;
+      do {
+        const r = await client.send(new QueryCommand({
+          TableName: applicationsTable,
+          KeyConditionExpression: 'activityId = :a',
+          FilterExpression: 'applicantRole = :r AND #s = :w',
+          ProjectionExpression: 'applicantKey, createdAt',
+          ExpressionAttributeNames: { '#s': 'status' },
+          ExpressionAttributeValues: { ':a': item.activityId, ':r': item.role, ':w': 'WAITLISTED' },
+          ExclusiveStartKey: start
+        }));
+        list.push(...(r.Items || [])); start = r.LastEvaluatedKey;
+      } while (start);
+      item.waitlistNo = waitlistPosition(mine, list);
+    } catch (error) {
+      console.warn('waitlist number skipped', item.activityId, error.name); // 순번은 없어도 화면은 보이게
+    }
+  }));
+};
+
 // 열매 나무(마지막 단계)가 되면 고를 수 있는 열매. 화면(web/src/main.js FRUITS · TREE_STAGES)과 같은 값이어야 한다
 export const FRUITS = ['apple', 'peach', 'tangerine', 'cherry', 'lemon', 'grape'];
 export const FRUIT_MIN = 8;
@@ -118,6 +149,7 @@ export const createHandler = (
       }));
       return jsonResponse(200, { fruit });
     }
+    await addWaitlistNumbers(client, applicationsTable, result.items, applications);
     let saved = null;
     if (membersTable) {
       const m = await client.send(new GetCommand({ TableName: membersTable, Key: { memberId: auth.memberId }, ProjectionExpression: 'fruit' }));

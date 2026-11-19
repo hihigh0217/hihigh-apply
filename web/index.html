@@ -110,6 +110,7 @@
               <section class="view" data-panel="home" aria-label="홈">
                 <!-- 폰 홈: 인사 + 작은 나무 카드 -->
                 <div class="m-greet m-only">
+                  <p class="eyebrow-soft">UNIVERSITY VOLUNTEER CLUB</p>
                   <h1 id="greetTitle">안녕하세요</h1>
                   <button class="m-tree" type="button" data-go="my" aria-label="나의 활동으로 가기"><span id="homeTreeM"></span><span class="m-tree-go" aria-hidden="true"></span></button>
                 </div>
@@ -121,6 +122,7 @@
                   </div>
                   <div class="hero2-art" id="heroArt" aria-hidden="true"></div>
                 </header>
+                <button class="home-next hidden" id="homeNext" type="button" data-go="my"></button>
                 <div class="home-cards">
                   <button class="home-card mine" type="button" data-go="my">
                     <span class="hc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8"/><path d="M12 12c0-3.5-2.6-6-6.5-6 0 3.6 2.6 6 6.5 6z"/><path d="M12 13c0-3.2 2.4-5.5 6-5.5 0 3.3-2.4 5.5-6 5.5z"/></svg></span>
@@ -145,7 +147,7 @@
               <!-- 활동 신청 -->
               <section class="view hidden" data-panel="apply" aria-labelledby="applyTitle">
                 <div class="view-head">
-                  <div><h1 id="applyTitle">활동 신청</h1><p>함께할 봉사와 버킷 활동을 골라 신청해 보세요.</p></div>
+                  <div><p class="eyebrow-soft">ACTIVITIES</p><h1 id="applyTitle">활동 신청</h1><p><span class="d-only">함께할 봉사와 버킷 활동을 골라 신청해 보세요.</span><span class="m-only">활동을 골라 신청해 보세요.</span></p></div>
                   <button class="refresh-button" id="refreshActivitiesButton" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16.2 3.2v3.4h-3.4"/></svg>새로고침</button>
                 </div>
                 <div class="apply-filters">
@@ -177,7 +179,7 @@
               <!-- 나무숲 랭킹 -->
               <section class="view hidden" data-panel="forest" aria-labelledby="forestTitle">
                 <div class="view-head">
-                  <div><button class="back-link" type="button" data-go="home">홈으로</button><h1 id="forestTitle">하이하이 나무숲 랭킹</h1><p>함께하는 활동이 모여, 더 푸른 하이하이 숲이 자라요.</p></div>
+                  <div><p class="eyebrow-soft">FOREST RANKING</p><h1 id="forestTitle">하이하이 나무숲 랭킹</h1><p>함께하는 활동이 모여, 더 푸른 하이하이 숲이 자라요.</p></div>
                 </div>
                 <div class="chips forest-tabs" id="forestTabs" role="tablist" aria-label="나무숲 보기">
                   <button class="active" type="button" role="tab" data-forest-tab="rank">랭킹</button>
@@ -186,6 +188,7 @@
                 </div>
                 <p class="view-empty" id="forestStatus" role="status">나무숲을 불러오는 중이에요.</p>
                 <div class="forest-panel" data-forest-panel="rank">
+                  <div class="my-rank hidden" id="forestMyRank" role="status"></div>
                   <div class="podium" id="forestPodium"></div>
                   <div class="soft-card rank-card"><table class="rank-table"><thead><tr><th>순위</th><th>이름</th><th>나무 단계</th><th>참여 횟수</th></tr></thead><tbody id="forestTable"></tbody></table></div>
                   <p class="forest-note">부원 로그인 이후 신청한 활동 중 참여를 마친 것만 세요. 같은 횟수는 같은 순위예요.</p>

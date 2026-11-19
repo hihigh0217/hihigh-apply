@@ -401,13 +401,14 @@ const renderDashMy = () => {
   });
   const list = dash.tab === 'APPLIED' ? applied : done;
   if (!list.length) {
-    list$.innerHTML = `<li class="view-empty">${dash.tab === 'APPLIED' ? '아직 신청한 활동이 없어요. [활동 신청]에서 마음에 드는 활동을 골라 보세요.' : '참여를 마친 활동이 여기에 쌓여요. 첫 참여를 기다리고 있어요.'}</li>`;
+    list$.innerHTML = `<li class="view-empty">${dash.tab === 'APPLIED' ? '아직 신청한 활동이 없어요.' : '참여를 마친 활동이 여기에 쌓여요. 첫 참여를 기다리고 있어요.'}</li>${dash.tab === 'APPLIED' ? '<li class="my-cta"><button class="cta-button" type="button" data-go="apply">다가오는 활동 신청하러 가기</button></li>' : ''}`;
     return;
   }
   list$.innerHTML = list.map((i) => {
-    const [label, tone] = MY_CHIP[i.state] || ['확인 중', ''];
+    const [label0, tone] = MY_CHIP[i.state] || ['확인 중', ''];
+    const label = i.state === 'WAITLISTED' && i.waitlistNo ? `대기 ${i.waitlistNo}번` : label0;
     return `<li><span class="mm-name">${escapeHtml(i.name)}</span><span class="mm-date">${escapeHtml(shortDate(i.activityDate))}</span><span class="mm-chip ${tone}">${label}</span></li>`;
-  }).join('');
+  }).join('') + (dash.tab === 'APPLIED' && list.length < 3 ? '<li class="my-cta"><button class="cta-button ghost" type="button" data-go="apply">다른 활동 둘러보기</button></li>' : '');
 };
 // 내 활동 데이터(나무 · 내 활동 목록 · 신청 버튼 상태에 같이 씀). 실패해도 신청 목록은 보이게 조용히 넘어감
 const loadMyDashboard = async () => {
@@ -420,6 +421,7 @@ const loadMyDashboard = async () => {
     renderTrees(dash.count);
     renderTree(dash.count);
     renderDashMy();
+    renderHomeNext();
   } catch {
     $('homeTree').innerHTML = '<p class="view-empty">나무를 불러오지 못했어요.</p>';
     $('homeTreeM').innerHTML = $('homeTree').innerHTML;
@@ -438,6 +440,15 @@ const renderForest = () => {
   if (!rows.length) { status.textContent = '아직 명단에 부원이 없어요.'; status.classList.remove('hidden'); return; }
   status.classList.add('hidden');
   const meTag = (r) => (r.me ? '<span class="me-tag">나</span>' : '');
+  // 내 순위 카드: 폰에서 내 줄이 아래에 묻히지 않게 위에 고정
+  const me = rows.find((r) => r.me);
+  const myRank = $('forestMyRank');
+  myRank.classList.toggle('hidden', !me);
+  if (me) {
+    const higher = rows.filter((r) => r.count > me.count).map((r) => r.count);
+    const gap = higher.length ? Math.min(...higher) - me.count : 0;
+    myRank.innerHTML = `<span class="mr-rank"><small>내 순위</small><b>${me.rank}위</b></span><span class="mr-text"><span>${me.rank === 1 ? '지금 1위예요! 👑' : `다음 순위까지 <b>${gap}회</b>`}</span><small>참여 ${me.count}회</small></span>`;
+  }
   const top = rows.slice(0, 3);
   const order = [top[1], top[0], top[2]].filter(Boolean);
   $('forestPodium').innerHTML = order.map((r) => {
@@ -662,6 +673,42 @@ const myApplicationFor = (activityId) => {
   return mine && (mine.state === 'UPCOMING' || mine.state === 'WAITLISTED') ? mine : null;
 };
 const todayKst = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+// 오늘(한국 시간)부터 활동 날짜까지 며칠 남았는지
+const daysUntil = (date) => {
+  const [y, m, d] = String(date || '').split('-').map(Number);
+  const [ty, tm, td] = todayKst().split('-').map(Number);
+  if (!y || !m || !d) return -1;
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86400000);
+};
+// 캘린더에 추가: .ics 파일을 만들어 내려받는다(휴대폰에서 열면 캘린더 앱에 들어감). 끝나는 시간이 없어서 2시간으로 둔다
+const icsText = (activity) => {
+  const esc = (v) => String(v || '').replace(/[\\,;]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
+  const [h = 10, mi = 0] = String(activity.startTime || '10:00').split(':').map(Number);
+  const start = new Date(`${activity.activityDate}T${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}:00+09:00`);
+  const stamp = (dt) => dt.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//HI-HIGH//apply//KO', 'BEGIN:VEVENT',
+    `UID:${esc(activity.activityId)}@hihigh`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(new Date(start.getTime() + 2 * 3600 * 1000))}`,
+    `SUMMARY:${esc(`[HI-HIGH] ${activity.name}`)}`, `LOCATION:${esc(activity.place)}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+};
+const downloadIcs = (activityId) => {
+  const activity = state.activities.find((a) => a.activityId === activityId);
+  if (!activity) return;
+  const url = URL.createObjectURL(new Blob([icsText(activity)], { type: 'text/calendar;charset=utf-8' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: `hihigh-${activity.activityDate}.ics` });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+// 홈: 다음 내 활동 한 줄(신청 완료한 것 중 가장 가까운 것, 없으면 숨김)
+const renderHomeNext = () => {
+  const el = $('homeNext');
+  const next = dash.items.filter((i) => i.state === 'UPCOMING' && daysUntil(i.activityDate) >= 0)
+    .sort((a, b) => `${a.activityDate}${a.startTime}`.localeCompare(`${b.activityDate}${b.startTime}`))[0];
+  el.classList.toggle('hidden', !next);
+  if (!next) { el.innerHTML = ''; return; }
+  const n = daysUntil(next.activityDate);
+  const when = n === 0 ? '오늘이에요' : n === 1 ? '내일이에요' : `${n}일 남았어요`;
+  el.innerHTML = `<span class="hn-label">다음 활동</span><span class="hn-text"><b>${escapeHtml(shortDate(next.activityDate))} ${escapeHtml(next.name)}</b><span>${when}</span></span>`;
+};
 const upcomingActivities = (type) => state.activities
   .filter((a) => a.activityDate >= todayKst())
   .filter((a) => type === 'ALL' || typeLabel(a.type) === typeLabel(type))
@@ -680,7 +727,7 @@ const activityCardHtml = (activity) => {
   let action;
   if (mine) {
     const waiting = mine.state === 'WAITLISTED';
-    action = `<span class="act-mine ${waiting ? 'wait' : ''}">${waiting ? '대기 중' : '신청 완료'}${mine.role === 'REPORTER' ? ' · 기자단' : ''}</span>
+    action = `<span class="act-mine ${waiting ? 'wait' : ''}">${waiting ? (mine.waitlistNo ? `대기 ${mine.waitlistNo}번` : '대기 중') : '신청 완료'}${mine.role === 'REPORTER' ? ' · 기자단' : ''}</span>
       <button class="act-btn ghost" type="button" data-cancel="${escapeHtml(activity.activityId)}" data-cancel-role="${escapeHtml(mine.role || 'MEMBER')}">${waiting ? '대기 취소' : '신청 취소'}</button>`;
   } else {
     const label = availability.action === '신청하기' ? '<span class="d-only">활동 </span>신청<span class="d-only">하기</span>' : escapeHtml(availability.action);
@@ -691,11 +738,17 @@ const activityCardHtml = (activity) => {
   const [, mm, dd] = String(activity.activityDate || '').split('-').map(Number);
   const wd = shortDate(activity.activityDate).match(/\((.)\)/)?.[1] || '';
   const subSeats = notOpenYet ? `${formatDateTime(availability.openAt)} 오픈` : left > 0 ? `${left}자리 남음` : availability.available ? '대기 신청 가능' : '마감';
-  const sub = [`${wd} ${String(activity.startTime || '').slice(0, 5)}`.trim(), activity.place || '장소 추후 공지', subSeats].filter(Boolean).join(' · ');
+  const sub = [subSeats, `${wd} ${String(activity.startTime || '').slice(0, 5)}`.trim(), activity.place || '장소 추후 공지'].filter(Boolean).join(' · '); // 남은 자리를 먼저(길면 뒤가 잘린다)
+  const dleft = daysUntil(activity.activityDate);
+  const badges = [
+    dleft >= 0 && dleft <= 7 ? `<span class="act-dday${dleft <= 1 ? ' soon' : ''}">${dleft === 0 ? '오늘' : dleft === 1 ? '내일' : `D-${dleft}`}</span>` : '',
+    !mine && !notOpenYet && left > 0 && left <= 3 ? '<span class="act-hot">마감 임박</span>' : ''
+  ].join('');
+  const calendar = mine && mine.state === 'UPCOMING' ? `<button class="act-roster act-ics" type="button" data-ics="${escapeHtml(activity.activityId)}">캘린더에 추가</button>` : '';
   return `<li class="act-card">
     <div class="act-date m-only" aria-hidden="true"><small>${mm || ''}월</small><b>${String(dd || '').padStart(2, '0')}</b></div>
     <div class="act-info">
-      <div class="act-top"><span class="act-type ${type === '버킷' ? 'bucket' : ''}">${escapeHtml(type)}활동</span><button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button></div>
+      <div class="act-top"><span class="act-type ${type === '버킷' ? 'bucket' : ''}">${escapeHtml(type)}활동</span>${badges}<span class="act-links">${calendar}<button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button></span></div>
       <h3>${escapeHtml(activity.name)}</h3>
       <p class="act-meta">${ICON_CAL}<span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))}</span></p>
       <p class="act-meta">${ICON_PIN}<span>${escapeHtml(activity.place || '장소 추후 공지')}</span></p>
@@ -1719,6 +1772,8 @@ const switchAdminTab = (tab) => {
 elements.roleFilters.addEventListener('click', (event) => { const role = event.target.closest('[data-role]')?.dataset.role; if (role) { state.selectedRole = role; setActiveFilter(elements.roleFilters, role, 'role'); renderActivities(); } });
 elements.typeFilters.addEventListener('click', (event) => { const type = event.target.closest('[data-type]')?.dataset.type; if (type) { state.selectedType = type; setActiveFilter(elements.typeFilters, type, 'type'); renderActivities(); } });
 const onActivityClick = (event) => {
+  const icsId = event.target.closest('[data-ics]')?.dataset.ics;
+  if (icsId) { downloadIcs(icsId); return; }
   const applyId = event.target.closest('[data-apply]')?.dataset.apply;
   const rosterId = event.target.closest('[data-roster]')?.dataset.roster;
   const cancelBtn = event.target.closest('[data-cancel]');
