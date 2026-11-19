@@ -1,11 +1,15 @@
 // 하이 점프업 (두들점프 모티브, 오리지널 그림)
 // - 발판에 닿으면 저절로 통통 튀어 오른다. 화면 왼쪽/오른쪽을 누르고 있으면(키보드 ← →) 그쪽으로 움직인다. 화면 옆으로 나가면 반대편에서 나온다.
 // - 아래로 떨어지면 끝. 점수 = 올라간 최고 높이(m).
-// - 변별력: 높이 올라갈수록 발판 간격이 넓어지고, 움직이는 발판 · 밟으면 부서지는 가짜 발판이 늘고, 스프링은 줄어든다.
+// - 변별력: 높이 올라갈수록 발판 간격이 넓어지고 벌칙 요소가 하나씩 늘어난다. 스프링(9%) · 트램펄린 · 대포(3%)는 운 요소로 계속 나온다.
+// - 올려 주는 것: 스프링 · 트램펄린(150m~) · 대포(3%, 쭉 발사 · 그동안 무적)
+// - 벌칙: 부서지는(50m~) · 움직이는(80m~) · 한 번만 밟히는 구름(150m~) · 얼음(밀림, 250m~) · 끈끈이(낮게 튐, 250m~) · 벌(닿으면 끝, 위에서 밟으면 처치, 300m~) · 가시(밟으면 끝, 400m~)
+// - 길이 막히지 않게: 끈끈이 · 가시 · 부서지는 발판은 항상 '추가' 발판이고, 길이 되는 발판은 언제나 점프로 닿는 거리에 있다.
 // - 공정하게: 가로 폭(360)과 위로 보이는 거리(400)는 모든 기기에서 같다. 120Hz 고정 계산.
 const STEP = 1 / 120;
 const W = 360; const ABOVE = 400; const VIEW = 640;
-const G = 1500; const BOUNCE = 760; const SPRING = 1200; const MOVE = 270;
+const G = 1500; const BOUNCE = 760; const SPRING = 1200; const TRAMP = 1550; const STICKY = 470; const MOVE = 270;
+const CANNON = { vy: 1300, time: 1.1 }; // 대포: 약 140m 쭉
 export const METER = 10;
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -18,17 +22,30 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
   const gapAt = (h) => { const k = Math.min(1, h / 6000); return [48 + k * 62, 82 + k * 88]; }; // 최대 170 < 점프 높이 192
   const addPlatform = (y) => {
     const h = y; const k = Math.min(1, h / 6000);
-    const moving = h > 800 && Math.random() < 0.12 + k * 0.38;
-    const p = { x: rand(28, W - 28), y, w: Math.max(44, 64 - k * 18), kind: moving ? 'move' : 'normal', vx: moving ? (Math.random() < .5 ? -1 : 1) * (50 + k * 90) : 0 };
-    if (!moving && Math.random() < Math.max(0.03, 0.1 - k * 0.07)) p.spring = true;
+    // 길이 되는 발판: 보통 · 움직이는 · 구름(한 번만) · 얼음
+    const r = Math.random(); let kind = 'normal';
+    if (h > 800 && r < 0.12 + k * 0.3) kind = 'move';
+    else if (h > 1500 && r < 0.12 + k * 0.3 + 0.08 + k * 0.1) kind = 'once';
+    else if (h > 2500 && r < 0.12 + k * 0.3 + 0.08 + k * 0.1 + 0.06 + k * 0.08) kind = 'ice';
+    const p = { x: rand(28, W - 28), y, w: Math.max(44, 64 - k * 18), kind, vx: kind === 'move' ? (Math.random() < .5 ? -1 : 1) * (50 + k * 90) : 0 };
+    if (kind === 'normal') { // 운 요소: 계속 같은 확률
+      const q = Math.random();
+      if (h > 300 && q < 0.03) p.cannon = true;
+      else if (h > 1500 && q < 0.07) p.tramp = true;
+      else if (q < 0.16) p.spring = true;
+    }
     s.plats.push(p);
-    // 가짜(부서지는) 발판: 길은 아니지만 헷갈리게
-    if (h > 500 && Math.random() < 0.08 + k * 0.32) s.plats.push({ x: rand(28, W - 28), y: y + rand(18, 40), w: 56, kind: 'break' });
+    // 벌칙(추가 발판): 부서지는 · 끈끈이 · 가시
+    if (h > 500 && Math.random() < 0.08 + k * 0.3) s.plats.push({ x: rand(28, W - 28), y: y + rand(18, 40), w: 56, kind: 'break' });
+    if (h > 2500 && Math.random() < 0.06 + k * 0.14) s.plats.push({ x: rand(28, W - 28), y: y + rand(30, 60), w: 54, kind: 'sticky' });
+    if (h > 4000 && Math.random() < 0.05 + k * 0.15) s.plats.push({ x: rand(28, W - 28), y: y + rand(40, 70), w: 52, kind: 'spike' });
+    // 벌: 좌우로 왔다 갔다
+    if (h > 3000 && Math.random() < 0.05 + k * 0.1) s.bees.push({ x: rand(30, W - 30), y: y + rand(60, 100), vx: (Math.random() < .5 ? -1 : 1) * rand(60, 60 + k * 80), dead: 0 });
   };
   const fill = () => { while (s.topY < s.camTop + 120) { const [a, b] = gapAt(s.topY); s.topY += rand(a, b); addPlatform(s.topY); } };
 
   const reset = () => {
-    s = { t: 0, x: W / 2, y: 30, vx: 0, vy: BOUNCE, face: 1, plats: [{ x: W / 2, y: 20, w: 90, kind: 'normal' }], topY: 20, camTop: ABOVE + 30, maxH: 0, squish: 0, dead: 0 };
+    s = { t: 0, x: W / 2, y: 30, vx: 0, vy: BOUNCE, face: 1, plats: [{ x: W / 2, y: 20, w: 90, kind: 'normal' }], bees: [], topY: 20, camTop: ABOVE + 30, maxH: 0, squish: 0, dead: 0, cannon: 0, push: 0, flip: 0 };
     fill();
   };
   const score = () => Math.floor(s.maxH / METER);
@@ -38,21 +55,42 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     const want = (right ? 1 : 0) - (left ? 1 : 0);
     s.vx += (want * MOVE - s.vx) * Math.min(1, dt * 14);
     if (want) s.face = want;
-    s.x += s.vx * dt;
+    s.x += (s.vx + s.push) * dt; s.push *= Math.exp(-dt * 2.5); // 얼음에서 밀린 힘은 서서히 줄어듦
     if (s.x < -15) s.x += W + 30; if (s.x > W + 15) s.x -= W + 30;
     const prevY = s.y;
-    s.vy -= G * dt; s.y += s.vy * dt;
+    if (s.cannon > 0) { s.cannon -= dt; s.vy = CANNON.vy; } else s.vy -= G * dt;
+    s.y += s.vy * dt;
+    s.flip = Math.max(0, s.flip - dt * 1.6);
     for (const p of s.plats) {
       if (p.kind === 'move') { p.x += p.vx * dt; if (p.x < p.w / 2 || p.x > W - p.w / 2) p.vx = -p.vx; }
       if (p.fall) { p.y -= 300 * dt; }
+      if (p.fade) p.fade = Math.min(1, p.fade + dt * 4);
     }
-    if (s.vy < 0) {
-      for (const p of s.plats) {
-        if (p.broken) continue;
-        if (prevY >= p.y && s.y <= p.y && Math.abs(s.x - p.x) < p.w / 2 + 11) {
-          if (p.kind === 'break') { p.broken = true; p.fall = true; continue; } // 부서지고 그대로 떨어짐
-          s.y = p.y; s.vy = p.spring && Math.abs(s.x - p.x) < 16 ? SPRING : BOUNCE; s.squish = 1;
-          break;
+    for (const e of s.bees) { if (e.dead) { e.dead += dt; e.y -= 200 * dt; continue; } e.x += e.vx * dt; if (e.x < 18 || e.x > W - 18) e.vx = -e.vx; }
+    if (s.cannon <= 0) {
+      // 벌: 위에서 밟으면 처치하고 튀어 오름, 그 밖엔 끝
+      for (const e of s.bees) {
+        if (e.dead) continue;
+        if (Math.abs(s.x - e.x) < 20 && s.y - e.y < 14 && e.y - (s.y + 30) < 4) {
+          if (s.vy < 0 && prevY >= e.y + 4) { e.dead = 0.001; s.vy = BOUNCE; s.squish = 1; } else return over();
+        }
+      }
+      if (s.vy < 0) {
+        for (const p of s.plats) {
+          if (p.broken || p.gone) continue;
+          if (prevY >= p.y && s.y <= p.y && Math.abs(s.x - p.x) < p.w / 2 + 11) {
+            if (p.kind === 'break') { p.broken = true; p.fall = true; continue; } // 부서지고 그대로 떨어짐
+            if (p.kind === 'spike') { s.y = p.y; return over(); }
+            s.y = p.y; s.squish = 1;
+            if (p.cannon && Math.abs(s.x - p.x) < 20) { s.cannon = CANNON.time; s.vy = CANNON.vy; p.fired = true; }
+            else if (p.tramp && Math.abs(s.x - p.x) < 20) { s.vy = TRAMP; s.flip = 1; }
+            else if (p.spring && Math.abs(s.x - p.x) < 16) s.vy = SPRING;
+            else if (p.kind === 'sticky') s.vy = STICKY;
+            else s.vy = BOUNCE;
+            if (p.kind === 'ice') s.push = (Math.random() < .5 ? -1 : 1) * 230;
+            if (p.kind === 'once') { p.gone = true; p.fade = 0.001; }
+            break;
+          }
         }
       }
     }
@@ -61,7 +99,8 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     s.camTop = Math.max(s.camTop, s.y + ABOVE);
     fill();
     const bottom = s.camTop - VIEW;
-    s.plats = s.plats.filter((p) => p.y > bottom - 60);
+    s.plats = s.plats.filter((p) => p.y > bottom - 60 && !(p.fade >= 1));
+    s.bees = s.bees.filter((e) => e.y > bottom - 60 && e.dead < 1);
     if (s.y < bottom - 20) over();
   };
 
@@ -90,13 +129,31 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     for (const p of s.plats) {
       const x = p.x - p.w / 2; const y = toY(p.y);
       if (p.kind === 'break') { ctx.globalAlpha = p.broken ? 0.5 : 1; ctx.fillStyle = '#C9A57A'; rr(x, y, p.w / 2 - 2, 10, 4); rr(x + p.w / 2 + 2, y + (p.broken ? 4 : 0), p.w / 2 - 2, 10, 4); ctx.globalAlpha = 1; continue; }
-      ctx.fillStyle = p.kind === 'move' ? '#6FA7D8' : '#6CC383'; rr(x, y, p.w, 11, 6);
-      ctx.fillStyle = p.kind === 'move' ? '#9CC6EA' : '#9BDCAA'; rr(x + 3, y + 1, p.w - 6, 4, 3);
+      if (p.kind === 'once') { ctx.globalAlpha = 1 - (p.fade || 0); ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.ellipse(p.x - p.w * .22, y + 6, p.w * .3, 7, 0, 0, 7); ctx.ellipse(p.x + p.w * .22, y + 6, p.w * .3, 7, 0, 0, 7); ctx.ellipse(p.x, y + 3, p.w * .28, 8, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; continue; }
+      if (p.kind === 'spike') { ctx.fillStyle = '#7E8794'; rr(x, y + 4, p.w, 9, 4); ctx.fillStyle = '#E8604C'; for (let i = 0; i < 5; i += 1) { const sx = x + 3 + i * (p.w - 6) / 5; ctx.beginPath(); ctx.moveTo(sx, y + 5); ctx.lineTo(sx + (p.w - 6) / 10, y - 6); ctx.lineTo(sx + (p.w - 6) / 5, y + 5); ctx.fill(); } continue; }
+      const col = { move: ['#6FA7D8', '#9CC6EA'], ice: ['#9FDDEB', '#E4F7FB'], sticky: ['#A98BD6', '#C7B2EA'] }[p.kind] || ['#6CC383', '#9BDCAA'];
+      ctx.fillStyle = col[0]; rr(x, y, p.w, 11, 6); ctx.fillStyle = col[1]; rr(x + 3, y + 1, p.w - 6, 4, 3);
+      if (p.kind === 'sticky') { ctx.fillStyle = col[0]; for (const dx of [.2, .5, .78]) { ctx.beginPath(); ctx.ellipse(x + p.w * dx, y + 13, 2.4, 4, 0, 0, 7); ctx.fill(); } }
+      if (p.kind === 'ice') { ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x + 8, y + 8); ctx.lineTo(x + 14, y + 3); ctx.moveTo(x + p.w - 16, y + 8); ctx.lineTo(x + p.w - 10, y + 3); ctx.stroke(); }
       if (p.spring) { ctx.fillStyle = '#F2A33A'; rr(p.x - 9, y - 9, 18, 9, 3); ctx.fillStyle = '#E08A22'; rr(p.x - 11, y - 11, 22, 4, 2); }
+      if (p.tramp) { ctx.strokeStyle = '#3B4A6B'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p.x - 18, y); ctx.lineTo(p.x - 14, y - 10); ctx.moveTo(p.x + 18, y); ctx.lineTo(p.x + 14, y - 10); ctx.stroke(); ctx.fillStyle = '#5B7FD6'; rr(p.x - 20, y - 13, 40, 5, 3); }
+      if (p.cannon) { ctx.fillStyle = '#4A4F5C'; ctx.beginPath(); ctx.arc(p.x, y - 6, 9, Math.PI, 0); ctx.fill(); ctx.fillStyle = p.fired ? '#8A8F9C' : '#2F333D'; rr(p.x - 7, y - 26, 14, 20, 4); ctx.fillStyle = '#E8604C'; rr(p.x - 8, y - 27, 16, 4, 2); }
     }
+    // 벌
+    for (const e of s.bees) {
+      const ex = e.x; const ey = toY(e.y); const flap = Math.sin(s.t * 30) * 3;
+      ctx.save(); ctx.translate(ex, ey); if (e.dead) ctx.rotate(Math.PI); ctx.scale(e.vx < 0 ? -1 : 1, 1);
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.ellipse(-3, -9 - flap, 6, 4, -0.5, 0, 7); ctx.ellipse(4, -9 + flap, 6, 4, 0.5, 0, 7); ctx.fill();
+      ctx.fillStyle = '#F6C343'; ctx.beginPath(); ctx.ellipse(0, 0, 13, 9, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#2B2B2B'; ctx.fillRect(-4, -8, 3, 16); ctx.fillRect(3, -8, 3, 16);
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(9, -2, 2.6, 0, 7); ctx.fill(); ctx.fillStyle = '#2B2B2B'; ctx.beginPath(); ctx.arc(9.6, -2, 1.3, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+    // 대포로 날아가는 중: 불꽃 꼬리
+    if (s.cannon > 0) { const fy = toY(s.y); for (let i = 0; i < 5; i += 1) { ctx.globalAlpha = 0.6 - i * 0.1; ctx.fillStyle = i % 2 ? '#F2A33A' : '#E8604C'; ctx.beginPath(); ctx.ellipse(s.x + Math.sin(s.t * 40 + i) * 3, fy + 8 + i * 12, 7 - i, 9 - i, 0, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; }
     // 캐릭터
     const px = s.x; const py = toY(s.y); const sq = s.squish * 4; const kk = state === 'over' ? Math.max(0.3, 1 - s.dead * 0.6) : 1;
-    ctx.save(); ctx.translate(px, py); ctx.scale(s.face * kk, kk);
+    ctx.save(); ctx.translate(px, py); if (s.flip) { ctx.translate(0, -15); ctx.rotate((1 - s.flip) * Math.PI * 2); ctx.translate(0, 15); } ctx.scale(s.face * kk, kk);
     ctx.fillStyle = '#2F7A55'; rr(-14, -30 + sq, 28, 30 - sq, 10);
     ctx.fillStyle = '#E6F2E0'; rr(-8, -16 + sq * .5, 16, 12 - sq * .5, 6);
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-1, -22 + sq * .6, 4, 0, 7); ctx.arc(8, -22 + sq * .6, 4, 0, 7); ctx.fill();
@@ -148,6 +205,7 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
   return {
     start() { reset(); left = right = false; pointers.clear(); state = 'run'; acc = 0; last = performance.now(); raf = requestAnimationFrame(loop); },
     setBest(v) { best = v; draw(); },
+    _warp(h) { s.y = h; s.camTop = h + ABOVE; s.topY = h - 300; s.plats = s.plats.filter(() => false); s.plats.push({ x: s.x, y: h - 10, w: 80, kind: 'normal' }); fill(); }, // 테스트용: 높은 곳 미리보기
     get state() { return state; },
     destroy() {
       state = 'over'; cancelAnimationFrame(raf);

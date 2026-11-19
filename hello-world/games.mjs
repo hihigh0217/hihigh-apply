@@ -17,7 +17,7 @@ export const GAMES = [
   { id: 'dino', name: '하이 점프', unit: 'm', maxRate: 24, slack: 30 },
   { id: 'stairs', name: '하이 계단', unit: '칸', maxRate: 12, slack: 10 },
   { id: 'zigzag', name: '하이 달려', unit: 'm', maxRate: 25, slack: 20 },
-  { id: 'jump', name: '하이 점프업', unit: 'm', maxRate: 45, slack: 50 },
+  { id: 'jump', name: '하이 점프업', unit: 'm', maxRate: 90, slack: 400 }, // 대포(약 140m를 1초 남짓에) 때문에 넉넉하게
   { id: 'basket', name: '하이 슛', unit: '골', maxRate: 1.5, slack: 3 }
 ];
 export const PERIOD_DAYS = 14;
