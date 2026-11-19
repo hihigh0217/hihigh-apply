@@ -502,18 +502,21 @@ body.member-app main { width: 100%; max-width: none; }
 .hc-forest span:nth-child(2) svg { width: 124px; }
 
 /* 나무 요약(홈 카드 · 나의 활동) */
-.ts { display: grid; grid-template-columns: minmax(0, 1fr) 130px; grid-template-areas: "text art"; align-items: end; gap: 12px; }
+.ts { display: grid; grid-template-columns: 150px minmax(0, 1fr); grid-template-areas: "art text"; align-items: center; gap: 26px; }
 .ts-art { grid-area: art; }
 .ts-art svg { display: block; width: 100%; height: auto; }
-.ts-text { grid-area: text; display: grid; gap: 10px; justify-items: start; padding-bottom: 8px; }
-.ts-pill { padding: 8px 16px; border-radius: 999px; background: #fff; color: var(--ink); font-size: 16px; font-weight: 800; }
-.ts-bar { width: 100%; max-width: 300px; height: 9px; border-radius: 999px; background: #DCE6D4; overflow: hidden; }
+.ts-text { grid-area: text; display: grid; gap: 12px; justify-items: stretch; }
+/* 나무 이름은 크게, 단계는 옆에 작고 흐리게(상자 없이) */
+.ts-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 0; }
+.ts-name b { color: #173E2E; font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; word-break: keep-all; }
+.ts-name span { color: #4F6A57; font-size: 16px; font-weight: 600; }
+.ts-bar { width: 100%; height: 10px; border-radius: 999px; background: #DCE6D4; overflow: hidden; }
 .ts-bar i { display: block; height: 100%; border-radius: inherit; background: var(--btn); transition: width .6s ease; }
 .ts-next, .ts-count { margin: 0; color: #4F5A52; font-size: 15px; }
 .ts-next b, .ts-count b { color: var(--ink); }
 .ts-big { grid-template-columns: 180px minmax(0, 1fr); grid-template-areas: "art text"; align-items: center; gap: 22px; }
 .ts-big .ts-art svg { width: 180px; }
-.ts-big .ts-pill { background: var(--sage); }
+.ts-big .ts-name b { font-size: 28px; }
 
 /* 섹션 머리 · 칩 */
 .sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: 18px; }
@@ -662,7 +665,8 @@ body.member-app main { width: 100%; max-width: none; }
   .hc-text small { font-size: 12.5px; }
   .home-card .ts { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "art"; gap: 2px; }
   .home-card .ts-art svg { width: 84px; margin-left: auto; }
-  .home-card .ts-pill { padding: 0; background: none; color: var(--green-800); font-size: 14px; }
+  .home-card .ts-name b { font-size: 17px; }
+  .home-card .ts-name span { font-size: 12.5px; }
   .home-card .ts-bar, .home-card .ts-next { display: none; }
   .hc-forest span svg { width: 46px; }
   .hc-forest span:nth-child(2) svg { width: 56px; }

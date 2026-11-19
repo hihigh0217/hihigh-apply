@@ -322,10 +322,10 @@ const treeSummaryHtml = (count, { big = false } = {}) => {
   return `<div class="ts ${big ? 'ts-big' : ''}">
     <div class="ts-art">${treeSvg(t.index, dash.fruit || undefined)}</div>
     <div class="ts-text">
-      <span class="ts-pill">${escapeHtml(t.name)} · ${t.index + 1}단계</span>
+      <p class="ts-name"><b>${escapeHtml(t.name)}</b><span>${t.index + 1}단계</span></p>
       ${big ? `<p class="ts-count">누적 참여 <b>${count}회</b></p>` : ''}
       <div class="ts-bar" role="progressbar" aria-label="다음 단계까지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
-      <p class="ts-next">${t.next ? `${big ? `${escapeHtml(t.next.name)}까지` : '다음 단계까지'} <b>${t.remain}회</b>` : '가장 큰 나무까지 자랐어요'}</p>
+      <p class="ts-next">${t.next ? `${big ? `${escapeHtml(t.next.name)}까지` : '다음 단계까지'} <b>${t.remain}회</b>` : '마지막 단계까지 자랐어요'}</p>
     </div>
   </div>`;
 };
