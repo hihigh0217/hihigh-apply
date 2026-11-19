@@ -1,8 +1,8 @@
 // 하이 점프업 (두들점프 모티브, 오리지널 그림)
 // - 발판에 닿으면 저절로 통통 튀어 오른다. 화면 왼쪽/오른쪽을 누르고 있으면(키보드 ← →) 그쪽으로 움직인다. 화면 옆으로 나가면 반대편에서 나온다.
 // - 아래로 떨어지면 끝. 점수 = 올라간 최고 높이(m).
-// - 변별력: 높이 올라갈수록 발판 간격이 넓어지고 벌칙 요소가 하나씩 늘어난다. 스프링(9%) · 트램펄린 · 대포(3%)는 운 요소로 계속 나온다.
-// - 올려 주는 것: 스프링 · 트램펄린(150m~) · 대포(3%, 쭉 발사 · 그동안 무적)
+// - 변별력: 높이 올라갈수록 발판 간격이 넓어지고 벌칙 요소가 하나씩 늘어난다(500m 뒤로는 아주 천천히). 스프링 · 트램펄린 · 대포(2%)는 운 요소로 계속 나온다.
+// - 올려 주는 것: 스프링 · 트램펄린(150m~) · 대포(2%, 쭉 발사 · 그동안 무적)
 // - 벌칙: 부서지는(50m~) · 움직이는(80m~) · 한 번만 밟히는 구름(150m~) · 얼음(밀림, 250m~) · 끈끈이(낮게 튐, 250m~) · 벌(닿으면 끝, 위에서 밟으면 처치, 300m~) · 가시(밟으면 끝, 400m~)
 // - 길이 막히지 않게: 끈끈이 · 가시 · 부서지는 발판은 항상 '추가' 발판이고, 길이 되는 발판은 언제나 점프로 닿는 거리에 있다.
 // - 공정하게: 가로 폭(360)과 위로 보이는 거리(400)는 모든 기기에서 같다. 120Hz 고정 계산.
@@ -12,6 +12,8 @@ const G = 1500; const BOUNCE = 760; const SPRING = 1200; const TRAMP = 1550; con
 const CANNON = { vy: 1300, time: 1.1 }; // 대포: 약 140m 쭉
 export const METER = 10;
 const rand = (a, b) => a + Math.random() * (b - a);
+// 어려움 정도(0~0.8): 500m까지는 빠르게 오르고, 그 뒤로는 아주 천천히(1,250m에서 최대 0.8) — 500m 넘어서 너무 빡세지 않게
+const hard = (h) => (h < 5000 ? h / 9000 : Math.min(0.8, 5000 / 9000 + (h - 5000) / 30000));
 
 export const createGame = (canvas, { onOver, best = 0 } = {}) => {
   const ctx = canvas.getContext('2d');
@@ -19,9 +21,9 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
   let cw = 360; let ch = 640; let scale = 1; let offX = 0;
   let left = false; let right = false;
 
-  const gapAt = (h) => { const k = Math.min(1, h / 6000); return [48 + k * 62, 82 + k * 88]; }; // 최대 170 < 점프 높이 192
+  const gapAt = (h) => { const k = hard(h); return [48 + k * 62, 82 + k * 88]; }; // 최대 152 < 점프 높이 192
   const addPlatform = (y) => {
-    const h = y; const k = Math.min(1, h / 6000);
+    const h = y; const k = hard(h);
     // 길이 되는 발판: 보통 · 움직이는 · 구름(한 번만) · 얼음
     const r = Math.random(); let kind = 'normal';
     if (h > 800 && r < 0.12 + k * 0.3) kind = 'move';
@@ -30,8 +32,8 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     const p = { x: rand(28, W - 28), y, w: Math.max(44, 64 - k * 18), kind, vx: kind === 'move' ? (Math.random() < .5 ? -1 : 1) * (50 + k * 90) : 0 };
     if (kind === 'normal') { // 운 요소: 계속 같은 확률
       const q = Math.random();
-      if (h > 300 && q < 0.03) p.cannon = true;
-      else if (h > 1500 && q < 0.07) p.tramp = true;
+      if (h > 300 && q < 0.02) p.cannon = true;
+      else if (h > 1500 && q < 0.06) p.tramp = true;
       else if (q < 0.16) p.spring = true;
     }
     s.plats.push(p);
