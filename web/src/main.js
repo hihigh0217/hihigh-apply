@@ -137,6 +137,7 @@ const showMemberView = () => {
   dash.forest = null;
   setView(location.hash.slice(1) || 'home', { push: false });
   loadActivities();
+  setTimeout(() => maybePromptPush(), 0); // 알림 창 코드는 파일 아래쪽에 있어 한 박자 뒤에 부른다
 };
 
 const memberRequest = async (path, options = {}) => {
@@ -1779,4 +1780,46 @@ if ('serviceWorker' in navigator) {
 // 신청 시작 전 푸시 알림 (web/src/addon/): [알림 받기] 버튼, 임원진 [알림 설정], 삼성 인터넷 → 크롬 안내
 // 이 화면의 자리(.member-bar · 임원진 메뉴)와 로그인 토큰을 그대로 쓴다. 아래 두 줄을 빼면 기능 전체가 꺼진다.
 window.hihighAddonHost = { config: { apiBase: config.apiBaseUrl }, memberBar: '#pushSlot' };
+// ---------- 활동 신청 알림 창 ----------
+// 처음 로그인했을 때 한 번(이 기기 기준) 어두운 배경 위에 띄우고, 그다음부터는 메뉴 [알림 설정]으로 연다.
+// 버튼 · 알림 켜기 처리는 addon.js 가 #pushSlot 안에 만든다(지원하지 않는 브라우저면 버튼이 없고, 창도 안 띄운다)
+const PUSH_PROMPT_KEY = 'hihighPushPromptSeen';
+const pushDialog = document.getElementById('pushDialog');
+const pushButtonNow = () => document.getElementById('addonPushButton');
+const pushIsOn = () => pushButtonNow()?.getAttribute('aria-pressed') === 'true';
+const paintPushDialog = () => {
+  const on = pushIsOn();
+  document.getElementById('pushDialogTitle').textContent = on ? '활동 신청 알림이 켜져 있어요' : '활동 신청 알림을 받아 보세요';
+  document.getElementById('pushLaterButton').textContent = on ? '닫기' : '나중에 할게요';
+};
+const openPushDialog = () => {
+  if (!pushButtonNow() || pushDialog.open) return;
+  paintPushDialog();
+  pushDialog.showModal();
+};
+const closePushDialog = () => {
+  try { localStorage.setItem(PUSH_PROMPT_KEY, '1'); } catch { /* 저장이 막혀 있으면 다음에 다시 보여 줌 */ }
+  if (pushDialog.open) pushDialog.close();
+};
+pushDialog.addEventListener('close', () => { try { localStorage.setItem(PUSH_PROMPT_KEY, '1'); } catch { /* 무시 */ } });
+document.getElementById('pushDialogClose').addEventListener('click', closePushDialog);
+document.getElementById('pushLaterButton').addEventListener('click', closePushDialog);
+pushDialog.addEventListener('click', (event) => { if (event.target === pushDialog) closePushDialog(); }); // 바깥 어두운 곳을 누르면 닫기
+// 버튼 상태(켜짐/꺼짐)가 바뀌면 제목도 맞춘다
+new MutationObserver(paintPushDialog).observe(document.getElementById('pushSlot'), { subtree: true, attributes: true, attributeFilter: ['aria-pressed'], childList: true });
+document.getElementById('pushSettingsButton').addEventListener('click', () => { setMenu?.(false); openPushDialog(); });
+// addon.js 가 버튼을 만들 때까지 잠깐 기다렸다가: 메뉴 항목을 보이고, 처음이면 창을 띄운다
+const maybePromptPush = () => {
+  let tries = 0;
+  const tick = () => {
+    const btn = pushButtonNow();
+    if (!btn) { if ((tries += 1) < 40) setTimeout(tick, 250); return; }
+    document.getElementById('pushSettingsButton').hidden = false;
+    let seen = false;
+    try { seen = localStorage.getItem(PUSH_PROMPT_KEY) === '1'; } catch { /* 무시 */ }
+    if (seen || pushIsOn() || elements.memberView.classList.contains('hidden')) return;
+    setTimeout(() => { if (!document.querySelector('dialog[open]')) openPushDialog(); }, 600);
+  };
+  tick();
+};
 import('./addon/addon.js').catch((error) => console.warn('Addon setup failed', error));

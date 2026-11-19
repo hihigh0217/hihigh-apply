@@ -82,6 +82,7 @@
                 <button type="button" data-view="my"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8"/><path d="M12 12c0-3.5-2.6-6-6.5-6 0 3.6 2.6 6 6.5 6z"/><path d="M12 13c0-3.2 2.4-5.5 6-5.5 0 3.3-2.4 5.5-6 5.5z"/></svg><span>나의 활동</span></button>
               </nav>
               <div class="side-foot">
+                <button type="button" class="side-link side-push" id="pushSettingsButton" hidden>알림 설정</button>
                 <button type="button" class="side-link" data-proxy="installAppButton">앱 설치</button>
                 <button type="button" class="side-link" data-proxy="adminOpenButton">임원진 로그인</button>
                 <button type="button" class="side-link side-logout" data-proxy="memberLogoutButton">로그아웃</button>
@@ -96,8 +97,6 @@
                 <span class="app-top-brand"><img src="/hihigh-hand-gate.png" alt="" />HI-HIGH</span>
                 <div class="app-user"><span id="memberWho"></span><span id="memberTreeChip" class="tree-chip hidden"></span><button class="user-logout" id="memberLogoutButton" type="button">로그아웃</button></div>
               </div>
-              <!-- 신청 시작 전 알림: [알림 받기] 버튼 자리(web/src/addon/addon.js 가 채움) -->
-              <div class="push-slot" id="pushSlot"></div>
 
               <!-- 홈 -->
               <section class="view" data-panel="home" aria-label="홈">
@@ -335,6 +334,20 @@
       </main>
 
       <footer><span>HI-HIGH 활동 신청</span><span>문의는 임원진에게 연락해 주세요.</span></footer>
+
+      <!-- 활동 신청 알림: 처음 로그인하면 한 번 띄우고, 이후에는 왼쪽 메뉴 [알림 설정]으로 연다 -->
+      <dialog id="pushDialog" class="push-dialog" aria-labelledby="pushDialogTitle">
+        <div class="push-card">
+          <button class="dialog-close" type="button" id="pushDialogClose" aria-label="닫기">×</button>
+          <span class="push-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></span>
+          <h2 id="pushDialogTitle">활동 신청 알림을 받아 보세요</h2>
+          <p class="push-lead">신청이 열리기 <b>10분 전</b>에 미리 알려 드릴게요.<br />인기 활동도 놓치지 않고 신청할 수 있어요.</p>
+          <!-- [알림 받기] 버튼 자리(web/src/addon/addon.js 가 채움) -->
+          <div class="push-slot" id="pushSlot"></div>
+          <button class="push-later" type="button" id="pushLaterButton">나중에 할게요</button>
+          <p class="push-foot">알림은 언제든 메뉴의 <b>알림 설정</b>에서 켜고 끌 수 있어요.</p>
+        </div>
+      </dialog>
 
       <dialog id="applicationDialog" class="form-dialog"><form id="applicationForm"><button class="dialog-close" type="button" data-close-dialog="applicationDialog" aria-label="닫기">×</button><p class="eyebrow">APPLICATION</p><h2 id="applicationDialogTitle">활동 신청</h2><p id="applicationDialogDescription" class="dialog-description"></p><p class="member-apply-who" id="applicationWho"></p><p id="applicationFormMessage" class="form-message" role="alert"></p><button class="primary-button full" type="submit">신청하기</button></form></dialog>
 

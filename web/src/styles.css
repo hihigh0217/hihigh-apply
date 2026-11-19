@@ -840,3 +840,29 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
   .admin-view .monthly-summary { grid-template-columns: 1fr 1fr; }
   .admin-view .monthly-summary .mvp-card { grid-column: 1 / -1; }
 }
+
+/* ---------- 활동 신청 알림 창(처음 로그인 때 한 번 · 메뉴 [알림 설정]) ---------- */
+.push-dialog::backdrop { background: rgba(14, 30, 20, .55); }
+.push-card { position: relative; width: min(92vw, 400px); padding: 34px 28px 24px; border-radius: 22px; background: #FFFDF8; box-shadow: 0 30px 80px rgba(15, 43, 23, .25); text-align: center; font-family: 'Pretendard Variable', Pretendard, 'Noto Sans KR', sans-serif; }
+.push-card .dialog-close { position: absolute; top: 12px; right: 12px; }
+.push-icon { display: inline-grid; place-items: center; width: 56px; height: 56px; margin-bottom: 14px; border-radius: 50%; background: #EAF2E3; color: #2F6B4A; }
+.push-icon svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.push-card h2 { margin: 0 0 10px; color: #173E2E; font-size: 21px; font-weight: 700; letter-spacing: -.02em; word-break: keep-all; }
+.push-lead { margin: 0 0 22px; color: #4F5E54; font-size: 15px; line-height: 1.65; word-break: keep-all; }
+.push-lead b { color: #2F6B4A; }
+.push-card .push-slot { display: block; margin: 0; }
+.push-card .addon-push-button { width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: #1D4F3B; color: #fff; font-size: 16px; font-weight: 600; }
+.push-card .addon-push-button:hover { background: #163F2F; }
+.push-card .addon-push-button.is-on { border: 1px solid #CFE0C8; background: #EEF5E9; color: #2F6B4A; }
+.push-card .addon-push-button.is-warn { border: 1px solid #E3B7B9; background: #fff; color: #A3484E; }
+.push-card .addon-note { margin: 12px 0 0; text-align: left; font-size: 13.5px; }
+.push-card .addon-ask { margin: 10px 0 0; }
+.push-card .addon-push-off { margin: 8px auto 0; font-size: 13px; }
+.push-card .addon-open-chrome { display: block; margin-top: 10px; }
+.push-later { display: block; width: 100%; min-height: 44px; margin-top: 8px; border: 0; border-radius: 12px; background: transparent; color: #5E6F63; font-size: 14.5px; font-weight: 500; }
+.push-later:hover { background: #F2F4EE; }
+.push-foot { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid #ECEFE8; color: #7A857D; font-size: 12.5px; line-height: 1.5; word-break: keep-all; }
+.push-foot b { color: #4F5E54; font-weight: 600; }
+.side-push[hidden] { display: none; }
+.push-dialog { margin: auto; max-width: 100vw; max-height: 100vh; overflow: visible; }
+.push-card { width: min(calc(100vw - 32px), 400px); box-sizing: border-box; }
