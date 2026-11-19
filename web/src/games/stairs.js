@@ -20,18 +20,24 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     s.dirs.push(dir); s.stairs.push(prev + dir);
   };
   const reset = () => {
-    s = { stairs: [0], dirs: [], p: 0, face: 1, time: 1, t: 0, cam: 0, fall: 0, bump: 0 };
+    s = { stairs: [0], dirs: [], p: 0, face: 1, time: 1, t: 0, camX: 0, camY: 0, fromX: 0, fromY: 0, anim: 1, fall: 0 };
     s.dirs.push(1); s.stairs.push(1); // 첫 칸은 오른쪽
     while (s.stairs.length < 40) nextStair();
   };
   const score = () => s.p;
+  const ease = (k) => 1 - (1 - k) * (1 - k);
+  const visPos = () => { const k = ease(s.anim); return { x: s.fromX + (s.stairs[s.p] - s.fromX) * k, y: s.fromY + (s.p - s.fromY) * k, hop: Math.sin(Math.PI * s.anim) }; };
+  // 카메라는 캐릭터를 부드럽게 따라감(프레임마다, 기기 주사율과 상관없이 같은 느낌)
+  const follow = (dt) => { const v = visPos(); const k = 1 - Math.exp(-dt * 9); s.camX += (v.x - s.camX) * k; s.camY += (v.y - s.camY) * k; };
 
   const move = (turn) => {
     if (state !== 'run') return;
     if (turn) s.face = -s.face;
     const want = s.stairs[s.p] + s.face;
     if (s.stairs[s.p + 1] !== want) { s.fall = 0.001; return over(); }
-    s.p += 1; s.bump = 1;
+    // 화면에 보이는 위치는 이전 칸에서 새 칸으로 짧게(0.1초) 통통 넘어가게 — 뚝 끊기지 않게
+    const vis = visPos(); s.fromX = vis.x; s.fromY = vis.y; s.anim = 0;
+    s.p += 1;
     s.time = Math.min(1, s.time + GAIN);
     while (s.stairs.length < s.p + 40) nextStair();
   };
@@ -40,8 +46,7 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     s.t += dt;
     const drain = Math.min(DRAIN.max, DRAIN.start + DRAIN.per * s.p);
     s.time -= drain * dt;
-    s.cam += (s.p - s.cam) * Math.min(1, dt * 14);
-    s.bump = Math.max(0, s.bump - dt * 6);
+    s.anim = Math.min(1, s.anim + dt / 0.1);
     if (s.time <= 0) { s.time = 0; over(); }
   };
 
@@ -65,9 +70,8 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
   const draw = () => {
     sky();
     const cx = cw / 2; const cy = ch * 0.62; const rise = bs * 0.62;
-    const camX = s.stairs[Math.round(s.cam)] ?? 0; // 카메라는 지금 서 있는 칸 근처를 따라감
-    const sx = (i) => cx + (s.stairs[i] - camX) * bs - bs / 2;
-    const sy = (i) => cy - (i - s.cam) * rise;
+    const sx = (i) => cx + (s.stairs[i] - s.camX) * bs - bs / 2;
+    const sy = (i) => cy - (i - s.camY) * rise;
     for (let i = Math.max(0, s.p - 8); i < s.p + 18 && i < s.stairs.length; i += 1) {
       const x = sx(i); const y = sy(i);
       if (y < -bs || y > ch + bs) continue;
@@ -76,8 +80,9 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
       if (i % 10 === 0 && i > 0) { ctx.fillStyle = '#7A5A12'; ctx.font = `700 ${Math.round(bs * .26)}px Pretendard Variable, Pretendard, sans-serif`; ctx.textAlign = 'center'; ctx.fillText(String(i), x + bs / 2, y + rise * .45); }
     }
     // 플레이어(초록 하이하이)
-    const px = sx(s.p) + bs / 2; const py = sy(s.p) - (state === 'over' && s.fall ? -s.fall * 600 : 0);
-    const h = bs * .8; const w = bs * .72; const hop = s.bump * bs * .18;
+    const v = visPos();
+    const px = cx + (v.x - s.camX) * bs; const py = cy - (v.y - s.camY) * rise + (state === 'over' && s.fall ? s.fall * 600 : 0);
+    const h = bs * .8; const w = bs * .72; const hop = v.hop * bs * .22;
     ctx.save(); ctx.translate(px, py - hop); ctx.scale(s.face, 1);
     ctx.fillStyle = '#2F7A55'; rr(-w / 2, -h, w, h, w * .36);
     ctx.fillStyle = '#E6F2E0'; rr(-w * .3, -h * .5, w * .6, h * .4, w * .2);
@@ -103,6 +108,7 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
   const loop = (now) => {
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; acc += dt;
     while (state === 'run' && acc >= STEP) { step(STEP); acc -= STEP; }
+    follow(dt);
     draw();
     if (state === 'run') raf = requestAnimationFrame(loop);
   };
