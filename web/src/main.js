@@ -681,7 +681,7 @@ const daysUntil = (date) => {
   if (!y || !m || !d) return -1;
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86400000);
 };
-// 캘린더: 소개 사이트 /schedule 과 같은 달력 + 이달의 활동. 활동을 누르면 [활동 신청]의 그 카드로 간다
+// 캘린더: 소개 사이트 /schedule 과 같은 달력(이달의 활동 목록은 뺐다). 활동을 누르면 [활동 신청]의 그 카드로 간다
 const cal = { month: null };
 const renderCalendar = () => {
   if (!cal.month) cal.month = todayKst().slice(0, 7);
@@ -702,23 +702,10 @@ const renderCalendar = () => {
     + Array.from({ length: days }, (_, i) => {
       const date = `${cal.month}-${String(i + 1).padStart(2, '0')}`;
       const isToday = date === today;
-      return `<div class="cal-cell"${isToday ? ' data-today aria-current="date"' : ''}><strong>${i + 1}${isToday ? '<span class="sr-only"> (오늘)</span>' : ''}</strong>${items.filter((a) => a.activityDate === date).map(eventHtml).join('')}</div>`;
+      const goable = items.find((a) => a.activityDate === date && canGo(a)); // 폰에서는 막대가 얇아서 칸 전체를 눌러도 이동
+      return `<div class="cal-cell${goable ? ' has-go' : ''}"${goable ? ` data-cal-go="${escapeHtml(goable.activityId)}"` : ''}${isToday ? ' data-today aria-current="date"' : ''}><strong>${i + 1}${isToday ? '<span class="sr-only"> (오늘)</span>' : ''}</strong>${items.filter((a) => a.activityDate === date).map(eventHtml).join('')}</div>`;
     }).join('')
     + '<div class="cal-cell blank"></div>'.repeat(trailing);
-  $('calList').innerHTML = items.length ? items.map((a) => {
-    const [, m, d] = a.activityDate.split('-').map(Number);
-    const wd = shortDate(a.activityDate).match(/\((.)\)/)?.[1] || '';
-    const recruiting = canGo(a) && a.memberRecruitmentStatus !== 'CLOSED';
-    return `<article class="cal-card">
-      <div class="cal-date"><strong>${d}</strong><span>${m}월 (${wd})</span></div>
-      <div class="cal-content">
-        <h3>${escapeHtml(a.name)}</h3>
-        <p class="cal-meta"><span>${escapeHtml(a.place || '장소 미정')}</span><span>${escapeHtml(String(a.startTime || '').slice(0, 5) || '시간 미정')}</span></p>
-        <div class="cal-tags"><span class="cal-tag">${escapeHtml(typeLabel(a.type))}</span><span class="cal-tag ${recruiting ? 'green' : 'gray'}">${recruiting ? '모집 중' : '마감'}</span></div>
-      </div>
-      ${canGo(a) ? `<button type="button" class="cal-arrow" data-cal-go="${escapeHtml(a.activityId)}" aria-label="${escapeHtml(a.name)} 신청하러 가기">↗</button>` : ''}
-    </article>`;
-  }).join('') : '<div class="cal-empty"><b>이달에 등록된 일정이 없어요</b><p>다른 달을 확인하거나 다음 활동을 기다려 주세요.</p></div>';
 };
 // 달력에서 활동을 누르면: [활동 신청]으로 가서 그 카드를 보여 준다
 const goToActivity = (activityId) => {
