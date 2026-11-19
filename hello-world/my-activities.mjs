@@ -2,6 +2,7 @@
 // 신청 기록의 memberId(부원 로그인 이후 신청분)로 찾는다. 이름으로 찾지 않아서 동명이인이 섞이지 않는다.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { BatchGetCommand, DynamoDBDocumentClient, GetCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { normalize1365, save1365, ID1365_MAX } from './member-1365.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -108,6 +109,15 @@ export const createHandler = (
   const auth = event?.requestContext?.authorizer;
   if (!auth?.memberId) return jsonResponse(401, { message: '로그인이 필요해요.' });
   try {
+    // 내 1365 아이디 바꾸기
+    if (event?.httpMethod === 'POST' && String(event?.resource || event?.path || '').endsWith('/me/id1365')) {
+      let b = {};
+      try { b = JSON.parse(event.body || '{}'); } catch { /* 아래에서 거절 */ }
+      const id1365 = normalize1365(b.id1365);
+      if (!id1365) return jsonResponse(400, { message: `1365 아이디를 1~${ID1365_MAX}자로 적어 주세요.` });
+      await save1365(client, membersTable, auth.memberId, id1365);
+      return jsonResponse(200, { id1365, message: '1365 아이디를 바꿨어요.' });
+    }
     const isFruit = event?.httpMethod === 'POST' && String(event?.resource || event?.path || '').endsWith('/me/fruit');
     let fruit = null;
     if (isFruit) {
@@ -151,11 +161,13 @@ export const createHandler = (
     }
     await addWaitlistNumbers(client, applicationsTable, result.items, applications);
     let saved = null;
+    let id1365 = null;
     if (membersTable) {
-      const m = await client.send(new GetCommand({ TableName: membersTable, Key: { memberId: auth.memberId }, ProjectionExpression: 'fruit' }));
+      const m = await client.send(new GetCommand({ TableName: membersTable, Key: { memberId: auth.memberId }, ProjectionExpression: 'fruit, id1365' }));
       saved = FRUITS.includes(m.Item?.fruit) ? m.Item.fruit : null;
+      id1365 = m.Item?.id1365 || null;
     }
-    return jsonResponse(200, { name: auth.memberName, fruit: saved, ...result });
+    return jsonResponse(200, { name: auth.memberName, fruit: saved, id1365, ...result });
   } catch (error) {
     console.error('my activities failed', error);
     return jsonResponse(500, { message: '활동 내역을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' });

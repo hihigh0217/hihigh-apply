@@ -85,6 +85,7 @@
               </nav>
               <div class="side-foot">
                 <button type="button" class="side-link side-push" id="pushSettingsButton" hidden>알림 설정</button>
+                <button type="button" class="side-link" data-open-1365>1365 아이디</button>
                 <button type="button" class="side-link" data-proxy="installAppButton">앱 설치</button>
                 <button type="button" class="side-link" data-proxy="adminOpenButton">임원진 로그인</button>
                 <button type="button" class="side-link side-logout" data-proxy="memberLogoutButton">로그아웃</button>
@@ -101,6 +102,7 @@
                 <!-- 폰: 이름을 누르면 나오는 메뉴 -->
                 <div class="user-menu" id="userMenu" role="menu" hidden>
                   <button type="button" role="menuitem" data-proxy="pushSettingsButton" data-mirror="pushSettingsButton">🔔 알림 설정</button>
+                  <button type="button" role="menuitem" data-open-1365>🙋 1365 아이디</button>
                   <button type="button" role="menuitem" data-proxy="installAppButton" data-mirror="installAppButton">📲 앱 설치</button>
                   <button type="button" role="menuitem" data-proxy="adminOpenButton">임원진 로그인</button>
                   <button type="button" role="menuitem" class="um-logout" data-proxy="memberLogoutButton">로그아웃</button>
@@ -362,6 +364,7 @@
                 <div class="members-head-actions">
                   <button class="secondary-button admin-action" id="membersUploadToggle" type="button">명단 추가</button>
                   <button class="primary-button admin-action" id="membersSyncToggle" type="button">새 기수 명단 맞추기</button>
+                  <button class="secondary-button admin-action" id="membersExportButton" type="button">명단 엑셀</button>
                 </div>
               </div>
               <form id="membersSyncForm" class="members-upload members-sync hidden">
@@ -396,7 +399,7 @@
               <div class="admin-filters members-filters">
                 <label>이름 찾기<input id="membersSearch" type="search" placeholder="이름" /></label>
               </div>
-              <div class="table-wrap"><table class="members-table"><thead><tr><th>이름</th><th>전화번호</th><th>최근 로그인</th><th>작업</th></tr></thead><tbody id="membersBody"></tbody></table></div>
+              <div class="table-wrap"><table class="members-table"><thead><tr><th>이름</th><th>전화번호</th><th>1365 아이디</th><th>최근 로그인</th><th>작업</th></tr></thead><tbody id="membersBody"></tbody></table></div>
               <p class="admin-note">전화번호는 원문을 저장하지 않고 뒤 4자리만 보여요. 번호를 잘못 올렸으면 그 줄을 지우고 다시 올려 주세요. 폰을 잃어버렸으면 [로그인 끊기]를 눌러 주세요.</p>
             </section>
             </div>
@@ -421,7 +424,9 @@
         </div>
       </dialog>
 
-      <dialog id="applicationDialog" class="form-dialog"><form id="applicationForm"><button class="dialog-close" type="button" data-close-dialog="applicationDialog" aria-label="닫기">×</button><p class="eyebrow">APPLICATION</p><h2 id="applicationDialogTitle">활동 신청</h2><p id="applicationDialogDescription" class="dialog-description"></p><p class="member-apply-who" id="applicationWho"></p><p id="applicationFormMessage" class="form-message" role="alert"></p><button class="primary-button full" type="submit">신청하기</button></form></dialog>
+      <!-- 1365 아이디 바꾸기(부원: 내 것 / 임원진: 명단에서 고르기) -->
+      <dialog id="id1365Dialog" class="form-dialog"><form id="id1365Form"><button class="dialog-close" type="button" data-close-dialog="id1365Dialog" aria-label="닫기">×</button><p class="eyebrow">1365</p><h2 id="id1365Title">1365 아이디</h2><p class="dialog-description" id="id1365Desc">봉사 시간을 1365에 등록할 때 써요.</p><label for="id1365Input">1365 아이디</label><input id="id1365Input" type="text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" required /><p id="id1365Message" class="form-message" role="alert"></p><button class="primary-button full" type="submit">저장하기</button></form></dialog>
+      <dialog id="applicationDialog" class="form-dialog"><form id="applicationForm"><button class="dialog-close" type="button" data-close-dialog="applicationDialog" aria-label="닫기">×</button><p class="eyebrow">APPLICATION</p><h2 id="applicationDialogTitle">활동 신청</h2><p id="applicationDialogDescription" class="dialog-description"></p><p class="member-apply-who" id="applicationWho"></p><div class="id1365-field" id="id1365Field" hidden><label for="applyId1365">1365 아이디</label><input id="applyId1365" type="text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" /><small>첫 봉사 신청이라 한 번만 받아요. 봉사 시간 등록에만 써요. 아직 없으면 아무거나 적고, 가입한 뒤 [1365 아이디]에서 바꿔 주세요.</small></div><p id="applicationFormMessage" class="form-message" role="alert"></p><button class="primary-button full" type="submit">신청하기</button></form></dialog>
 
       <dialog id="cancelDialog" class="form-dialog"><form id="cancelForm"><button class="dialog-close" type="button" data-close-dialog="cancelDialog" aria-label="닫기">×</button><p class="eyebrow">CANCELLATION</p><h2>신청 취소</h2><p id="cancelDialogDescription" class="dialog-description"></p><p class="member-apply-who" id="cancelWho"></p><p id="cancelFormMessage" class="form-message" role="alert"></p><button class="danger-button full" type="submit">취소 내역 확인</button></form></dialog>
 

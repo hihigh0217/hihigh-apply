@@ -525,6 +525,13 @@ Resources:
             Method: post
             Auth:
               Authorizer: ClubAdminAuthorizer
+        SetMember1365:
+          Type: Api
+          Properties:
+            Path: /admin/members/{memberId}/id1365
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
         SyncMembers:
           Type: Api
           Properties:
@@ -653,6 +660,13 @@ Resources:
           Type: Api
           Properties:
             Path: /me/fruit
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        MyId1365:
+          Type: Api
+          Properties:
+            Path: /me/id1365
             Method: post
             Auth:
               Authorizer: MemberAuthorizer
@@ -785,17 +799,24 @@ Resources:
       Environment:
         Variables:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
+          MEMBERS_TABLE: !Ref MembersTable
       Policies:
         - Statement:
             - Effect: Allow
               Action:
                 - dynamodb:UpdateItem
+                - dynamodb:GetItem
               Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
             - Effect: Allow
               Action:
                 - dynamodb:GetItem
                 - dynamodb:PutItem
               Resource: !GetAtt ApplicationsTable.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt MembersTable.Arn
       Events:
         CreateApplication:
           Type: Api

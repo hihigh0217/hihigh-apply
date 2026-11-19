@@ -419,6 +419,7 @@ const loadMyDashboard = async () => {
     dash.byActivity = new Map(dash.items.map((i) => [i.activityId, i]));
     dash.count = data.summary?.participated || 0;
     dash.fruit = FRUITS.some((f) => f.id === data.fruit) ? data.fruit : null;
+    dash.id1365 = data.id1365 || null;
     renderTrees(dash.count);
     renderTree(dash.count);
     renderDashMy();
@@ -868,6 +869,8 @@ const openApplication = (activityId) => {
   elements.applicationFormMessage.textContent = '';
   elements.applicationForm.reset();
   elements.applicationWho.textContent = `${readMemberSession()?.name || ''}님 이름으로 신청해요.`;
+  // 첫 봉사 신청이면 같은 창 안에서 1365 아이디를 받는다(누르는 횟수는 그대로)
+  show1365Field(typeLabel(state.selectedActivity.type) === '봉사' && !dash.id1365);
   elements.applicationDialog.showModal();
 };
 
@@ -881,17 +884,28 @@ const openCancellation = (activityId) => {
   elements.cancelDialog.showModal();
 };
 
+const show1365Field = (on) => {
+  $('id1365Field').hidden = !on;
+  $('applyId1365').required = on;
+  if (!on) $('applyId1365').value = '';
+};
 const submitApplication = async (event) => {
   event.preventDefault();
-  const button = event.submitter;
+  const button = event.submitter || elements.applicationForm.querySelector('[type="submit"]');
+  const need1365 = !$('id1365Field').hidden;
+  const id1365 = $('applyId1365').value.trim();
+  if (need1365 && !id1365) { elements.applicationFormMessage.textContent = '1365 아이디를 적어 주세요.'; $('applyId1365').focus(); return; }
   button.disabled = true; button.textContent = '신청 처리 중…'; elements.applicationFormMessage.textContent = '';
   try {
-    const data = await memberRequest('/applications', { method: 'POST', body: JSON.stringify({ activityId: state.selectedActivity.activityId, applicantRole: state.selectedRole }) });
+    const data = await memberRequest('/applications', { method: 'POST', body: JSON.stringify({ activityId: state.selectedActivity.activityId, applicantRole: state.selectedRole, ...(need1365 ? { id1365 } : {}) }) });
+    if (need1365) dash.id1365 = id1365;
     elements.applicationDialog.close();
     showResult({ title: data.status === 'WAITLISTED' ? '대기 신청이 접수되었어요' : '신청이 확정되었어요', message: data.message, status: data.status, icon: data.status === 'WAITLISTED' ? '⌛' : '✓' });
     await loadActivities();
-  } catch (error) { elements.applicationFormMessage.textContent = error.message; }
-  finally { button.disabled = false; button.textContent = '신청하기'; }
+  } catch (error) {
+    elements.applicationFormMessage.textContent = error.message;
+    if (error.data?.need1365) { show1365Field(true); $('applyId1365').focus(); } // 화면 정보가 오래돼 칸이 안 보였던 경우
+  } finally { button.disabled = false; button.textContent = '신청하기'; }
 };
 
 const requestCancellation = (confirmVacancy = false) => memberRequest('/applications/cancel', { method: 'POST', body: JSON.stringify({ activityId: state.selectedActivity.activityId, applicantRole: state.selectedRole, confirmVacancy }) });
@@ -1036,6 +1050,7 @@ const loadNameTags = async () => {
   } catch { /* 명단을 못 받아도 신청 목록은 그대로 보여 준다 */ }
 };
 const phoneLast4Of = (application) => nameTagState.byId.get(application.memberId)?.phoneLast4 || '';
+const id1365Of = (application) => nameTagState.byId.get(application.memberId)?.id1365 || '';
 const isSameNameCase = (application, applications) => {
   const key = String(application.name || '').replace(/\s+/g, '');
   if (nameTagState.dupNames.has(key)) return true;
@@ -1084,7 +1099,7 @@ const renderAdminApplications = () => {
     const attendanceControl = application.status === 'CONFIRMED' && !activityCancelled
       ? `<select class="attendance-select ${escapeHtml(attendanceStatus.toLowerCase())}" data-attendance-application="${escapeHtml(application.applicationId)}" aria-label="${escapeHtml(application.name)} 출석 상태"><option value="ATTENDED" ${attendanceStatus === 'ATTENDED' ? 'selected' : ''}>참여</option><option value="ABSENT" ${attendanceStatus === 'ABSENT' ? 'selected' : ''}>불참</option></select>`
       : '<span class="muted-text">-</span>';
-    return `<tr><td><strong>${escapeHtml(activity?.name || application.activityId)}</strong></td><td>${escapeHtml(roleLabel(application.applicantRole))}</td><td>${nameWithTag(application, state.adminApplications)}</td><td><span class="status-pill ${escapeHtml(application.displayStatus.toLowerCase())}">${escapeHtml(statusLabel(application.displayStatus))}</span></td><td>${attendanceControl}</td><td>${escapeHtml(formatDateTime(application.createdAt))}</td><td><span class="table-actions">${editNameAction}${replacementAction}${cancelApplicationAction}</span></td></tr>`;
+    return `<tr><td><strong>${escapeHtml(activity?.name || application.activityId)}</strong></td><td>${escapeHtml(roleLabel(application.applicantRole))}</td><td>${nameWithTag(application, state.adminApplications)}${id1365Of(application) ? `<small class="id1365-sub">1365 ${escapeHtml(id1365Of(application))}</small>` : ''}</td><td><span class="status-pill ${escapeHtml(application.displayStatus.toLowerCase())}">${escapeHtml(statusLabel(application.displayStatus))}</span></td><td>${attendanceControl}</td><td>${escapeHtml(formatDateTime(application.createdAt))}</td><td><span class="table-actions">${editNameAction}${replacementAction}${cancelApplicationAction}</span></td></tr>`;
   };
 
   elements.adminApplicationsBody.innerHTML = [...grouped.entries()]
@@ -1209,9 +1224,9 @@ const exportApplicationsCsv = async () => {
   button.disabled = true;
   button.textContent = '파일 만드는 중…';
   try {
-    const applications = await loadAllApplicationsForExport();
+    const [applications] = await Promise.all([loadAllApplicationsForExport(), loadNameTags()]);
     if (!applications.length) throw new Error('다운로드할 신청자가 없습니다.');
-    const headers = ['활동 ID', '활동명', '신청 구분', '이름', '전화 뒤 4자리', '상태', '출석', '접수 시각', '취소 시각', '대기 승격 시각', '대타 확정 시각'];
+    const headers = ['활동 ID', '활동명', '신청 구분', '이름', '전화 뒤 4자리', '1365 아이디', '상태', '출석', '접수 시각', '취소 시각', '대기 승격 시각', '대타 확정 시각'];
     const rows = applications.map((application) => {
       const activity = adminActivityById(application.activityId) || publicActivityById(application.activityId);
       const displayStatus = isActivityCancelled(application.activityId) ? 'ACTIVITY_CANCELLED' : application.status;
@@ -1221,6 +1236,7 @@ const exportApplicationsCsv = async () => {
         roleLabel(application.applicantRole),
         application.name,
         phoneLast4Of(application),
+        id1365Of(application),
         statusLabel(displayStatus),
         application.status === 'CONFIRMED' && displayStatus !== 'ACTIVITY_CANCELLED' ? attendanceLabel(application.attendanceStatus) : '-',
         application.createdAt || '',
@@ -1570,8 +1586,9 @@ const renderMembers = () => {
     : '아직 명단이 없어요. [명단 추가]나 [새 기수 명단 맞추기]로 시작해 주세요.';
   elements.membersBody.innerHTML = list.map((m) => `<tr>
     <td>${escapeHtml(m.name)}</td><td>${m.phoneLast4 ? `010-****-${escapeHtml(m.phoneLast4)}` : '-'}</td>
+    <td class="members-1365">${m.id1365 ? `<span class="id1365-tag">${escapeHtml(m.id1365)}</span>` : '<span class="muted-text">미입력</span>'}</td>
     <td>${formatShortDate(m.lastLoginAt)}</td>
-    <td class="members-actions"><button class="mini-button" type="button" data-force-logout="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}" ${m.lastLoginAt ? '' : 'disabled'}>로그인 끊기</button><button class="mini-button danger" type="button" data-member-remove="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}">명단에서 빼기</button></td>
+    <td class="members-actions"><button class="mini-button" type="button" data-edit-1365="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}" data-current="${escapeHtml(m.id1365 || '')}">1365 수정</button><button class="mini-button" type="button" data-force-logout="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}" ${m.lastLoginAt ? '' : 'disabled'}>로그인 끊기</button><button class="mini-button danger" type="button" data-member-remove="${escapeHtml(m.memberId)}" data-name="${escapeHtml(m.name)}">명단에서 빼기</button></td>
   </tr>`).join('');
 };
 
@@ -1760,8 +1777,8 @@ const backupSeason = async () => {
     } while (nextToken);
     downloadCsv(`기수백업_활동_${day}.csv`, ['활동 ID', '활동명', '종류', '날짜', '시작', '장소', '일반 정원', '기자단 정원', '확정(일반)', '확정(기자단)', '상태'],
       activities.map((a) => [a.activityId, a.name, typeLabel(a.type), a.activityDate, a.startTime, a.place, a.memberCapacity, a.reporterCapacity, a.confirmedCount || 0, a.reporterCount || 0, a.activityStatus === 'CANCELLED' ? '활동 취소' : '진행']));
-    downloadCsv(`기수백업_신청자_${day}.csv`, ['활동명', '날짜', '구분', '이름', '전화 뒤 4자리', '상태', '출석', '접수 시각'],
-      applications.map((a) => { const act = actById.get(a.activityId); return [act?.name || a.activityId, act?.activityDate || '', roleLabel(a.applicantRole), a.name, phoneLast4Of(a), statusLabel(a.status), a.status === 'CONFIRMED' ? attendanceLabel(a.attendanceStatus) : '-', a.createdAt || '']; }));
+    downloadCsv(`기수백업_신청자_${day}.csv`, ['활동명', '날짜', '구분', '이름', '전화 뒤 4자리', '1365 아이디', '상태', '출석', '접수 시각'],
+      applications.map((a) => { const act = actById.get(a.activityId); return [act?.name || a.activityId, act?.activityDate || '', roleLabel(a.applicantRole), a.name, phoneLast4Of(a), id1365Of(a), statusLabel(a.status), a.status === 'CONFIRMED' ? attendanceLabel(a.attendanceStatus) : '-', a.createdAt || '']; }));
     downloadCsv(`기수백업_누적참여횟수_${day}.csv`, ['순위', '이름', '전화 뒤 4자리', '참여 횟수', '사이트 기록', '수동 보정'],
       (totals.leaderboard || []).map((p) => [p.rank, p.name, phoneLast4Of(p), p.count, p.siteCount ?? p.count, p.manualCount ?? 0]));
     seasonState.backupDone = true; paintSeasonButton();
@@ -1966,6 +1983,8 @@ $('membersSyncResult').addEventListener('click', (event) => { if (event.target.c
 elements.membersBody.addEventListener('click', async (event) => {
   const resetBtn = event.target.closest('[data-force-logout]');
   const removeBtn = event.target.closest('[data-member-remove]');
+  const edit1365 = event.target.closest('[data-edit-1365]');
+  if (edit1365) { open1365Dialog({ memberId: edit1365.getAttribute('data-edit-1365'), name: edit1365.dataset.name, current: edit1365.dataset.current }); return; }
   try {
     if (resetBtn && window.confirm(`${resetBtn.dataset.name}님 기기의 로그인을 모두 끊을까요? 폰을 잃어버렸을 때 써요. 본인은 번호로 다시 로그인하면 돼요.`)) {
       const data = await adminRequest(`/admin/members/${resetBtn.dataset.forceLogout}/logout`, { method: 'POST', body: '{}' });
@@ -1977,6 +1996,48 @@ elements.membersBody.addEventListener('click', async (event) => {
     }
   } catch (error) { showToast(error.message); }
 });
+// ---------- 1365 아이디 바꾸기: 부원(내 것) · 임원진(명단의 한 사람) ----------
+const id1365State = { memberId: null };
+const open1365Dialog = ({ memberId = null, name = '', current = '' } = {}) => {
+  id1365State.memberId = memberId;
+  $('id1365Title').textContent = memberId ? `${name}님의 1365 아이디` : '내 1365 아이디';
+  $('id1365Desc').textContent = memberId ? '부원이 잘못 적었을 때 고쳐 주세요. 봉사 시간 등록에만 써요.' : (current ? '잘못 적었거나 새로 가입했으면 바꿔 주세요. 봉사 시간 등록에만 써요.' : '첫 봉사 신청 때 적은 아이디가 없어요. 지금 적어 두면 신청할 때 다시 묻지 않아요.');
+  $('id1365Input').value = current || '';
+  $('id1365Message').textContent = '';
+  $('id1365Dialog').showModal();
+  setTimeout(() => $('id1365Input').focus(), 50);
+};
+document.addEventListener('click', (event) => {
+  if (!event.target.closest?.('[data-open-1365]')) return;
+  setMenu(false); setUserMenu(false);
+  open1365Dialog({ current: dash.id1365 || '' });
+});
+$('id1365Form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const value = $('id1365Input').value.trim();
+  if (!value) { $('id1365Message').textContent = '1365 아이디를 적어 주세요.'; return; }
+  const button = event.submitter || $('id1365Form').querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    if (id1365State.memberId) {
+      const data = await adminRequest(`/admin/members/${id1365State.memberId}/id1365`, { method: 'POST', body: JSON.stringify({ id1365: value }) });
+      showToast(data.message); await loadMembers();
+    } else {
+      const data = await memberRequest('/me/id1365', { method: 'POST', body: JSON.stringify({ id1365: value }) });
+      dash.id1365 = data.id1365; showToast(data.message);
+    }
+    $('id1365Dialog').close();
+  } catch (error) { $('id1365Message').textContent = error.message; }
+  finally { button.disabled = false; }
+});
+// 부원 명단 엑셀(이름 · 전화 뒤 4자리 · 1365 아이디 · 최근 로그인)
+$('membersExportButton').addEventListener('click', () => {
+  if (!membersState.list.length) { showToast('명단이 비어 있어요.'); return; }
+  const day = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  downloadCsv(`부원명단_${day}.csv`, ['이름', '전화 뒤 4자리', '1365 아이디', '최근 로그인'],
+    membersState.list.map((m) => [m.name, m.phoneLast4 || '', m.id1365 || '', m.lastLoginAt ? formatShortDate(m.lastLoginAt) : '']));
+});
+
 elements.adminLogoutButton.addEventListener('click', () => { clearAdminToken(); state.adminApplications = []; state.adminActivities = []; state.monthlyStats = null; elements.adminDashboard.classList.add('hidden'); elements.adminLoginPanel.classList.remove('hidden'); showToast('로그아웃했습니다.'); });
 
 elements.monthlyStatsMonth.value = new Date(Date.now() + (9 * 60 * 60 * 1000)).toISOString().slice(0, 7);

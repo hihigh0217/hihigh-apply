@@ -14,6 +14,7 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import { createStore as createSettingsStore } from './admin-auth.mjs';
 import { createStore as createAddonStore } from './addon-api.mjs';
+import { normalize1365, save1365, ID1365_MAX } from './member-1365.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -125,7 +126,7 @@ export const createMemberStore = (
     do {
       const r = await client.send(new ScanCommand({
         TableName: membersTable, ExclusiveStartKey: start,
-        ProjectionExpression: 'memberId, #n, phoneLast4, createdAt, lastLoginAt',
+        ProjectionExpression: 'memberId, #n, phoneLast4, createdAt, lastLoginAt, id1365',
         ExpressionAttributeNames: { '#n': 'name' }
       }));
       items.push(...(r.Items || [])); start = r.LastEvaluatedKey;
@@ -158,6 +159,12 @@ export const createMemberStore = (
       return r.Attributes;
     } catch (error) {
       if (error?.name === 'ConditionalCheckFailedException') return null;
+      throw error;
+    }
+  },
+  async set1365(memberId, id1365) {
+    try { await save1365(client, membersTable, memberId, id1365); return true; } catch (error) {
+      if (error?.name === 'ConditionalCheckFailedException') return false;
       throw error;
     }
   },
@@ -215,7 +222,7 @@ export const createHandler = (store = createMemberStore(), clock = () => Date.no
 
     if (route === 'GET /admin/members') {
       const members = (await store.list())
-        .map((m) => ({ memberId: m.memberId, name: m.name, phoneLast4: m.phoneLast4 || '', createdAt: m.createdAt, lastLoginAt: m.lastLoginAt || null}))
+        .map((m) => ({ memberId: m.memberId, name: m.name, phoneLast4: m.phoneLast4 || '', id1365: m.id1365 || '', createdAt: m.createdAt, lastLoginAt: m.lastLoginAt || null}))
         .sort((a, b) => a.name.localeCompare(b.name, 'ko-KR') || a.phoneLast4.localeCompare(b.phoneLast4));
       return jsonResponse(200, { members });
     }
@@ -300,6 +307,17 @@ export const createHandler = (store = createMemberStore(), clock = () => Date.no
       const pushRemoved = await removePush(memberId).catch((error) => { console.warn('push cleanup failed', error?.name); return 0; });
       console.log(JSON.stringify({ event: 'member_removed', by: adminName, memberId, pushRemoved }));
       return jsonResponse(200, { message: '명단에서 뺐어요.' });
+    }
+
+    // 1365 아이디 고치기(부원이 잘못 적었을 때)
+    if (route === 'POST /admin/members/{memberId}/id1365') {
+      const memberId = String(event.pathParameters?.memberId || '');
+      if (!/^[a-f0-9]{32}$/.test(memberId)) return jsonResponse(400, { message: '잘못된 부원 번호예요.' });
+      const id1365 = normalize1365(body.id1365);
+      if (!id1365) return jsonResponse(400, { message: `1365 아이디를 1~${ID1365_MAX}자로 적어 주세요.` });
+      if (!await store.set1365(memberId, id1365)) return jsonResponse(404, { message: '명단에 없는 부원이에요.' });
+      console.log(JSON.stringify({ event: 'member_1365_set', by: adminName, memberId }));
+      return jsonResponse(200, { id1365, message: '1365 아이디를 바꿨어요.' });
     }
 
     if (route === 'POST /admin/members/{memberId}/logout') {
