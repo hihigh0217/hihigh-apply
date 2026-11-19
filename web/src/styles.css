@@ -1038,13 +1038,6 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
 .act-dday.soon { background: #1D4F3B; color: #fff; }
 .act-hot { background: #FBE7E4; color: #A3484E; }
 
-/* 홈: 다음 내 활동 한 줄 */
-.home-next { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 20px; padding: 14px 18px; border: 1px solid #E1EAD8; border-radius: 16px; background: #fff; color: var(--ink); text-align: left; }
-.home-next::after { content: ''; flex: none; width: 7px; height: 7px; margin-left: auto; border-top: 1.8px solid #7A857D; border-right: 1.8px solid #7A857D; transform: rotate(45deg); }
-.hn-label { flex: none; padding: 4px 10px; border-radius: 999px; background: #E6F0E2; color: #2F6B4A; font-size: 12px; font-weight: 700; }
-.hn-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
-.hn-text b { font-size: 15px; font-weight: 700; word-break: keep-all; }
-.hn-text > span { color: #5F6A62; font-size: 13px; }
 
 /* 나의 활동: 비어 있거나 적을 때 신청하러 가기 */
 .my-mini li.my-cta { display: block; padding: 14px 0 4px; border-bottom: 0; text-align: center; list-style: none; }
@@ -1086,8 +1079,6 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
   .act-dday, .act-hot { padding: 2px 7px; }
   .act-btn.ghost { position: relative; }
   .act-btn.ghost::after { content: ''; position: absolute; inset: -12px -8px; }
-  .home-next { margin: 12px 0 0; padding: 12px 14px; }
-  .hn-text b { font-size: 14px; }
   .my-rank { margin-bottom: 14px; }
 }
 .my-extras-button { padding-block: 0; }

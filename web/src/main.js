@@ -422,7 +422,6 @@ const loadMyDashboard = async () => {
     renderTrees(dash.count);
     renderTree(dash.count);
     renderDashMy();
-    renderHomeNext();
   } catch {
     $('homeTree').innerHTML = '<p class="view-empty">나무를 불러오지 못했어요.</p>';
     $('homeTreeM').innerHTML = $('homeTree').innerHTML;
@@ -750,17 +749,6 @@ document.addEventListener('click', (event) => {
   if (go) goToActivity(go);
 });
 
-// 홈: 다음 내 활동 한 줄(신청 완료한 것 중 가장 가까운 것, 없으면 숨김)
-const renderHomeNext = () => {
-  const el = $('homeNext');
-  const next = dash.items.filter((i) => i.state === 'UPCOMING' && daysUntil(i.activityDate) >= 0)
-    .sort((a, b) => `${a.activityDate}${a.startTime}`.localeCompare(`${b.activityDate}${b.startTime}`))[0];
-  el.classList.toggle('hidden', !next);
-  if (!next) { el.innerHTML = ''; return; }
-  const n = daysUntil(next.activityDate);
-  const when = n === 0 ? '오늘이에요' : n === 1 ? '내일이에요' : `${n}일 남았어요`;
-  el.innerHTML = `<span class="hn-label">다음 활동</span><span class="hn-text"><b>${escapeHtml(shortDate(next.activityDate))} ${escapeHtml(next.name)}</b><span>${when}</span></span>`;
-};
 const upcomingActivities = (type) => state.activities
   .filter((a) => a.activityDate >= todayKst())
   .filter((a) => type === 'ALL' || typeLabel(a.type) === typeLabel(type))
