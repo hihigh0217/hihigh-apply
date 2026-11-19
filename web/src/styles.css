@@ -1235,3 +1235,6 @@ dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: 
 .game-rank .gn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-sub { margin: 6px 0 0; color: #7A857D; font-size: 12.5px; }
 .game-again { width: 100%; min-height: 46px; margin-top: 10px; border: 0; border-radius: 14px; background: #1E5A41; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+.game-picker { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 16px; }
+.game-picker button { min-height: 36px; padding: 0 14px; border: 1px solid #CFDDC4; border-radius: 999px; background: #fff; color: #1E2A22; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.game-picker button.on { border-color: #1E5A41; background: #1E5A41; color: #fff; }

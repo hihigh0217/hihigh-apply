@@ -74,3 +74,13 @@ test('너무 빠른 점수는 저장하지 않고, 낮은 점수는 최고 기�
   const r = JSON.parse((await h(ev('POST', '/games/score', { runId, score: 100 }))).body);
   assert.deepEqual([r.best, r.newBest], [500, false]);
 });
+
+test('게임 고르기: 테스트 사이트(picker)에서만 ?game= 이 먹고, 운영은 로테이션 그대로', async () => {
+  const db = fakeTable(); const t = ANCHOR + 1000;
+  const test1 = JSON.parse((await createHandler(db, 'scores', () => t, true)({ ...ev('GET', '/games/current'), queryStringParameters: { game: 'stairs' } })).body);
+  assert.equal(test1.game.id, 'stairs');
+  assert.ok(test1.picker && test1.games.length >= 2);
+  const live = JSON.parse((await createHandler(db, 'scores', () => t, false)({ ...ev('GET', '/games/current'), queryStringParameters: { game: 'stairs' } })).body);
+  assert.equal(live.game.id, 'dino');
+  assert.equal(live.picker, undefined);
+});

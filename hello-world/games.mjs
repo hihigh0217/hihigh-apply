@@ -14,7 +14,8 @@ const KST = 9 * 3600000;
 
 // maxRate: 1초에 올릴 수 있는 최대 점수(게임 안 최고 속도 기준) — 이보다 빠르면 조작으로 보고 거절
 export const GAMES = [
-  { id: 'dino', name: '하이 점프', unit: 'm', maxRate: 24, slack: 30 }
+  { id: 'dino', name: '하이 점프', unit: 'm', maxRate: 24, slack: 30 },
+  { id: 'stairs', name: '하이 계단', unit: '칸', maxRate: 12, slack: 10 }
 ];
 export const PERIOD_DAYS = 14;
 export const ANCHOR = Date.UTC(2026, 10, 16) - KST; // 2026-11-16(월) 00:00 KST부터 2주씩
@@ -42,13 +43,17 @@ export const rankRows = (items, memberId) => {
 
 const json = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
 
-export const createHandler = (client = dynamo, table = process.env.GAME_SCORES_TABLE, now = () => Date.now()) => async (event) => {
+// 테스트 사이트(ENV_NAME=test)에서만: ?game=… 로 게임을 직접 고를 수 있다(운영에서는 로테이션만)
+export const createHandler = (client = dynamo, table = process.env.GAME_SCORES_TABLE, now = () => Date.now(), picker = process.env.ENV_NAME === 'test') => async (event) => {
   const auth = event?.requestContext?.authorizer;
   if (!auth?.memberId) return json(401, { message: '로그인이 필요해요.' });
   const path = String(event?.resource || event?.path || '');
   const t = now();
   const period = periodAt(t);
-  const game = gameAt(t);
+  let body = {};
+  if (event.body) { try { body = JSON.parse(event.body); } catch { return json(400, { message: '요청 형식이 올바르지 않아요.' }); } }
+  const asked = picker ? GAMES.find((g) => g.id === (event.queryStringParameters?.game || body.game)) : null;
+  const game = asked || gameAt(t);
   const board = boardOf(game, period);
   const key = { board, memberId: auth.memberId };
   try {
@@ -58,7 +63,7 @@ export const createHandler = (client = dynamo, table = process.env.GAME_SCORES_T
         const r = await client.send(new QueryCommand({ TableName: table, KeyConditionExpression: 'board = :b', ExpressionAttributeValues: { ':b': board }, ProjectionExpression: 'memberId, #n, best, bestAt', ExpressionAttributeNames: { '#n': 'name' }, ExclusiveStartKey: start }));
         items.push(...(r.Items || [])); start = r.LastEvaluatedKey;
       } while (start);
-      return json(200, { game: { id: game.id, name: game.name, unit: game.unit }, period: { id: period.id, start: period.start, end: period.end }, ...rankRows(items, auth.memberId) });
+      return json(200, { game: { id: game.id, name: game.name, unit: game.unit }, period: { id: period.id, start: period.start, end: period.end }, ...(picker ? { picker: true, games: GAMES.map((g) => ({ id: g.id, name: g.name })) } : {}), ...rankRows(items, auth.memberId) });
     }
     if (event.httpMethod === 'POST' && path.endsWith('/games/start')) {
       const runId = randomUUID();
@@ -71,8 +76,6 @@ export const createHandler = (client = dynamo, table = process.env.GAME_SCORES_T
       return json(200, { runId, game: { id: game.id }, period: { id: period.id } });
     }
     if (event.httpMethod === 'POST' && path.endsWith('/games/score')) {
-      let body = {};
-      try { body = JSON.parse(event.body || '{}'); } catch { return json(400, { message: '요청 형식이 올바르지 않아요.' }); }
       const { runId, score } = body;
       const cur = (await client.send(new GetCommand({ TableName: table, Key: key, ProjectionExpression: 'runId, runStart, best' }))).Item;
       if (!cur?.runId || cur.runId !== runId) return json(409, { message: '이번 판 기록을 찾지 못했어요. 다시 시작해 주세요.' });

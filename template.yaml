@@ -500,6 +500,7 @@ Resources:
       Environment:
         Variables:
           GAME_SCORES_TABLE: !Ref GameScoresTable
+          ENV_NAME: !Ref EnvName
       Policies:
         - Statement:
             - Effect: Allow
