@@ -308,7 +308,7 @@ const setMenu = (open) => {
 const setView = (view, { push = true } = {}) => {
   if (!VIEWS.includes(view)) view = 'home';
   document.querySelectorAll('[data-panel]').forEach((el) => el.classList.toggle('hidden', el.dataset.panel !== view));
-  $('appNav')?.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view || (view === 'forest' && b.dataset.view === 'home')));
+  $('appNav')?.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
   setMenu(false);
   if (push && location.hash !== `#${view}`) history.pushState(null, '', view === 'home' ? location.pathname : `#${view}`);
   if (view === 'forest') loadForest();
