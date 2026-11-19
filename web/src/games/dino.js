@@ -1,12 +1,13 @@
 // 하이 점프 (공룡 달리기 모티브, 오리지널 그림)
-// - 탭/스페이스 = 점프, 길게 누르면 더 높이. 시간이 갈수록 빨라지고 장애물 조합이 늘어 변별력이 생긴다.
+// - 탭/스페이스 = 점프(낮게), 공중에서 한 번 더 누르면 더블 점프. 시간이 갈수록 빨라지고 장애물 조합이 늘어 변별력이 생긴다.
+// - 높은 탑은 더블 점프로만 넘고, 높게 나는 새는 뛰지 말고 그냥 지나가야 한다.
 // - 화면을 꽉 채우되, 앞을 내다보는 가로 폭은 모든 기기에서 360으로 같다(넓은 화면은 양옆 여백). 120Hz 고정 계산이라 기기에 따라 유불리가 없다.
 // - 점수 = 달린 거리(m). 최고 속도에서 1초에 약 24m(서버 점수 검사 기준과 맞춤).
-export const HELP = '탭(스페이스)으로 점프, 길게 누르면 더 높이 뛰어요. 낮게 나는 새는 뛰어넘고, 높게 나는 새는 그냥 달리면 지나가요. 갈수록 빨라져요!';
+export const HELP = '탭(스페이스)으로 점프, 공중에서 한 번 더 누르면 더블 점프!';
 export const W = 360;
 const MIN_H = 300;
 const STEP = 1 / 120;
-export const SPEED = { start: 195, max: 465, accel: 3.45 }; // 초당 가속 — 약 78초 뒤 최고 속도
+export const SPEED = { start: 245, max: 465, accel: 3.4 }; // 초당 가속 — 약 65초 뒤 최고 속도
 export const METER = 19.5;
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -17,16 +18,18 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
   let H = MIN_H; let GROUND = 240; let scale = 1; let offX = 0;
 
   const reset = () => {
-    s = { t: 0, dist: 0, speed: SPEED.start, y: GROUND, vy: 0, onGround: true, hold: 0, obs: [], next: 1.2, clouds: [{ x: 90, y: -150 }, { x: 260, y: -110 }, { x: 420, y: -170 }], flash: 0, lastHundred: 0 };
+    s = { t: 0, dist: 0, speed: SPEED.start, y: GROUND, vy: 0, onGround: true, jumps: 0, puff: 0, obs: [], next: 0.9, clouds: [{ x: 90, y: -150 }, { x: 260, y: -110 }, { x: 420, y: -170 }], flash: 0, lastHundred: 0 };
   };
   const score = () => Math.floor(s.dist / METER);
 
-  // 장애물: 콘(작음) · 기둥(큼) · 콘 2~3개 · 새(낮게/높게)
+  // 장애물: 콘(작음) · 기둥 · 콘 2~3개 · 새(낮게/높게) · 탑(더블 점프 필요)
+  // 점프 높이: 한 번 약 62, 더블 약 116 → 탑(80)은 더블로만, 높은 새(바닥 위 56~74)는 뛰면 부딪힘
   const spawn = () => {
     const t = s.t; const pool = ['cone', 'cone', 'pole'];
-    if (t > 12) pool.push('double');
-    if (t > 25) pool.push('birdLow', 'birdHigh');
-    if (t > 45) pool.push('triple', 'pole');
+    if (t > 5) pool.push('double');
+    if (t > 10) pool.push('tower');
+    if (t > 14) pool.push('birdLow', 'birdHigh');
+    if (t > 28) pool.push('triple', 'tower', 'pole');
     const k = pool[Math.floor(Math.random() * pool.length)];
     const o = { k, x: W + 20 };
     if (k === 'cone') Object.assign(o, { w: 18, h: 28, y: GROUND - 28 });
@@ -35,20 +38,20 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     if (k === 'triple') Object.assign(o, { w: 60, h: 30, y: GROUND - 30 });
     if (k === 'birdLow') Object.assign(o, { w: 30, h: 18, y: GROUND - 40 });
     if (k === 'birdHigh') Object.assign(o, { w: 30, h: 18, y: GROUND - 74 }); // 그냥 달리면 지나감, 뛰면 부딪힘
+    if (k === 'tower') Object.assign(o, { w: 22, h: 80, y: GROUND - 80 }); // 더블 점프로만 넘음
     s.obs.push(o);
     // 다음 장애물까지 시간: 처음엔 넉넉하다가 점점 촘촘하게(최소 0.55초)
-    const tight = Math.max(0.5, 1 - t / 140);
-    s.next = Math.max(0.55, rand(0.8, 1.6) * tight + (k === 'triple' ? 0.25 : 0));
+    const tight = Math.max(0.5, 0.85 - t / 160);
+    s.next = Math.max(0.6, rand(0.85, 1.6) * tight + (k === 'triple' || k === 'tower' ? 0.3 : 0)); // 탑 · 콘 3개 뒤에는 착지할 여유
   };
 
   const step = (dt) => {
     s.t += dt;
     s.speed = Math.min(SPEED.max, SPEED.start + SPEED.accel * s.t);
     s.dist += s.speed * dt;
-    // 점프: 누르고 있으면 0.2초까지 중력이 약해져 더 높이
-    const g = holding && s.vy < 0 && s.hold < 0.2 ? 1100 : 2900;
-    if (!s.onGround) { s.vy += g * dt; s.y += s.vy * dt; if (holding) s.hold += dt; }
-    if (s.y >= GROUND) { s.y = GROUND; s.vy = 0; s.onGround = true; }
+    if (!s.onGround) { s.vy += 2900 * dt; s.y += s.vy * dt; }
+    if (s.y >= GROUND) { s.y = GROUND; s.vy = 0; s.onGround = true; s.jumps = 0; }
+    s.puff = Math.max(0, s.puff - dt * 3);
     s.next -= dt; if (s.next <= 0) spawn();
     for (const o of s.obs) o.x -= s.speed * dt;
     s.obs = s.obs.filter((o) => o.x + o.w > -10);
@@ -63,7 +66,12 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     }
   };
 
-  const jump = () => { if (state === 'run' && s.onGround) { s.vy = -720; s.onGround = false; s.hold = 0; } };
+  // 한 번: 낮게(약 62), 공중에서 한 번 더: 더블 점프(합쳐 약 116)
+  const jump = () => {
+    if (state !== 'run') return;
+    if (s.onGround) { s.vy = -600; s.onGround = false; s.jumps = 1; }
+    else if (s.jumps === 1) { s.vy = -560; s.jumps = 2; s.puff = 1; s.puffY = s.y; }
+  };
 
   // ---------- 그리기 ----------
   const fit = () => {
@@ -103,6 +111,7 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     for (let i = 0; i < n; i += 1) {
       const x = o.x + i * w;
       if (o.k === 'pole') { ctx.fillStyle = '#C9824A'; rr(x + 3, o.y, w - 6, o.h, 4); ctx.fillStyle = '#E8A86E'; rr(x, o.y, w, 8, 3); continue; }
+      if (o.k === 'tower') { ctx.fillStyle = '#A8B4C9'; rr(x, o.y + 6, w, o.h - 6, 4); ctx.fillStyle = '#8D9AB2'; for (let yy = o.y + 16; yy < o.y + o.h - 6; yy += 14) ctx.fillRect(x + 4, yy, w - 8, 3); ctx.fillStyle = '#E8604C'; ctx.beginPath(); ctx.moveTo(x - 2, o.y + 8); ctx.lineTo(x + w / 2, o.y - 4); ctx.lineTo(x + w + 2, o.y + 8); ctx.fill(); continue; }
       ctx.fillStyle = '#F2894B'; ctx.beginPath(); ctx.moveTo(x + w / 2, o.y); ctx.lineTo(x + w - 1, o.y + o.h); ctx.lineTo(x + 1, o.y + o.h); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.fillRect(x + w * .3, o.y + o.h * .5, w * .4, 3.5);
     }
@@ -116,6 +125,7 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     ctx.fillStyle = '#E3EBDD'; for (const c of s.clouds) { const cy = GROUND + c.y; ctx.beginPath(); ctx.ellipse(c.x, cy, 22, 8, 0, 0, 7); ctx.ellipse(c.x + 14, cy - 5, 14, 8, 0, 0, 7); ctx.fill(); }
     ctx.fillStyle = '#C3D2B8'; const off = s.dist % 40; for (let x = -off; x < W; x += 40) ctx.fillRect(x, GROUND + 10, 14, 2);
     for (const o of s.obs) drawObs(o);
+    if (s.puff > 0) { ctx.globalAlpha = s.puff; ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.ellipse(63, s.puffY + 4, 16 * (2 - s.puff), 4, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
     drawPlayer();
     ctx.restore();
     if (offX > 2) { const g = ctx.createLinearGradient(W, 0, W + 24, 0); g.addColorStop(0, 'rgba(247,249,242,0)'); g.addColorStop(1, 'rgba(247,249,242,1)'); ctx.fillStyle = g; ctx.fillRect(W - 24, 0, 24, H); }
