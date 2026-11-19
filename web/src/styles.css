@@ -1090,3 +1090,8 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
 }
 .my-extras-button { padding-block: 0; }
 @media (max-width: 860px) { [data-panel="my"] .card-head h2 { font-weight: 800; } }
+
+/* 창(dialog)이 폰에서 옆으로 밀리지 않게: 화면 폭 안에 딱 맞추고, 길면 위아래로만 스크롤 */
+dialog:not(.push-dialog) { max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); margin: auto; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.form-dialog form, .result-dialog > div, .roster-dialog > div { max-width: 100%; }
+.form-dialog h2, .result-dialog h2, .roster-dialog h2, .dialog-description { word-break: keep-all; overflow-wrap: anywhere; }
