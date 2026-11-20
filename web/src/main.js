@@ -860,7 +860,7 @@ const activityCardHtml = (activity) => {
       <p class="act-meta">${ICON_CAL}<span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))}</span></p>
       <p class="act-meta">${ICON_PIN}<span>${escapeHtml(activity.place || '장소 추후 공지')}</span></p>
       <p class="act-meta">${ICON_PPL}<span>${seats}</span></p>
-      ${Number(activity.fee) > 0 ? `<p class="act-meta act-fee"><span class="fee-mark" aria-hidden="true">₩</span><span>회비 ${escapeHtml(won(activity.fee))}</span></p>` : ''}
+      ${Number(activity.fee) > 0 ? `<p class="act-meta act-fee"><span class="fee-mark" aria-hidden="true">₩</span><span>회비 있음</span></p>` : ''}
       <p class="act-sub m-only">${escapeHtml(sub)}</p>
     </div>
     <div class="act-action ${mine ? 'has-mine' : ''}">${action}</div>
