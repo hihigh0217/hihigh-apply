@@ -1189,6 +1189,15 @@ button.cal-event:hover { background: #24392B; }
 .has-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .has-row em { flex: none; padding: 2px 8px; border-radius: 999px; background: #F6DCCD; color: #9A4524; font-size: 12px; font-style: normal; font-weight: 700; }
 .has-row.muted { color: #8A7A70; font-weight: 500; }
+/* 2026-11-20 홈 카드 정리(데스크톱): 달력은 카드 폭을 꽉 채우고, 두 카드 내용은 제목 바로 아래부터.
+   'N개 모집 중'은 제목과 가깝게, 아래 활동 목록과는 한 칸 띄운다. 목록은 최대 3개 */
+.home-card .hc-body { align-self: start; width: 100%; }
+.hcm { justify-items: stretch; gap: 10px; margin-top: 18px; }
+.hcm-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px 6px; }
+.hcm-grid i { height: 27px; border-radius: 8px; font-size: 13px; }
+.hcm-grid i.hcm-w { height: 22px; font-size: 12px; }
+.has { gap: 8px; margin-top: 18px; }
+.has-count { margin-bottom: 6px; }
 @media (max-width: 860px) {
   /* 폰 홈: 나무 카드 아래에 캘린더 · 활동 신청 두 칸 */
   .home-cards { grid-template-columns: 1fr 1fr; margin: 12px 0 0; }

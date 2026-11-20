@@ -788,7 +788,7 @@ const renderHomeShortcuts = () => {
     + Array.from({ length: days }, (_, i) => { const d = `${month}-${String(i + 1).padStart(2, '0')}`; return `<i class="${busy.has(d) ? 'on' : ''}${d === today ? ' today' : ''}">${i + 1}</i>`; }).join('')
   }</span></span>`;
   const open = upcomingActivities('ALL');
-  $('homeApplySummary').innerHTML = `<span class="has"><span class="has-count"><b>${open.length}</b>개 모집 중</span>${open.slice(0, 2).map((a) => {
+  $('homeApplySummary').innerHTML = `<span class="has"><span class="has-count"><b>${open.length}</b>개 모집 중</span>${open.slice(0, 4).map((a) => {
     const n = daysUntil(a.activityDate);
     return `<span class="has-row"><em>${n === 0 ? '오늘' : n === 1 ? '내일' : `D-${n}`}</em><span>${escapeHtml(a.name)}</span></span>`;
   }).join('')}${open.length ? '' : '<span class="has-row muted">새 활동이 열리면 여기에 보여요</span>'}</span>`;
