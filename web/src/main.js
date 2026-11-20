@@ -2066,6 +2066,8 @@ elements.backToMemberButton.addEventListener('click', closeAdminView);
 $('adminLoginBackButton')?.addEventListener('click', closeAdminView);
 $('adminMenuButton')?.addEventListener('click', () => setAdminMenu(!$('adminSide').classList.contains('open')));
 $('adminScrim')?.addEventListener('click', () => setAdminMenu(false));
+// 폰 메뉴 서랍 맨 아래 버튼: 위쪽 같은 버튼을 대신 누른다
+document.querySelectorAll('[data-admin-proxy]').forEach((b) => b.addEventListener('click', () => { setAdminMenu(false); $(b.dataset.adminProxy)?.click(); }));
 // 알림 설정(addon이 메뉴에 넣는 버튼)을 누르면 제목도 바꾸고 폰 메뉴를 닫는다
 $('adminSide')?.addEventListener('click', (event) => {
   if (event.target.closest('[data-addon-tab]')) { setAdminTitle('알림 설정'); setAdminMenu(false); }

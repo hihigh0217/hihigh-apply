@@ -1292,3 +1292,16 @@ dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: 
 .time-pick b { color: var(--ink-muted); font-weight: 800; }
 .datetime-pick { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px; }
 @media (max-width: 520px) { .datetime-pick { grid-template-columns: minmax(0, 1fr); } }
+
+/* 2026-11-20 임원진 화면(폰): 부원 화면처럼 서랍을 막아 두었던 것을 임원진에서는 다시 연다 — 맨 위 [메뉴] → 왼쪽 서랍(묶음별 메뉴 + 맨 아래 부원 화면 보기 · 로그아웃) */
+.admin-menu-pill { font: inherit; }
+@media (max-width: 860px) {
+  .admin-shell .app-side { display: flex !important; padding-top: 44px; box-shadow: none; }
+  .admin-shell .app-side.open { box-shadow: 8px 0 30px rgba(20, 30, 22, .12); }
+  .admin-shell .app-scrim:not([hidden]) { display: block !important; }
+  .admin-shell .menu-button.admin-menu-pill { display: inline-flex !important; order: 3; align-items: center; width: auto; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--green-900); color: #fff; font-size: 13.5px; font-weight: 800; }
+  .admin-shell #adminLogoutButton { display: none; }
+  .admin-shell .admin-side-foot { display: flex; gap: 8px; padding: 14px 20px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line-soft); }
+  .admin-shell .admin-side-foot button { flex: 1; min-height: 40px; border: 1px solid #D6DBD2; border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 700; }
+  .admin-shell .admin-side-foot button:last-child { color: var(--ink-muted); }
+}
