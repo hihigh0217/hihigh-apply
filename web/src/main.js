@@ -1574,7 +1574,7 @@ const openActivityForm = (activity = null) => {
   elements.activityFee.value = activity?.fee ? String(activity.fee) : '';
   const openAt = toDateTimeLocal(activity?.memberOpenAt);
   $('activityMemberOpenDate').value = openAt.slice(0, 10);
-  setTimePick('activityMemberOpenTime', openAt.slice(11, 16) || '20:00');
+  setTimePick('activityMemberOpenTime', openAt.slice(11, 16) || '22:00');
   elements.activityPublicStatus.value = activity?.publicStatus || 'PUBLIC';
   elements.activityMemberRecruitmentStatus.value = activity?.memberRecruitmentStatus || 'OPEN';
   elements.activityReporterRecruitmentStatus.value = activity?.reporterRecruitmentStatus || 'OPEN';
