@@ -1537,6 +1537,27 @@ const loadAdminActivities = async () => {
 };
 
 const toDateTimeLocal = (value) => value ? value.slice(0, 16) : '';
+// 시간 고르기: 시(00~23) · 분(10분 단위) 두 칸. 값은 옆의 숨은 input(HH:MM)에 들어간다.
+// 예전에 1분 단위로 저장된 활동을 고칠 때는 그 분(예: 33분)도 목록에 잠깐 넣어서 값이 바뀌지 않게 한다.
+const pad2 = (n) => String(n).padStart(2, '0');
+const timePickOf = (id) => document.querySelector(`.time-pick[data-time-for="${id}"]`);
+const syncTimePick = (id) => {
+  const pick = timePickOf(id);
+  $(id).value = `${pick.querySelector('[data-h]').value}:${pick.querySelector('[data-m]').value}`;
+};
+const setTimePick = (id, value) => {
+  const pick = timePickOf(id);
+  const [h, m] = /^\d{2}:\d{2}/.test(value || '') ? value.slice(0, 5).split(':') : ['10', '00'];
+  const hSel = pick.querySelector('[data-h]');
+  const mSel = pick.querySelector('[data-m]');
+  hSel.innerHTML = Array.from({ length: 24 }, (_, i) => `<option value="${pad2(i)}">${pad2(i)}시</option>`).join('');
+  const minutes = [0, 10, 20, 30, 40, 50].map(pad2);
+  if (!minutes.includes(m)) minutes.push(m);
+  mSel.innerHTML = minutes.sort().map((v) => `<option value="${v}">${v}분</option>`).join('');
+  hSel.value = h; mSel.value = m;
+  syncTimePick(id);
+};
+document.querySelectorAll('.time-pick').forEach((pick) => pick.addEventListener('change', () => syncTimePick(pick.dataset.timeFor)));
 const toKoreanIso = (value) => value ? `${value.length === 16 ? `${value}:00` : value}+09:00` : '';
 
 const openActivityForm = (activity = null) => {
@@ -1546,12 +1567,14 @@ const openActivityForm = (activity = null) => {
   elements.activityName.value = activity?.name || '';
   elements.activityType.value = activity?.type || 'VOLUNTEER';
   elements.activityDate.value = activity?.activityDate || '';
-  elements.activityStartTime.value = activity?.startTime || '';
+  setTimePick('activityStartTime', activity?.startTime || '10:00');
   elements.activityPlace.value = activity?.place || '';
   elements.activityMemberCapacity.value = activity?.memberCapacity ?? 20;
   elements.activityReporterCapacity.value = activity?.reporterCapacity ?? 2;
   elements.activityFee.value = activity?.fee ? String(activity.fee) : '';
-  elements.activityMemberOpenAt.value = toDateTimeLocal(activity?.memberOpenAt);
+  const openAt = toDateTimeLocal(activity?.memberOpenAt);
+  $('activityMemberOpenDate').value = openAt.slice(0, 10);
+  setTimePick('activityMemberOpenTime', openAt.slice(11, 16) || '20:00');
   elements.activityPublicStatus.value = activity?.publicStatus || 'PUBLIC';
   elements.activityMemberRecruitmentStatus.value = activity?.memberRecruitmentStatus || 'OPEN';
   elements.activityReporterRecruitmentStatus.value = activity?.reporterRecruitmentStatus || 'OPEN';
@@ -1567,7 +1590,7 @@ const submitActivity = async (event) => {
     activityDate: elements.activityDate.value, startTime: elements.activityStartTime.value,
     place: elements.activityPlace.value, memberCapacity: Number(elements.activityMemberCapacity.value),
     reporterCapacity: Number(elements.activityReporterCapacity.value),
-    memberOpenAt: toKoreanIso(elements.activityMemberOpenAt.value), publicStatus: elements.activityPublicStatus.value,
+    memberOpenAt: toKoreanIso($('activityMemberOpenDate').value ? `${$('activityMemberOpenDate').value}T${$('activityMemberOpenTime').value}` : ''), publicStatus: elements.activityPublicStatus.value,
     memberRecruitmentStatus: elements.activityMemberRecruitmentStatus.value,
     reporterRecruitmentStatus: elements.activityReporterRecruitmentStatus.value,
     fee: elements.activityFee.value.trim() === '' ? 0 : Number(elements.activityFee.value)

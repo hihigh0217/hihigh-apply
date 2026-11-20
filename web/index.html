@@ -491,12 +491,12 @@
             <label class="span-2">활동명<input id="activityName" type="text" minlength="2" maxlength="80" required /></label>
             <label>활동 유형<select id="activityType" required><option value="VOLUNTEER">봉사</option><option value="BUCKET">버킷</option></select></label>
             <label>활동 날짜<input id="activityDate" type="date" required /></label>
-            <label>시작 시간<input id="activityStartTime" type="time" required /></label>
+            <label>시작 시간<span class="time-pick" data-time-for="activityStartTime"><select data-h aria-label="시작 시"></select><b aria-hidden="true">:</b><select data-m aria-label="시작 분"></select></span><input id="activityStartTime" type="hidden" /></label>
             <label>장소<input id="activityPlace" type="text" maxlength="100" required /></label>
             <label>일반 부원 정원<input id="activityMemberCapacity" type="number" min="1" max="500" required /></label>
             <label>기자단 정원<input id="activityReporterCapacity" type="number" min="0" max="100" required /></label>
             <label class="span-2">회비 (원, 없으면 0 — MT · OT · 농활처럼 돈을 걷는 활동만)<input id="activityFee" type="number" min="0" max="1000000" step="1" inputmode="numeric" placeholder="0" /></label>
-            <label class="span-2">일반 신청 시작 시각<input id="activityMemberOpenAt" type="datetime-local" required /></label>
+            <label class="span-2">일반 신청 시작 시각<span class="datetime-pick"><input id="activityMemberOpenDate" type="date" required aria-label="신청 시작 날짜" /><span class="time-pick" data-time-for="activityMemberOpenTime"><select data-h aria-label="신청 시작 시"></select><b aria-hidden="true">:</b><select data-m aria-label="신청 시작 분"></select></span></span><input id="activityMemberOpenTime" type="hidden" /><input id="activityMemberOpenAt" type="hidden" /></label>
             <label>페이지 공개<select id="activityPublicStatus"><option value="PUBLIC">공개</option><option value="PRIVATE">비공개</option></select></label>
             <label>일반 부원 모집<select id="activityMemberRecruitmentStatus"><option value="OPEN">모집 중</option><option value="CLOSED">모집 마감</option></select></label>
             <label>기자단 모집<select id="activityReporterRecruitmentStatus"><option value="OPEN">모집 중</option><option value="CLOSED">모집 마감</option></select></label>

@@ -1276,3 +1276,10 @@ dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: 
 .payment-preview strong { font-size: 18px; word-break: break-all; }
 .payment-preview small { color: var(--ink-muted); }
 .payment-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 시간 고르기: 시 · 분(10분 단위) 두 칸 */
+.time-pick { display: inline-flex; align-items: center; gap: 6px; width: 100%; }
+.time-pick select { flex: 1; min-width: 0; }
+.time-pick b { color: var(--ink-muted); font-weight: 800; }
+.datetime-pick { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px; }
+@media (max-width: 520px) { .datetime-pick { grid-template-columns: minmax(0, 1fr); } }
