@@ -7,12 +7,16 @@
 //   임원진     GET    /admin/push/status       알림을 켠 기기 수 · 최근 보낸 기록
 //   임원진     POST   /admin/push/test         한 기기에 시험 알림
 //   (1분마다)  tickHandler                     신청 시작 N분 전 알림 보내기
+//   부원       GET    /payment/account         회비 입금할 총무 계좌(payment.mjs)
+//   임원진     GET    /admin/payment/account   총무 계좌 보기
+//   임원진     PUT    /admin/payment/account   총무 계좌 저장(셋 다 비우면 지움)
 //
 // 기능 본체는 addon/ 폴더(addon.mjs · schedule.mjs · webpush.mjs · settings.mjs)에 있고, 이 파일은 그것을 이 사이트의
 // API Gateway · DynamoDB 에 연결한다. 외부 패키지는 쓰지 않는다(Web Push 는 Node 기본 crypto 로 서명, 내용 없는 푸시).
 //
 // AddonTable 항목 (pk / sk)
 //   CONFIG  / SETTINGS                       알림 규칙(몇 분 전 · 제목 · 내용)
+//   CONFIG  / PAYMENT                        총무 계좌(은행 · 계좌번호 · 예금주)
 //   CONFIG  / VAPID                          푸시 키(처음 쓸 때 한 번 만든다. 지우면 켜 둔 알림이 모두 무효)
 //   PUSHSUB / <등록 주소의 SHA-256>           알림을 켠 기기
 //   PUSHLOG / <활동ID>#<규칙ID>#<신청 시작>     보낸 기록(expiresAt 으로 30일 뒤 자동 삭제)
@@ -20,6 +24,7 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, ScanCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { AddonError, createAddon } from './addon/addon.mjs';
 import { generateVapidKeys } from './addon/webpush.mjs';
+import { isEmptyAccount, normalizeAccount, PaymentError, publicAccount } from './payment.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const LOG_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -63,6 +68,16 @@ export const createStore = (client, table, nowSeconds = () => Math.floor(Date.no
     },
     async putSettings(settings) {
       await client.send(new PutCommand({ TableName: table, Item: { pk: 'CONFIG', sk: 'SETTINGS', ...settings } }));
+    },
+    async getPayment() {
+      const r = await client.send(new GetCommand({ TableName: table, Key: { pk: 'CONFIG', sk: 'PAYMENT' } }));
+      return r.Item || null;
+    },
+    async putPayment(account) {
+      await client.send(new PutCommand({ TableName: table, Item: { pk: 'CONFIG', sk: 'PAYMENT', ...account } }));
+    },
+    async deletePayment() {
+      await client.send(new DeleteCommand({ TableName: table, Key: { pk: 'CONFIG', sk: 'PAYMENT' } }));
     },
     // 푸시 키: 없으면 한 번 만들어 "없을 때만" 저장하고, 누가 먼저 만들었으면 그것을 다시 읽는다
     async getVapid(subject) {
@@ -183,6 +198,28 @@ export const createAddonApi = ({
     'POST /admin/push/test': (event, auth) => {
       if (!auth?.adminName) throw new AddonError(401, '관리자 로그인이 필요합니다.');
       return addon.test(parseBody(event));
+    },
+    // 회비 계좌: 부원은 로그인했을 때만 받는다(공개 활동 목록에는 싣지 않음)
+    'GET /payment/account': async (event, auth) => {
+      if (!auth?.memberId) throw new AddonError(401, '로그인이 필요해요.');
+      return { account: publicAccount(await store.getPayment()) };
+    },
+    'GET /admin/payment/account': async (event, auth) => {
+      if (!auth?.adminName) throw new AddonError(401, '관리자 로그인이 필요합니다.');
+      return { account: publicAccount(await store.getPayment()) };
+    },
+    'PUT /admin/payment/account': async (event, auth) => {
+      if (!auth?.adminName) throw new AddonError(401, '관리자 로그인이 필요합니다.');
+      const body = parseBody(event);
+      if (isEmptyAccount(body)) {
+        await store.deletePayment();
+        console.info('payment account cleared', { adminName: auth.adminName });
+        return { account: null, message: '회비 계좌를 지웠어요.' };
+      }
+      const account = { ...normalizeAccount(body), updatedAt: new Date(now()).toISOString(), updatedBy: auth.adminName };
+      await store.putPayment(account);
+      console.info('payment account saved', { adminName: auth.adminName });
+      return { account: publicAccount(account), message: '회비 계좌를 저장했어요.' };
     }
   };
 
@@ -196,7 +233,7 @@ export const createAddonApi = ({
     try {
       return jsonResponse(200, await route(event, event.requestContext?.authorizer));
     } catch (error) {
-      if (error instanceof AddonError) return jsonResponse(error.status, { message: error.message });
+      if (error instanceof AddonError || error instanceof PaymentError) return jsonResponse(error.status, { message: error.message });
       console.error('addon api failed', { name: error.name, message: error.message });
       return jsonResponse(500, { message: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.' });
     }

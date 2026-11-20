@@ -9,6 +9,7 @@ import {
   TransactWriteCommand
 } from '@aws-sdk/lib-dynamodb';
 import { newestActivityFirst } from './activity-order.mjs';
+import { normalizeFee } from './payment.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -58,7 +59,8 @@ const parseBody = (event) => {
     memberOpenAt: String(body.memberOpenAt || '').trim(),
     publicStatus: String(body.publicStatus || '').trim().toUpperCase(),
     memberRecruitmentStatus: String(body.memberRecruitmentStatus || '').trim().toUpperCase(),
-    reporterRecruitmentStatus: String(body.reporterRecruitmentStatus || '').trim().toUpperCase()
+    reporterRecruitmentStatus: String(body.reporterRecruitmentStatus || '').trim().toUpperCase(),
+    fee: normalizeFee(body.fee) // 회비(원). 0 = 없음 — 신청 뒤 입금 안내 창을 띄울지 정한다(payment.mjs)
   };
 
   if (value.name.length < 2 || value.name.length > 80) {
@@ -94,6 +96,9 @@ const parseBody = (event) => {
   if (!['OPEN', 'CLOSED'].includes(value.reporterRecruitmentStatus)) {
     return { error: '기자단 모집 상태를 선택해 주세요.' };
   }
+  if (value.fee === null) {
+    return { error: '회비는 0원 이상 1,000,000원 이하 숫자로 적어 주세요(없으면 0).' };
+  }
 
   return { value };
 };
@@ -111,6 +116,7 @@ const adminActivity = (activity) => ({
   publicStatus: activity.publicStatus,
   memberRecruitmentStatus: activity.memberRecruitmentStatus || 'OPEN',
   reporterRecruitmentStatus: activity.reporterRecruitmentStatus || 'OPEN',
+  fee: activity.fee || 0,
   activityStatus: activity.activityStatus || 'ACTIVE',
   activityCancelledAt: activity.activityCancelledAt,
   confirmedCount: activity.confirmedCount || 0,
@@ -414,6 +420,7 @@ export const createAdminActivitiesHandler = (
       ':publicStatus': parsed.value.publicStatus,
       ':memberRecruitmentStatus': parsed.value.memberRecruitmentStatus,
       ':reporterRecruitmentStatus': parsed.value.reporterRecruitmentStatus,
+      ':fee': parsed.value.fee,
       ':updatedAt': timestamp,
       ':updatedBy': adminEmail,
       ':expectedConfirmedCount': confirmedCount,
@@ -429,7 +436,7 @@ export const createAdminActivitiesHandler = (
           Update: {
             TableName: tableName,
             Key: { activityId },
-            UpdateExpression: 'SET #name = :name, #type = :type, activityDate = :activityDate, startTime = :startTime, place = :place, memberCapacity = :memberCapacity, reporterCapacity = :reporterCapacity, memberOpenAt = :memberOpenAt, #publicStatus = :publicStatus, memberRecruitmentStatus = :memberRecruitmentStatus, reporterRecruitmentStatus = :reporterRecruitmentStatus, confirmedCount = :updatedConfirmedCount, memberWaitlistCount = :updatedWaitlistCount, updatedAt = :updatedAt, updatedBy = :updatedBy',
+            UpdateExpression: 'SET #name = :name, #type = :type, activityDate = :activityDate, startTime = :startTime, place = :place, memberCapacity = :memberCapacity, reporterCapacity = :reporterCapacity, memberOpenAt = :memberOpenAt, #publicStatus = :publicStatus, memberRecruitmentStatus = :memberRecruitmentStatus, reporterRecruitmentStatus = :reporterRecruitmentStatus, fee = :fee, confirmedCount = :updatedConfirmedCount, memberWaitlistCount = :updatedWaitlistCount, updatedAt = :updatedAt, updatedBy = :updatedBy',
             ConditionExpression: 'attribute_exists(activityId) AND confirmedCount = :expectedConfirmedCount AND reporterCount = :expectedReporterCount AND memberWaitlistCount = :expectedWaitlistCount',
             ExpressionAttributeNames: {
               '#name': names['#name'],

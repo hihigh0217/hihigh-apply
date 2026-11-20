@@ -260,7 +260,7 @@
                 <section class="admin-menu-group"><h2>신청</h2><button class="active" type="button" data-admin-tab="applications">신청자 관리</button></section>
                 <section class="admin-menu-group"><h2>활동</h2><button type="button" data-admin-tab="activities">활동 관리</button></section>
                 <section class="admin-menu-group"><h2>부원</h2><button type="button" data-admin-tab="members">명단</button><button type="button" data-admin-tab="monthly">활동 횟수 · MVP</button></section>
-                <section class="admin-menu-group"><h2>설정</h2><button type="button" data-admin-tab="season">기수 리셋</button><button type="button" id="adminChangePasswordButton">비밀번호 변경</button></section>
+                <section class="admin-menu-group"><h2>설정</h2><button type="button" data-admin-tab="payment">회비 계좌</button><button type="button" data-admin-tab="season">기수 리셋</button><button type="button" id="adminChangePasswordButton">비밀번호 변경</button></section>
               </nav>
             </aside>
             <div class="app-scrim" id="adminScrim" hidden></div>
@@ -331,6 +331,19 @@
                 <h3>조회 기간 내 보정 기록</h3>
                 <div class="table-wrap"><table><thead><tr><th>이름</th><th>활동 날짜</th><th>보정</th><th>사유</th><th>처리자</th><th>작업</th></tr></thead><tbody id="adjustmentBody"></tbody></table></div>
               </section>
+            </section>
+
+            <section id="adminPaymentPanel" class="hidden payment-panel">
+              <p class="admin-meta">회비가 있는 활동(활동 관리에서 ‘회비’를 적은 활동)에 신청하면, 부원에게 이 계좌로 입금하라는 안내가 떠요. 사이트는 돈을 받거나 입금을 확인하지 않아요 — 안내만 해요.</p>
+              <form id="paymentForm" class="payment-form">
+                <label>은행<input id="paymentBank" list="paymentBanks" maxlength="20" placeholder="카카오뱅크" autocomplete="off" /></label>
+                <label>계좌번호<input id="paymentAccountNo" inputmode="numeric" maxlength="30" placeholder="3333-01-1234567" autocomplete="off" /></label>
+                <label>예금주<input id="paymentHolder" maxlength="20" placeholder="김총무" autocomplete="off" /></label>
+                <div class="payment-preview" id="paymentPreview" aria-live="polite"></div>
+                <p id="paymentMessage" class="form-message" role="status"></p>
+                <div class="payment-actions"><button class="primary-button" type="submit">저장하기</button><button class="secondary-button" type="button" id="paymentClearButton">계좌 지우기</button></div>
+              </form>
+              <datalist id="paymentBanks"></datalist>
             </section>
 
             <section id="adminSeasonPanel" class="hidden season-panel">
@@ -482,6 +495,7 @@
             <label>장소<input id="activityPlace" type="text" maxlength="100" required /></label>
             <label>일반 부원 정원<input id="activityMemberCapacity" type="number" min="1" max="500" required /></label>
             <label>기자단 정원<input id="activityReporterCapacity" type="number" min="0" max="100" required /></label>
+            <label class="span-2">회비 (원, 없으면 0 — MT · OT · 농활처럼 돈을 걷는 활동만)<input id="activityFee" type="number" min="0" max="1000000" step="1" inputmode="numeric" placeholder="0" /></label>
             <label class="span-2">일반 신청 시작 시각<input id="activityMemberOpenAt" type="datetime-local" required /></label>
             <label>페이지 공개<select id="activityPublicStatus"><option value="PUBLIC">공개</option><option value="PRIVATE">비공개</option></select></label>
             <label>일반 부원 모집<select id="activityMemberRecruitmentStatus"><option value="OPEN">모집 중</option><option value="CLOSED">모집 마감</option></select></label>
@@ -554,7 +568,16 @@
         </form>
       </dialog>
 
-      <dialog id="resultDialog" class="result-dialog"><div><span id="resultIcon" class="result-icon" aria-hidden="true">✓</span><p class="eyebrow">RESULT</p><h2 id="resultTitle">처리가 완료되었습니다.</h2><p id="resultMessage"></p><div id="resultDetails" class="result-details"></div><button class="primary-button full" type="button" data-close-dialog="resultDialog">확인</button></div></dialog>
+      <dialog id="resultDialog" class="result-dialog"><div><span id="resultIcon" class="result-icon" aria-hidden="true">✓</span><p class="eyebrow">RESULT</p><h2 id="resultTitle">처리가 완료되었습니다.</h2><p id="resultMessage"></p><div id="resultDetails" class="result-details"></div><button class="primary-button full hidden" type="button" id="resultNextButton">다음</button><button class="primary-button full" type="button" id="resultOkButton" data-close-dialog="resultDialog">확인</button></div></dialog>
+      <dialog id="payDialog" class="result-dialog pay-dialog"><div>
+        <button class="dialog-close" type="button" data-close-dialog="payDialog" aria-label="닫기">×</button>
+        <span class="result-icon" aria-hidden="true">₩</span><p class="eyebrow">PAYMENT</p><h2>회비 입금 안내</h2>
+        <p id="payLead"></p>
+        <div id="payBody"></div>
+        <p id="payCopied" class="pay-copied" role="status"></p>
+        <a id="payTossLink" class="primary-button full hidden" href="#">토스로 바로 입금하러 가기</a>
+        <button class="secondary-button full" type="button" data-close-dialog="payDialog">나중에 할게요</button>
+      </div></dialog>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
     </div>
     <script type="module" src="/src/main.js"></script>

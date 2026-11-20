@@ -60,7 +60,7 @@ const ids = [
   'adminApplicationsPanel', 'adminActivitiesPanel', 'adminMonthlyPanel', 'newActivityButton', 'adminActivitiesMessage',
   'adminActivitiesList', 'activityDialog', 'activityForm', 'activityDialogTitle', 'activityName',
   'activityType', 'activityDate', 'activityStartTime', 'activityPlace', 'activityMemberCapacity',
-  'activityReporterCapacity', 'activityMemberOpenAt', 'activityPublicStatus',
+  'activityReporterCapacity', 'activityFee', 'activityMemberOpenAt', 'activityPublicStatus',
   'activityMemberRecruitmentStatus', 'activityReporterRecruitmentStatus', 'activityFormMessage',
   'newPasswordDialog', 'newPasswordForm', 'currentAdminPassword', 'newAdminPassword', 'newAdminPasswordConfirm',
   'newPasswordMessage', 'cancelNewPasswordButton', 'adminChangePasswordButton', 'adminSignedInName'
@@ -634,7 +634,74 @@ const showToast = (message) => {
   window.setTimeout(() => elements.toast.classList.remove('show'), 2600);
 };
 
-const showResult = ({ title, message, status, icon = '✓', urgent = false }) => {
+// ───── 회비 입금 안내(부원) ─────
+// 회비가 있는 활동에 신청이 확정되면 '다음'으로 이 창을 연다. 계좌는 로그인한 부원만 받는다(GET /payment/account).
+// 사이트는 돈을 옮기지 않는다: 계좌번호 복사 + (휴대폰이면) 토스 '보내기' 화면 열기까지만.
+const won = (n) => `${Number(n || 0).toLocaleString('ko-KR')}원`;
+let paymentCache; // undefined = 아직 안 읽음, null = 등록된 계좌 없음
+const getPaymentAccount = async () => {
+  if (paymentCache === undefined) paymentCache = (await memberRequest('/payment/account')).account || null;
+  return paymentCache;
+};
+const copyText = async (text) => {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* 아래 예비 방법 */ }
+  const area = document.createElement('textarea');
+  area.value = text; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
+  document.body.appendChild(area); area.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  area.remove();
+  return ok;
+};
+const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const openPayment = async (activity) => {
+  const fee = Number(activity?.fee || 0);
+  const name = readMemberSession()?.name || '';
+  $('payLead').innerHTML = `<b>${escapeHtml(activity?.name || '')}</b> 회비 <b>${escapeHtml(won(fee))}</b>을 아래 계좌로 입금해 주세요.`;
+  $('payBody').innerHTML = '<p class="pay-loading">계좌를 불러오는 중이에요…</p>';
+  $('payCopied').textContent = '';
+  $('payTossLink').classList.add('hidden');
+  $('payDialog').showModal();
+  let account;
+  try { account = await getPaymentAccount(); }
+  catch (error) { $('payBody').innerHTML = `<p class="pay-empty">${escapeHtml(error.message)}</p>`; return; }
+  if (!account) {
+    $('payBody').innerHTML = '<p class="pay-empty">아직 회비 계좌가 등록되지 않았어요. 임원진 안내를 기다려 주세요.</p>';
+    return;
+  }
+  const digits = account.accountNo.replace(/\D/g, '');
+  $('payBody').innerHTML = `
+    <button type="button" class="pay-account" id="payAccountButton" aria-label="${escapeHtml(account.bank)} ${escapeHtml(account.accountNo)} 계좌번호 복사">
+      <span class="pay-bank">${escapeHtml(account.bank)}</span>
+      <strong>${escapeHtml(account.accountNo)}</strong>
+      <span class="pay-holder">예금주 ${escapeHtml(account.holder)}</span>
+      <span class="pay-copy">눌러서 계좌번호 복사</span>
+    </button>
+    <dl class="pay-rows">
+      <div><dt>보낼 금액</dt><dd><button type="button" class="pay-amount" id="payAmountButton">${escapeHtml(won(fee))}</button></dd></div>
+      ${name ? `<div><dt>입금자명</dt><dd>${escapeHtml(name)} <small>(본인 이름으로)</small></dd></div>` : ''}
+    </dl>`;
+  $('payAccountButton').addEventListener('click', async () => {
+    $('payCopied').textContent = (await copyText(digits)) ? '계좌번호를 복사했어요. 은행 앱에 붙여 넣으세요.' : `복사하지 못했어요. ${account.accountNo}를 직접 적어 주세요.`;
+  });
+  $('payAmountButton').addEventListener('click', async () => {
+    $('payCopied').textContent = (await copyText(String(fee))) ? '금액을 복사했어요.' : '';
+  });
+  if (isPhone()) {
+    // 토스 '보내기' 화면을 받는 사람 · 금액이 채워진 채로 연다(토스가 없으면 아무 일도 없음 → 복사해서 다른 은행 앱으로)
+    const toss = $('payTossLink');
+    toss.href = `supertoss://send?amount=${fee}&bank=${encodeURIComponent(account.bank)}&accountNo=${digits}`;
+    toss.classList.remove('hidden');
+  }
+};
+
+const showResult = ({ title, message, status, icon = '✓', urgent = false, next = null }) => {
+  // next: { label, run } — 확인 대신 '다음' 버튼(예: 회비 입금 안내로 넘어가기)
+  const nextButton = $('resultNextButton');
+  nextButton.classList.toggle('hidden', !next);
+  $('resultOkButton').classList.toggle('hidden', Boolean(next));
+  nextButton.textContent = next?.label || '다음';
+  nextButton.onclick = next ? () => { elements.resultDialog.close(); next.run(); } : null;
   elements.resultIcon.textContent = icon;
   elements.resultIcon.classList.toggle('urgent', urgent);
   elements.resultTitle.textContent = title;
@@ -768,6 +835,7 @@ const activityCardHtml = (activity) => {
   if (mine) {
     const waiting = mine.state === 'WAITLISTED';
     action = `<span class="act-mine ${waiting ? 'wait' : ''}">${waiting ? (mine.waitlistNo ? `대기 ${mine.waitlistNo}번` : '대기 중') : '신청 완료'}${mine.role === 'REPORTER' ? ' · 기자단' : ''}</span>
+      ${!waiting && Number(activity.fee) > 0 ? `<button class="act-btn pay" type="button" data-pay="${escapeHtml(activity.activityId)}">회비 안내</button>` : ''}
       <button class="act-btn ghost" type="button" data-cancel="${escapeHtml(activity.activityId)}" data-cancel-role="${escapeHtml(mine.role || 'MEMBER')}">${waiting ? '대기 취소' : '신청 취소'}</button>`;
   } else {
     const label = availability.action === '신청하기' ? '<span class="d-only">활동 </span>신청<span class="d-only">하기</span>' : escapeHtml(availability.action);
@@ -792,6 +860,7 @@ const activityCardHtml = (activity) => {
       <p class="act-meta">${ICON_CAL}<span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))}</span></p>
       <p class="act-meta">${ICON_PIN}<span>${escapeHtml(activity.place || '장소 추후 공지')}</span></p>
       <p class="act-meta">${ICON_PPL}<span>${seats}</span></p>
+      ${Number(activity.fee) > 0 ? `<p class="act-meta act-fee"><span class="fee-mark" aria-hidden="true">₩</span><span>회비 ${escapeHtml(won(activity.fee))}</span></p>` : ''}
       <p class="act-sub m-only">${escapeHtml(sub)}</p>
     </div>
     <div class="act-action ${mine ? 'has-mine' : ''}">${action}</div>
@@ -908,7 +977,16 @@ const submitApplication = async (event) => {
     const data = await memberRequest('/applications', { method: 'POST', body: JSON.stringify({ activityId: state.selectedActivity.activityId, applicantRole: state.selectedRole, ...(need1365 ? { id1365 } : {}) }) });
     if (need1365) dash.id1365 = id1365;
     elements.applicationDialog.close();
-    showResult({ title: data.status === 'WAITLISTED' ? '대기 신청이 접수되었어요' : '신청이 확정되었어요', message: data.message, status: data.status, icon: data.status === 'WAITLISTED' ? '⌛' : '✓' });
+    const applied = state.selectedActivity;
+    const fee = Number(applied?.fee || 0);
+    const confirmed = data.status !== 'WAITLISTED';
+    showResult({
+      title: confirmed ? '신청이 완료되었어요' : '대기 신청이 접수되었어요',
+      message: fee > 0 && !confirmed ? `${data.message || ''} 대기에서 확정되면 회비 ${won(fee)}을 입금해 주세요.`.trim() : data.message,
+      status: data.status,
+      icon: confirmed ? '✓' : '⌛',
+      next: fee > 0 && confirmed ? { label: `다음 · 회비 ${won(fee)} 입금 안내`, run: () => openPayment(applied) } : null
+    });
     await loadActivities();
   } catch (error) {
     elements.applicationFormMessage.textContent = error.message;
@@ -1473,6 +1551,7 @@ const openActivityForm = (activity = null) => {
   elements.activityPlace.value = activity?.place || '';
   elements.activityMemberCapacity.value = activity?.memberCapacity ?? 20;
   elements.activityReporterCapacity.value = activity?.reporterCapacity ?? 2;
+  elements.activityFee.value = activity?.fee ? String(activity.fee) : '';
   elements.activityMemberOpenAt.value = toDateTimeLocal(activity?.memberOpenAt);
   elements.activityPublicStatus.value = activity?.publicStatus || 'PUBLIC';
   elements.activityMemberRecruitmentStatus.value = activity?.memberRecruitmentStatus || 'OPEN';
@@ -1491,7 +1570,8 @@ const submitActivity = async (event) => {
     reporterCapacity: Number(elements.activityReporterCapacity.value),
     memberOpenAt: toKoreanIso(elements.activityMemberOpenAt.value), publicStatus: elements.activityPublicStatus.value,
     memberRecruitmentStatus: elements.activityMemberRecruitmentStatus.value,
-    reporterRecruitmentStatus: elements.activityReporterRecruitmentStatus.value
+    reporterRecruitmentStatus: elements.activityReporterRecruitmentStatus.value,
+    fee: elements.activityFee.value.trim() === '' ? 0 : Number(elements.activityFee.value)
   };
   try {
     const editing = Boolean(state.editingActivityId);
@@ -1739,7 +1819,7 @@ const submitMembersUpload = async (event) => {
   finally { button.disabled = membersState.rows.length === 0; if (!membersState.rows.length) button.textContent = '올리기'; }
 };
 
-const ADMIN_TITLES = { applications: '신청자 관리', activities: '활동 관리', members: '명단', monthly: '활동 횟수 · MVP', season: '기수 리셋' };
+const ADMIN_TITLES = { applications: '신청자 관리', activities: '활동 관리', members: '명단', monthly: '활동 횟수 · MVP', payment: '회비 계좌', season: '기수 리셋' };
 const setAdminTitle = (title) => { const h = $('adminPageTitle'); if (h) h.textContent = title; document.title = `${title} · HI-HIGH 임원진`; };
 // 임원진 메뉴 열고 닫기(폰)
 const setAdminMenu = (open) => {
@@ -1811,6 +1891,40 @@ $('seasonBackupButton').addEventListener('click', backupSeason);
 $('seasonConfirmInput').addEventListener('input', paintSeasonButton);
 $('seasonResetButton').addEventListener('click', resetSeason);
 
+// ───── 회비 계좌(임원진 설정 탭) ─────
+const PAY_BANKS = ['카카오뱅크', '토스뱅크', '케이뱅크', 'KB국민', '신한', '우리', '하나', 'NH농협', 'IBK기업', 'SC제일', '새마을금고', '우체국', '신협', '수협', '부산', '대구', '경남', '광주', '전북', '제주'];
+$('paymentBanks').innerHTML = PAY_BANKS.map((b) => `<option value="${escapeHtml(b)}"></option>`).join('');
+const paintPaymentPreview = () => {
+  const bank = $('paymentBank').value.trim(); const no = $('paymentAccountNo').value.trim(); const holder = $('paymentHolder').value.trim();
+  $('paymentPreview').innerHTML = bank || no || holder
+    ? `<span>부원에게 이렇게 보여요</span><strong>${escapeHtml(bank || '은행')} ${escapeHtml(no || '계좌번호')}</strong><small>예금주 ${escapeHtml(holder || '—')}</small>`
+    : '<span>아직 등록된 계좌가 없어요. 회비가 있는 활동에 신청하면 "계좌가 아직 없어요"라고 보여요.</span>';
+};
+const fillPaymentForm = (account) => {
+  $('paymentBank').value = account?.bank || ''; $('paymentAccountNo').value = account?.accountNo || ''; $('paymentHolder').value = account?.holder || '';
+  paintPaymentPreview();
+};
+const loadPaymentAccount = async () => {
+  $('paymentMessage').textContent = '불러오는 중…';
+  try { const data = await adminRequest('/admin/payment/account'); fillPaymentForm(data.account); $('paymentMessage').textContent = data.account?.updatedAt ? `마지막 저장 ${formatDateTime(new Date(data.account.updatedAt))}` : ''; }
+  catch (error) { $('paymentMessage').textContent = error.message; }
+};
+const savePaymentAccount = async (body, button) => {
+  button.disabled = true; $('paymentMessage').textContent = '저장 중…';
+  try { const data = await adminRequest('/admin/payment/account', { method: 'PUT', body: JSON.stringify(body) }); fillPaymentForm(data.account); $('paymentMessage').textContent = data.message; showToast(data.message); paymentCache = undefined; }
+  catch (error) { $('paymentMessage').textContent = error.message; }
+  finally { button.disabled = false; }
+};
+$('paymentForm').addEventListener('input', paintPaymentPreview);
+$('paymentForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  savePaymentAccount({ bank: $('paymentBank').value, accountNo: $('paymentAccountNo').value, holder: $('paymentHolder').value }, event.submitter);
+});
+$('paymentClearButton').addEventListener('click', (event) => {
+  if (!window.confirm('회비 계좌를 지울까요? 지우면 부원에게 계좌 안내가 나오지 않아요.')) return;
+  savePaymentAccount({ bank: '', accountNo: '', holder: '' }, event.currentTarget);
+});
+
 const switchAdminTab = (tab) => {
   setAdminTitle(ADMIN_TITLES[tab] || '임원진 관리');
   setAdminMenu(false);
@@ -1821,6 +1935,8 @@ const switchAdminTab = (tab) => {
   elements.adminMonthlyPanel.classList.toggle('hidden', tab !== 'monthly');
   elements.adminMembersPanel.classList.toggle('hidden', tab !== 'members');
   $('adminSeasonPanel').classList.toggle('hidden', tab !== 'season');
+  $('adminPaymentPanel').classList.toggle('hidden', tab !== 'payment');
+  if (tab === 'payment') loadPaymentAccount();
   if (tab === 'season') loadSeasonPreview();
   if (tab === 'monthly') loadMonthlyStats();
   if (tab === 'members') loadMembers();
@@ -1829,6 +1945,8 @@ const switchAdminTab = (tab) => {
 elements.roleFilters.addEventListener('click', (event) => { const role = event.target.closest('[data-role]')?.dataset.role; if (role) { state.selectedRole = role; setActiveFilter(elements.roleFilters, role, 'role'); renderActivities(); } });
 elements.typeFilters.addEventListener('click', (event) => { const type = event.target.closest('[data-type]')?.dataset.type; if (type) { state.selectedType = type; setActiveFilter(elements.typeFilters, type, 'type'); renderActivities(); } });
 const onActivityClick = (event) => {
+  const payId = event.target.closest('[data-pay]')?.dataset.pay;
+  if (payId) { const a = publicActivityById(payId); if (a) openPayment(a); return; }
   const applyId = event.target.closest('[data-apply]')?.dataset.apply;
   const rosterId = event.target.closest('[data-roster]')?.dataset.roster;
   const cancelBtn = event.target.closest('[data-cancel]');

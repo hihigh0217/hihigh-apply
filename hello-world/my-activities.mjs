@@ -44,6 +44,7 @@ export const summarize = (applications, activityById, now) => {
         activityDate: activity.activityDate,
         startTime: activity.startTime,
         place: activity.place,
+        fee: activity.fee || 0,
         role: application.applicantRole,
         state
       });

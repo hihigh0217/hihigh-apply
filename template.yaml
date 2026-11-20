@@ -210,6 +210,27 @@ Resources:
             Method: post
             Auth:
               Authorizer: ClubAdminAuthorizer
+        PaymentAccount:
+          Type: Api
+          Properties:
+            Path: /payment/account
+            Method: get
+            Auth:
+              Authorizer: MemberAuthorizer
+        AdminPaymentAccountGet:
+          Type: Api
+          Properties:
+            Path: /admin/payment/account
+            Method: get
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminPaymentAccountPut:
+          Type: Api
+          Properties:
+            Path: /admin/payment/account
+            Method: put
+            Auth:
+              Authorizer: ClubAdminAuthorizer
       Tags:
         Project: VolunteerClub
         Environment: !Ref EnvName
