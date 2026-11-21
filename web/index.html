@@ -128,7 +128,7 @@
                 <div class="home-cards">
                   <button class="home-card mine" type="button" data-go="my">
                     <span class="hc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8"/><path d="M12 12c0-3.5-2.6-6-6.5-6 0 3.6 2.6 6 6.5 6z"/><path d="M12 13c0-3.2 2.4-5.5 6-5.5 0 3.3-2.4 5.5-6 5.5z"/></svg></span>
-                    <span class="hc-text"><b>나의 활동</b><small>내 활동 기록과 나무 성장 현황을 확인해요</small></span>
+                    <span class="hc-text"><b>나의 활동</b><small>내 활동 기록과 성장 현황을 확인해요</small></span>
                     <span class="hc-body" id="homeTree"></span>
                   </button>
                   <button class="home-card forest" type="button" data-go="forest">
@@ -184,9 +184,9 @@
 
               <!-- 나의 활동 -->
               <section class="view hidden" data-panel="my" aria-labelledby="myTitle">
-                <div class="view-head"><div><p class="eyebrow-soft">MY TREE</p><h1 id="myTitle">나의 활동</h1><p>내 활동 기록과 나무 성장 현황이에요.</p></div></div>
+                <div class="view-head"><div><p class="eyebrow-soft">MY BIRD</p><h1 id="myTitle">나의 활동</h1><p>내 활동 기록과 성장 현황이에요.</p></div></div>
                 <div class="my-grid">
-                  <section class="soft-card tree-card" aria-label="내 나무"><div id="dashTree"></div></section>
+                  <section class="soft-card tree-card" aria-label="내 새"><div id="dashTree"></div></section>
                   <section class="soft-card" aria-labelledby="dashMyTitle">
                     <div class="card-head"><h2 id="dashMyTitle"><span class="d-only">내 활동</span><span class="m-only">기록</span></h2><button class="more-link d-only" id="myActivitiesButton" type="button">전체 기록</button></div>
                     <div class="segmented dash-tabs" id="dashMyTabs" role="tablist" aria-label="내 활동 구분">
@@ -197,7 +197,7 @@
                     <button class="more-link m-only m-all-records" type="button" data-proxy="myActivitiesButton">전체 기록 보기</button>
                   </section>
                 </div>
-                <section class="soft-card stage-card" aria-labelledby="stageTitleMy"><h2 id="stageTitleMy">나무 성장 단계</h2><ol class="stage-guide" data-stage-guide></ol></section>
+                <section class="soft-card stage-card" aria-labelledby="stageTitleMy"><h2 id="stageTitleMy">성장 단계</h2><ol class="stage-guide" data-stage-guide></ol></section>
               </section>
 
               <!-- 나무숲 랭킹 -->
@@ -208,13 +208,13 @@
                 <div class="chips forest-tabs" id="forestTabs" role="tablist" aria-label="나무숲 보기">
                   <button class="active" type="button" role="tab" data-forest-tab="rank">랭킹</button>
                   <button type="button" role="tab" data-forest-tab="all">전체 나무숲</button>
-                  <button class="d-only" type="button" role="tab" data-forest-tab="stages">나무 성장 단계</button>
+                  <button class="d-only" type="button" role="tab" data-forest-tab="stages">성장 단계</button>
                 </div>
                 <p class="view-empty" id="forestStatus" role="status">나무숲을 불러오는 중이에요.</p>
                 <div class="forest-panel" data-forest-panel="rank">
                   <div class="my-rank hidden" id="forestMyRank" role="status"></div>
                   <div class="podium" id="forestPodium"></div>
-                  <div class="soft-card rank-card"><table class="rank-table"><thead><tr><th>순위</th><th>이름</th><th>나무 단계</th><th>참여 횟수</th></tr></thead><tbody id="forestTable"></tbody></table></div>
+                  <div class="soft-card rank-card"><table class="rank-table"><thead><tr><th>순위</th><th>이름</th><th>단계</th><th>참여 횟수</th></tr></thead><tbody id="forestTable"></tbody></table></div>
                   <p class="forest-note">부원 로그인 이후 신청한 활동 중 참여를 마친 것만 세요. 같은 횟수는 같은 순위예요.</p>
                 </div>
                 <div class="forest-panel hidden" data-forest-panel="all"><ul class="forest-grid" id="forestGrid"></ul></div>
@@ -356,7 +356,7 @@
                     <li>지난 활동(오늘보다 앞 날짜) <b id="seasonCountActivities">-</b>개</li>
                     <li>그 활동의 신청 기록 <b id="seasonCountApplications">-</b>건</li>
                     <li>누적 횟수 수동 보정 <b id="seasonCountAdjustments">-</b>건</li>
-                    <li>그래서 <b>모든 부원 나무가 씨앗부터</b> 다시 자라요</li>
+                    <li>그래서 <b>모든 부원 새가 알부터</b> 다시 자라요</li>
                   </ul>
                 </article>
                 <article class="season-box keep">

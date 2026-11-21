@@ -1305,3 +1305,23 @@ dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: 
   .admin-shell .admin-side-foot button { flex: 1; min-height: 40px; border: 1px solid #D6DBD2; border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 700; }
   .admin-shell .admin-side-foot button:last-child { color: var(--ink-muted); }
 }
+
+/* 2026-11-21 성장 단계 그림(동박새 PNG). 그림마다 폭이 달라 '높이'로 크기를 맞춘다 — 같은 높이 캔버스라 단계가 오를수록 커 보인다 */
+.bird-art { display: block; width: auto !important; max-width: 100%; object-fit: contain; -webkit-user-drag: none; user-select: none; }
+.my-tree-art .bird-art { height: 112px; }
+.ts-art .bird-art { height: 96px; margin-inline: auto; }
+.ts-big .ts-art .bird-art { height: 170px; }
+.sg-art .bird-art { height: 72px; margin-inline: auto; }
+.pod-tree > .bird-art { height: 128px; }
+.pod-1 .pod-tree > .bird-art { height: 160px; }
+.rt-art .bird-art { height: 36px; }
+.fg-art .bird-art { height: 86px; margin-inline: auto; }
+@media (max-width: 860px) {
+  .my-tree-art .bird-art { height: 88px; }
+  .home-card .ts-art .bird-art { height: 80px; margin-left: auto; margin-right: 0; }
+  .ts-big .ts-art .bird-art { height: 130px; }
+  .sg-art .bird-art { height: 56px; }
+  .pod-tree > .bird-art { height: 88px; }
+  .pod-1 .pod-tree > .bird-art { height: 110px; }
+  .rt-art .bird-art { height: 30px; }
+}
