@@ -213,7 +213,7 @@ const treeSvg = (index) => {
 };
 // 배경 풍경(언덕 + 나무): 머리말 · 왼쪽 메뉴 아래 장식
 // 홈 첫 화면 오른쪽: 나뭇가지에 앉은 동글동글한 새 두 마리 + 멀리 나는 새(가볍게)
-// 홈 첫 화면 오른쪽: 나뭇가지에 앉은 하이하이 동박새(성체 그림, 2026-11-21 — 예전 동글동글한 새 두 마리 대신)
+// 홈 첫 화면 오른쪽: 나뭇가지 · 잎 · 멀리 나는 새 실루엣만(2026-11-21). 새 그림은 '나의 활동' 카드의 내 새 하나에만 — 같은 그림이 두 번 보이지 않게
 const birdsSvg = () => `<svg viewBox="40 14 325 122" aria-hidden="true" focusable="false">
     <path d="M60 52q6-5 12 0q6-5 12 0" fill="none" stroke="#9DB896" stroke-width="2.2" stroke-linecap="round"/>
     <path d="M100 34q4-3.5 8 0q4-3.5 8 0" fill="none" stroke="#B7CBB0" stroke-width="2" stroke-linecap="round"/>
@@ -223,7 +223,6 @@ const birdsSvg = () => `<svg viewBox="40 14 325 122" aria-hidden="true" focusabl
     <ellipse cx="186" cy="120" rx="9" ry="4.5" fill="#A6C78E" transform="rotate(20 186 120)"/>
     <ellipse cx="334" cy="102" rx="10" ry="5" fill="#B8D3A2" transform="rotate(-30 334 102)"/>
     <ellipse cx="346" cy="114" rx="9" ry="4.5" fill="#A6C78E" transform="rotate(15 346 114)"/>
-    <image href="/bird/stage-5.png" x="208" y="10" width="120" height="112" preserveAspectRatio="xMidYMax meet"/>
   </svg>`;
 const sceneSvg = (w = 320, h = 140) => {
   const t = (x, y, s, tone) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-2.5" y="-4" width="5" height="22" rx="2" fill="#B9A58C"/><circle cx="0" cy="-14" r="13" fill="${tone}"/><circle cx="-8" cy="-6" r="9" fill="${tone}"/><circle cx="8" cy="-6" r="9" fill="${tone}"/></g>`;
