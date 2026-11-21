@@ -1335,3 +1335,7 @@ dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: 
   .home-card .ts { grid-template-columns: minmax(0, 1fr); }
   .home-card .ts-art .bird-art { height: 80px; }
 }
+
+/* 2026-11-22 첫 화면 오른쪽 그림을 없앰(나뭇가지만 남으니 어색해서) — 제목이 한 칸을 다 쓴다 */
+.hero2 { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+@media (max-width: 860px) { .hero2 { grid-template-columns: minmax(0, 1fr); } }

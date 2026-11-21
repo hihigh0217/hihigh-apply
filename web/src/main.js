@@ -1969,7 +1969,6 @@ $('appMenuButton').addEventListener('click', () => setMenu(!$('appSide').classLi
 $('appScrim').addEventListener('click', () => setMenu(false));
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && $('appSide').classList.contains('open')) setMenu(false); });
 $('forestTabs').addEventListener('click', (event) => { const t = event.target.closest('[data-forest-tab]')?.dataset.forestTab; if (t) { dash.forestTab = t; renderForest(); } });
-$('heroArt').innerHTML = birdsSvg();
 $('sideTrees').innerHTML = sceneSvg(240, 150);
 // 홈 '하이하이 랭킹' 카드: 새 대신 1 · 2 · 3등 시상대 그림(2026-11-21, 새가 여러 마리 겹쳐 보여서)
 $('homeForestArt').innerHTML = `<svg class="podium-art" viewBox="0 0 240 132" role="img" aria-label="1등 2등 3등 시상대">
