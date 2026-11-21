@@ -1325,3 +1325,13 @@ dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: 
   .pod-1 .pod-tree > .bird-art { height: 110px; }
   .rt-art .bird-art { height: 30px; }
 }
+
+/* 2026-11-21 홈: 랭킹 카드는 시상대 그림, 나의 활동 카드의 새는 크게(글자와 비율 맞춤) */
+.hc-forest .podium-art { display: block; width: min(100%, 300px); height: auto; margin: 6px auto 0; }
+.home-card .ts { grid-template-columns: 170px minmax(0, 1fr); gap: 20px; }
+.home-card .ts-art .bird-art { height: 150px; }
+@media (max-width: 860px) {
+  .hc-forest .podium-art { width: 120px; margin: 4px 0 0 auto; }
+  .home-card .ts { grid-template-columns: minmax(0, 1fr); }
+  .home-card .ts-art .bird-art { height: 80px; }
+}

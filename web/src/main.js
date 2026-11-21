@@ -213,30 +213,18 @@ const treeSvg = (index) => {
 };
 // 배경 풍경(언덕 + 나무): 머리말 · 왼쪽 메뉴 아래 장식
 // 홈 첫 화면 오른쪽: 나뭇가지에 앉은 동글동글한 새 두 마리 + 멀리 나는 새(가볍게)
-const birdsSvg = () => {
-  const bird = (x, y, s, body, belly, wing, flip = false) => `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})">
-    <path d="M-19 -2 -31 -10 -29 5Z" fill="${wing}"/>
-    <ellipse cx="0" cy="0" rx="21" ry="19" fill="${body}"/>
-    <ellipse cx="5" cy="6" rx="12" ry="10" fill="${belly}"/>
-    <path d="M-12 -2c4-6 13-5 15 2-4 6-12 6-15-2z" fill="${wing}"/>
-    <circle cx="9" cy="-6" r="2.4" fill="#2D3A30"/><circle cx="9.8" cy="-6.8" r=".8" fill="#fff"/>
-    <ellipse cx="12" cy="0" rx="3.2" ry="1.9" fill="#F3B6AE" opacity=".8"/>
-    <path d="M18 -4 25 -1.5 18 1Z" fill="#E9A24B"/>
-    <path d="M-3 18v5M4 18v5" stroke="#9C7C5C" stroke-width="2" stroke-linecap="round"/>
-  </g>`;
-  return `<svg viewBox="40 14 325 122" aria-hidden="true" focusable="false">
+// 홈 첫 화면 오른쪽: 나뭇가지에 앉은 하이하이 동박새(성체 그림, 2026-11-21 — 예전 동글동글한 새 두 마리 대신)
+const birdsSvg = () => `<svg viewBox="40 14 325 122" aria-hidden="true" focusable="false">
     <path d="M60 52q6-5 12 0q6-5 12 0" fill="none" stroke="#9DB896" stroke-width="2.2" stroke-linecap="round"/>
     <path d="M100 34q4-3.5 8 0q4-3.5 8 0" fill="none" stroke="#B7CBB0" stroke-width="2" stroke-linecap="round"/>
-    <path d="M362 100C320 104 270 116 214 116c-20 0-36-3-50-8" fill="none" stroke="#A88A6A" stroke-width="5" stroke-linecap="round"/>
-    <path d="M300 106c8-12 22-14 30-10" fill="none" stroke="#A88A6A" stroke-width="3.2" stroke-linecap="round"/>
-    <ellipse cx="170" cy="104" rx="10" ry="5" fill="#B8D3A2" transform="rotate(-25 170 104)"/>
-    <ellipse cx="186" cy="114" rx="9" ry="4.5" fill="#A6C78E" transform="rotate(20 186 114)"/>
-    <ellipse cx="334" cy="92" rx="10" ry="5" fill="#B8D3A2" transform="rotate(-30 334 92)"/>
-    <ellipse cx="346" cy="104" rx="9" ry="4.5" fill="#A6C78E" transform="rotate(15 346 104)"/>
-    ${bird(222, 94, 1.15, '#A9CB8F', '#E8F2DC', '#8DB574')}
-    ${bird(292, 86, 1.05, '#F1D29C', '#FBF1DC', '#E2B46F', true)}
+    <path d="M362 112C320 114 270 122 214 122c-20 0-36-3-50-8" fill="none" stroke="#A88A6A" stroke-width="5" stroke-linecap="round"/>
+    <path d="M300 116c8-12 22-14 30-10" fill="none" stroke="#A88A6A" stroke-width="3.2" stroke-linecap="round"/>
+    <ellipse cx="170" cy="110" rx="10" ry="5" fill="#B8D3A2" transform="rotate(-25 170 110)"/>
+    <ellipse cx="186" cy="120" rx="9" ry="4.5" fill="#A6C78E" transform="rotate(20 186 120)"/>
+    <ellipse cx="334" cy="102" rx="10" ry="5" fill="#B8D3A2" transform="rotate(-30 334 102)"/>
+    <ellipse cx="346" cy="114" rx="9" ry="4.5" fill="#A6C78E" transform="rotate(15 346 114)"/>
+    <image href="/bird/stage-5.png" x="208" y="10" width="120" height="112" preserveAspectRatio="xMidYMax meet"/>
   </svg>`;
-};
 const sceneSvg = (w = 320, h = 140) => {
   const t = (x, y, s, tone) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-2.5" y="-4" width="5" height="22" rx="2" fill="#B9A58C"/><circle cx="0" cy="-14" r="13" fill="${tone}"/><circle cx="-8" cy="-6" r="9" fill="${tone}"/><circle cx="8" cy="-6" r="9" fill="${tone}"/></g>`;
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMaxYMax meet"><ellipse cx="${w * .62}" cy="${h + 30}" rx="${w * .55}" ry="80" fill="#E3EEDB"/><ellipse cx="${w * .2}" cy="${h + 40}" rx="${w * .45}" ry="70" fill="#EDF4E7"/>${t(w * .72, h - 36, 1.6, '#B8D6A6')}${t(w * .84, h - 30, 1.25, '#C9E0B9')}${t(w * .6, h - 26, 1.05, '#D3E6C5')}${t(w * .93, h - 22, .9, '#D9EACD')}<ellipse cx="${w * .3}" cy="${h * .28}" rx="18" ry="8" fill="#EEF2EC"/><ellipse cx="${w * .36}" cy="${h * .24}" rx="12" ry="7" fill="#EEF2EC"/></svg>`;
@@ -1984,7 +1972,16 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && 
 $('forestTabs').addEventListener('click', (event) => { const t = event.target.closest('[data-forest-tab]')?.dataset.forestTab; if (t) { dash.forestTab = t; renderForest(); } });
 $('heroArt').innerHTML = birdsSvg();
 $('sideTrees').innerHTML = sceneSvg(240, 150);
-$('homeForestArt').innerHTML = [4, 6, 5].map((i) => `<span>${treeSvg(i)}</span>`).join('');
+// 홈 '하이하이 랭킹' 카드: 새 대신 1 · 2 · 3등 시상대 그림(2026-11-21, 새가 여러 마리 겹쳐 보여서)
+$('homeForestArt').innerHTML = `<svg class="podium-art" viewBox="0 0 240 132" role="img" aria-label="1등 2등 3등 시상대">
+  <path d="M120 10l7 9 10-6-3 14h-28l-3-14 10 6z" fill="#E7B53C" stroke="#B7862A" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="120" cy="9" r="2.6" fill="#E7B53C"/>
+  <rect x="86" y="36" width="68" height="94" rx="8" fill="#F2D27A"/><rect x="86" y="36" width="68" height="12" rx="6" fill="#F7E2A4"/>
+  <rect x="16" y="62" width="68" height="68" rx="8" fill="#DCE3DE"/><rect x="16" y="62" width="68" height="12" rx="6" fill="#EDF1EE"/>
+  <rect x="156" y="78" width="68" height="52" rx="8" fill="#EBC7A7"/><rect x="156" y="78" width="68" height="12" rx="6" fill="#F4DCC6"/>
+  <g font-family="Fredoka, 'Noto Sans KR', sans-serif" font-weight="700" text-anchor="middle"><text x="120" y="96" font-size="36" fill="#9A6B12">1</text><text x="50" y="110" font-size="30" fill="#6E7A72">2</text><text x="190" y="118" font-size="26" fill="#9A5E33">3</text></g>
+  <path d="M8 130h224" stroke="#D9CDB8" stroke-width="3" stroke-linecap="round"/>
+</svg>`;
 renderStageGuides();
 elements.adminActivitiesList.addEventListener('click', (event) => {
   const editId = event.target.closest('[data-edit-activity]')?.dataset.editActivity;
