@@ -1306,34 +1306,10 @@ dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: 
   .admin-shell .admin-side-foot button:last-child { color: var(--ink-muted); }
 }
 
-/* 2026-11-21 성장 단계 그림(동박새 PNG). 그림마다 폭이 달라 '높이'로 크기를 맞춘다 — 같은 높이 캔버스라 단계가 오를수록 커 보인다 */
-.bird-art { display: block; width: auto !important; max-width: 100%; object-fit: contain; -webkit-user-drag: none; user-select: none; }
-.my-tree-art .bird-art { height: 112px; }
-.ts-art .bird-art { height: 96px; margin-inline: auto; }
-.ts-big .ts-art .bird-art { height: 170px; }
-.sg-art .bird-art { height: 72px; margin-inline: auto; }
-.pod-tree > .bird-art { height: 128px; }
-.pod-1 .pod-tree > .bird-art { height: 160px; }
-.rt-art .bird-art { height: 36px; }
-.fg-art .bird-art { height: 86px; margin-inline: auto; }
-@media (max-width: 860px) {
-  .my-tree-art .bird-art { height: 88px; }
-  .home-card .ts-art .bird-art { height: 80px; margin-left: auto; margin-right: 0; }
-  .ts-big .ts-art .bird-art { height: 130px; }
-  .sg-art .bird-art { height: 56px; }
-  .pod-tree > .bird-art { height: 88px; }
-  .pod-1 .pod-tree > .bird-art { height: 110px; }
-  .rt-art .bird-art { height: 30px; }
-}
-
-/* 2026-11-21 홈: 랭킹 카드는 시상대 그림, 나의 활동 카드의 새는 크게(글자와 비율 맞춤) */
+/* 2026-11-21 홈: 랭킹 카드는 시상대 그림 */
 .hc-forest .podium-art { display: block; width: min(100%, 300px); height: auto; margin: 6px auto 0; }
-.home-card .ts { grid-template-columns: 170px minmax(0, 1fr); gap: 20px; }
-.home-card .ts-art .bird-art { height: 150px; }
 @media (max-width: 860px) {
   .hc-forest .podium-art { width: 120px; margin: 4px 0 0 auto; }
-  .home-card .ts { grid-template-columns: minmax(0, 1fr); }
-  .home-card .ts-art .bird-art { height: 80px; }
 }
 
 /* 2026-11-22 첫 화면 오른쪽 그림을 없앰(나뭇가지만 남으니 어색해서) — 제목이 한 칸을 다 쓴다 */

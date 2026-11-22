@@ -166,15 +166,16 @@ const formatMyDate = (date, time) => {
   const day = ['일', '월', '화', '수', '목', '금', '토'][new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
   return `${m}월 ${d}일 (${day}) ${String(time || '').slice(0, 5)}`;
 };
-// ---------- 성장 단계(2026-11-21): 새싹 → 열매 나무 대신 하이하이 동박새가 알에서 깨어나 자란다. 기준은 여기 한 곳에서만 바꾼다.
-// 그림은 성현이 준 단계 그림을 그대로 잘라 쓴 public/bird/stage-0~5.png (배경 투명, 같은 높이 → 단계가 오를수록 커 보인다)
+// ---------- 나무 자라기: 참여 횟수(내 활동과 같은 규칙)에 따라 단계가 올라간다. 기준은 여기 한 곳에서만 바꾼다(6회 꽃나무, 8회 마지막 열매 나무)
+// 열매 나무 횟수를 바꾸면 hello-world/my-activities.mjs 의 FRUIT_MIN 도 같이 바꾼다 ----------
 const TREE_STAGES = [
-  { min: 0, name: '알', line: '첫 활동을 신청하면 알이 흔들려요.' },
-  { min: 1, name: '살짝 깨짐', line: '톡톡, 알에 금이 갔어요!' },
-  { min: 2, name: '빼꼼', line: '알 속에서 빼꼼 얼굴을 내밀었어요.' },
-  { min: 4, name: '아기', line: '알에서 나온 아기 새예요.' },
-  { min: 5, name: '청소년', line: '힘차게 날갯짓 연습 중이에요.' },
-  { min: 6, name: '성체', line: '다 자란 하이하이 동박새! 고마워요.' }
+  { min: 0, name: '씨앗', line: '첫 활동을 신청하면 싹이 터요.' },
+  { min: 1, name: '새싹', line: '첫 걸음을 뗐어요!' },
+  { min: 2, name: '묘목', line: '줄기가 단단해지고 있어요.' },
+  { min: 3, name: '나무', line: '어엿한 나무가 됐어요.' },
+  { min: 4, name: '큰 나무', line: '꽃봉오리가 맺히기 시작했어요.' },
+  { min: 6, name: '꽃나무', line: '활짝 핀 꽃나무가 됐어요!' },
+  { min: 8, name: '열매 나무', line: 'HI-HIGH의 든든한 열매 나무! 열매를 골라 보세요.' }
 ];
 const treeStageOf = (count) => {
   let index = 0;
@@ -206,24 +207,48 @@ const fruitShape = (id, x, y) => {
     default: return `<circle cx="${x}" cy="${y}" r="4.3" fill="#E8705E"/>${shine()}${stem()}`;
   }
 };
-// 단계 그림: 이름은 예전 그대로(treeSvg) 두어 부르는 곳을 바꾸지 않는다. 두 번째 인자(열매)는 더 쓰지 않는다
-const treeSvg = (index) => {
-  const i = Math.max(0, Math.min(index, TREE_STAGES.length - 1));
-  return `<img class="bird-art" src="/bird/stage-${i}.png" alt="" draggable="false" />`;
+const treeSvg = (index, fruitId = 'apple') => {
+  const c = TREE_COLORS;
+  const i = Math.min(index, TREE_STAGES.length - 1);
+  const shadow = (rx) => `<ellipse cx="60" cy="106" rx="${rx}" ry="${(rx / 6.5).toFixed(1)}" fill="${c.ground}"/>`;
+  const blob = (x, y, r, tone) => {
+    const fill = { d: c.leafDark, l: c.leafLight, p: c.pink, P: c.pinkDark, q: c.pinkLight }[tone] || c.leaf;
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+  };
+  const canopy = (list) => list.map(([x, y, r, t]) => blob(x, y, r, t)).join('');
+  // 아래가 넓은 줄기 + 양쪽 가지
+  const trunk = (top, w, arms = []) => `<path d="M${60 - w / 2} 106 Q${60 - w / 4} ${(106 + top) / 2} ${60 - w / 5} ${top} H${60 + w / 5} Q${60 + w / 4} ${(106 + top) / 2} ${60 + w / 2} 106Z" fill="${c.trunk}"/>`
+    + arms.map(([y, dx, dy, sw]) => `<path d="M60 ${y}q${dx / 2} ${dy / 3} ${dx} ${dy}" stroke="${c.trunk}" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`).join('');
+  // 둥글고 통통한 잎 한 장(밑동 0,0 기준, 오른쪽을 향함)
+  const leaf = (x, y, size, angle, tone) => `<path transform="translate(${x} ${y}) rotate(${angle}) scale(${size})" d="M0 0C2-7 9-11 17-9C17-2 9 3 0 0Z" fill="${tone === 'd' ? c.leafDark : c.leaf}"/>`;
+  const flower = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="0" cy="-3.3" rx="2.6" ry="3.3" fill="${c.petal}" transform="rotate(${a})"/>`).join('')}<circle r="1.8" fill="${c.pinkDark}"/></g>`;
+  const fruit = (x, y) => fruitShape(fruitId, x, y);
+  const bigCanopy = (t1, t2, t3) => canopy([[36, 56, 16, t2], [84, 55, 16, t2], [44, 38, 17, t1], [76, 37, 17, t1], [60, 28, 18, t3], [60, 48, 20, t1], [48, 60, 12, t2], [72, 60, 12, t2]]);
+  const stages = [
+    // 0 씨앗
+    `${shadow(18)}<ellipse cx="60" cy="99" rx="10" ry="7.5" fill="${c.seed}" transform="rotate(-12 60 99)"/><ellipse cx="56.5" cy="96.5" rx="3" ry="1.8" fill="#fff" opacity=".22" transform="rotate(-30 56.5 96.5)"/>${leaf(63, 92, 0.55, -60)}`,
+    // 1 새싹
+    `${shadow(22)}<path d="M60 106V84" stroke="${c.stem}" stroke-width="3.2" stroke-linecap="round"/>${leaf(60, 84, 1.05, -15)}<g transform="translate(120 0) scale(-1 1)">${leaf(60, 84, 1.05, -15, 'd')}</g>`,
+    // 2 묘목
+    `${shadow(30)}${trunk(58, 7, [[80, -14, -10, 3], [76, 13, -9, 3]])}${canopy([[41, 69, 11, 'l'], [79, 68, 11, 'l'], [60, 52, 14], [52, 58, 9, 'd'], [69, 57, 9, 'd']])}`,
+    // 3 나무
+    `${shadow(36)}${trunk(54, 10, [[78, -18, -14, 3.6], [74, 17, -13, 3.6]])}${canopy([[38, 60, 14, 'd'], [82, 59, 14, 'd'], [47, 44, 15], [73, 43, 15], [60, 34, 16, 'l'], [60, 52, 16]])}`,
+    // 4 큰 나무(꽃봉오리)
+    `${shadow(42)}${trunk(52, 12, [[78, -22, -18, 4.2], [72, 21, -17, 4.2]])}${bigCanopy('', 'd', 'l')}`
+      + [[44, 40], [72, 30], [80, 54], [52, 58]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.7" ry="3.4" fill="${c.bud}"/>`).join(''),
+    // 5 꽃나무(분홍)
+    `<circle cx="60" cy="56" r="52" fill="${c.glowPink}"/>${shadow(44)}${trunk(52, 12, [[78, -22, -18, 4.2], [72, 21, -17, 4.2]])}`
+      + canopy([[48, 61, 12, 'P'], [36, 56, 16, 'P'], [84, 55, 16, 'P'], [44, 38, 17, 'p'], [76, 37, 17, 'p'], [60, 28, 18, 'q'], [60, 48, 20, 'p'], [72, 61, 12, 'P']])
+      + [[44, 40, 1.1], [72, 32, 1], [60, 50, 1.2], [82, 54, .9], [36, 56, .9], [58, 25, .85], [50, 62, .8], [72, 62, .9]].map(([x, y, s]) => flower(x, y, s)).join('')
+      + `<ellipse cx="22" cy="92" rx="2.4" ry="1.5" fill="${c.pink}" transform="rotate(30 22 92)"/><ellipse cx="96" cy="86" rx="2.4" ry="1.5" fill="${c.pinkDark}" transform="rotate(-20 96 86)"/><ellipse cx="88" cy="99" rx="2" ry="1.3" fill="${c.pink}"/>`,
+    // 6 열매 나무
+    `<circle cx="60" cy="56" r="52" fill="${c.glowGold}"/>${shadow(46)}${trunk(52, 13, [[78, -22, -18, 4.4], [72, 21, -17, 4.4]])}${bigCanopy('', 'd', 'l')}`
+      + [[44, 40], [72, 30], [58, 52], [82, 50], [36, 58], [60, 22], [50, 64], [74, 62]].map(([x, y]) => fruit(x, y)).join('')
+      + flower(66, 42, .8) + flower(42, 54, .75)
+  ];
+  return `<svg viewBox="0 0 120 116" role="img" aria-hidden="true">${stages[i]}</svg>`;
 };
 // 배경 풍경(언덕 + 나무): 머리말 · 왼쪽 메뉴 아래 장식
-// 홈 첫 화면 오른쪽: 나뭇가지에 앉은 동글동글한 새 두 마리 + 멀리 나는 새(가볍게)
-// 홈 첫 화면 오른쪽: 나뭇가지 · 잎 · 멀리 나는 새 실루엣만(2026-11-21). 새 그림은 '나의 활동' 카드의 내 새 하나에만 — 같은 그림이 두 번 보이지 않게
-const birdsSvg = () => `<svg viewBox="40 14 325 122" aria-hidden="true" focusable="false">
-    <path d="M60 52q6-5 12 0q6-5 12 0" fill="none" stroke="#9DB896" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="M100 34q4-3.5 8 0q4-3.5 8 0" fill="none" stroke="#B7CBB0" stroke-width="2" stroke-linecap="round"/>
-    <path d="M362 112C320 114 270 122 214 122c-20 0-36-3-50-8" fill="none" stroke="#A88A6A" stroke-width="5" stroke-linecap="round"/>
-    <path d="M300 116c8-12 22-14 30-10" fill="none" stroke="#A88A6A" stroke-width="3.2" stroke-linecap="round"/>
-    <ellipse cx="170" cy="110" rx="10" ry="5" fill="#B8D3A2" transform="rotate(-25 170 110)"/>
-    <ellipse cx="186" cy="120" rx="9" ry="4.5" fill="#A6C78E" transform="rotate(20 186 120)"/>
-    <ellipse cx="334" cy="102" rx="10" ry="5" fill="#B8D3A2" transform="rotate(-30 334 102)"/>
-    <ellipse cx="346" cy="114" rx="9" ry="4.5" fill="#A6C78E" transform="rotate(15 346 114)"/>
-  </svg>`;
 const sceneSvg = (w = 320, h = 140) => {
   const t = (x, y, s, tone) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-2.5" y="-4" width="5" height="22" rx="2" fill="#B9A58C"/><circle cx="0" cy="-14" r="13" fill="${tone}"/><circle cx="-8" cy="-6" r="9" fill="${tone}"/><circle cx="8" cy="-6" r="9" fill="${tone}"/></g>`;
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMaxYMax meet"><ellipse cx="${w * .62}" cy="${h + 30}" rx="${w * .55}" ry="80" fill="#E3EEDB"/><ellipse cx="${w * .2}" cy="${h + 40}" rx="${w * .45}" ry="70" fill="#EDF4E7"/>${t(w * .72, h - 36, 1.6, '#B8D6A6')}${t(w * .84, h - 30, 1.25, '#C9E0B9')}${t(w * .6, h - 26, 1.05, '#D3E6C5')}${t(w * .93, h - 22, .9, '#D9EACD')}<ellipse cx="${w * .3}" cy="${h * .28}" rx="18" ry="8" fill="#EEF2EC"/><ellipse cx="${w * .36}" cy="${h * .24}" rx="12" ry="7" fill="#EEF2EC"/></svg>`;
@@ -234,7 +259,7 @@ const renderTree = (count) => {
   elements.myTree.innerHTML = `
     <div class="my-tree-art">${treeSvg(t.index, dash.fruit)}</div>
     <div class="my-tree-text">
-      <p class="eyebrow">MY BIRD · ${t.index + 1}단계</p>
+      <p class="eyebrow">MY TREE · ${t.index + 1}단계</p>
       <strong>${escapeHtml(t.name)}</strong>
       <span>${escapeHtml(t.line)}</span>
       <div class="my-tree-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(t.progress * 100)}"><i style="width:${Math.round(t.progress * 100)}%"></i></div>
@@ -298,8 +323,7 @@ const renderTrees = (count) => {
   const name = readMemberSession()?.name || '';
   $('homeTree').innerHTML = treeSummaryHtml(count);
   $('homeTreeM').innerHTML = treeSummaryHtml(count);
-  // 열매 고르기는 새 단계로 바꾸면서 뺐다(2026-11-21)
-  $('dashTree').innerHTML = `<h2 class="tree-card-title">${escapeHtml(name)}님의 새</h2>${treeSummaryHtml(count, { big: true })}<button class="my-extras-button m-only" type="button" data-my-extras aria-expanded="${dash.extrasOpen ? 'true' : 'false'}">${dash.extrasOpen ? '접기' : '단계 보기'}</button>`;
+  $('dashTree').innerHTML = `<h2 class="tree-card-title">${escapeHtml(name)}님의 나무</h2>${treeSummaryHtml(count, { big: true })}<button class="my-extras-button m-only" type="button" data-my-extras aria-expanded="${dash.extrasOpen ? 'true' : 'false'}">${dash.extrasOpen ? '접기' : '열매 고르기 · 단계 보기'}</button>${fruitPickerHtml(count)}`;
 };
 // 열매 고르기: 열매 나무(마지막 단계)가 되면 나의 활동 나무 카드 아래에 나온다. 고른 열매는 나무숲에서도 보인다
 const fruitPickerHtml = (count) => {
@@ -1849,7 +1873,7 @@ const backupSeason = async () => {
 };
 const resetSeason = async () => {
   const p = seasonState.preview;
-  if (!window.confirm(`지난 활동 ${p?.activities ?? '?'}개와 신청 기록 ${p?.applications ?? '?'}건, 보정 ${p?.adjustments ?? '?'}건을 지울까요?\n모든 부원 새가 알부터 다시 시작해요. 되돌릴 수 없어요.`)) return;
+  if (!window.confirm(`지난 활동 ${p?.activities ?? '?'}개와 신청 기록 ${p?.applications ?? '?'}건, 보정 ${p?.adjustments ?? '?'}건을 지울까요?\n모든 부원 나무가 씨앗부터 다시 시작해요. 되돌릴 수 없어요.`)) return;
   const button = $('seasonResetButton'); button.disabled = true; button.textContent = '지우는 중…';
   try {
     const r = await adminRequest('/admin/season/reset', { method: 'POST', body: JSON.stringify({ confirm: $('seasonConfirmInput').value.trim(), backupConfirmed: seasonState.backupDone }) });
