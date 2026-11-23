@@ -108,7 +108,7 @@ describe('POST /activities/{activityId}/media/start', () => {
   it('활동 날 전에는 막는다', async () => {
     const gateway = fakeGateway();
     const result = await handlerAt(fakeClient(), gateway, '2026-10-30T22:00:00')(memberEvent('POST', START, { body: { files: [photo] } }));
-    assert.equal(result.statusCode, 403);
+    assert.equal(result.statusCode, 409);
     assert.match(JSON.parse(result.body).message, /활동 날부터/);
     assert.equal(gateway.calls.length, 0);
   });
@@ -116,7 +116,7 @@ describe('POST /activities/{activityId}/media/start', () => {
   it('기자단 확정자가 아니면 막는다(일반 참가자 포함)', async () => {
     const gateway = fakeGateway();
     const result = await handlerAt(fakeClient({ reporter: false }), gateway)(memberEvent('POST', START, { body: { files: [photo] } }));
-    assert.equal(result.statusCode, 403);
+    assert.equal(result.statusCode, 409);
     assert.equal(gateway.calls.length, 0);
   });
 

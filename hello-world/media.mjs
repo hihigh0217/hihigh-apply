@@ -255,10 +255,11 @@ export const createHandler = (
       }
 
       // ---------- 여기부터는 올리는 사람(기자단 확정자 · 임원진)만 ----------
+      // 거절은 409로 답한다 — 화면(web/src/main.js)이 401 · 403을 '로그인이 끝났다'로 받아 로그아웃시키기 때문
       if (activity.activityStatus === 'CANCELLED') return jsonResponse(409, { message: '취소된 활동이에요.' });
-      if (!mediaOpen(activity, now())) return jsonResponse(403, { message: '사진은 활동 날부터 올릴 수 있어요.' });
+      if (!mediaOpen(activity, now())) return jsonResponse(409, { message: '사진은 활동 날부터 올릴 수 있어요.' });
       if (!admin && !(await isConfirmedReporter(activityId, who.memberId))) {
-        return jsonResponse(403, { message: '이 활동의 기자단으로 확정된 부원만 올릴 수 있어요.' });
+        return jsonResponse(409, { message: '이 활동의 기자단으로 확정된 부원만 올릴 수 있어요.' });
       }
 
       if (method === 'POST' && path.endsWith('/media/start')) {

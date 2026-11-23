@@ -3,6 +3,7 @@ import { config } from './config.js';
 import { BIRD_STAGES, birdStageOf, birdArt, birdName, speciesName, eggArt, itemArt, boxArt, preloadBird, ITEMS, ITEM, SLOTS, TIERS, EGG_COUNT, SHARD_COST } from './bird.js';
 import './styles.css';
 import './addon/addon.css';
+import { createMedia, mediaIsOpen, reporterBacklog, mediaCountLabel } from './media.js';
 
 // 임원진 로그인: 공통 비밀번호 + 이름. 서버가 준 토큰을 이 기기에 보관한다(7일).
 const ADMIN_TOKEN_KEY = 'hihighAdminToken';
@@ -621,7 +622,7 @@ const myItemHtml = (item) => {
   const [label, tone] = MY_STATE[item.state] || MY_STATE.UNKNOWN;
   return `<li class="my-item ${tone === 'muted' ? 'is-muted' : ''}">
     <div class="my-item-main"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(formatMyDate(item.activityDate, item.startTime))} · ${escapeHtml(item.place || '')}</span></div>
-    <div class="my-item-tags"><span class="my-type">${escapeHtml(typeLabel(item.type))}${item.role === 'REPORTER' ? ' · 기자단' : ''}</span><span class="my-state ${tone}">${label}</span></div>
+    <div class="my-item-tags"><span class="my-type">${escapeHtml(typeLabel(item.type))}${item.role === 'REPORTER' ? ' · 기자단' : ''}</span><span class="my-state ${tone}">${label}</span>${item.role === 'REPORTER' && ['PARTICIPATED', 'UPCOMING'].includes(item.state) && mediaIsOpen(item, todayKst()) ? `<button class="mini-button" type="button" data-my-media="${escapeHtml(item.activityId)}">사진 올리기</button>` : ''}</div>
   </li>`;
 };
 const renderMyActivities = () => {
@@ -867,6 +868,27 @@ const myApplicationFor = (activityId) => {
   return mine && (mine.state === 'UPCOMING' || mine.state === 'WAITLISTED') ? mine : null;
 };
 const todayKst = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+// ---------- 사진 올리기(FN-S12 · S13 · S14) — 창과 올리기는 media.js ----------
+// 이 활동의 기자단 확정자인가(내 활동 내역 기준. 마지막 확인은 서버가 한다)
+const amReporterOf = (activityId) => { const mine = dash.byActivity.get(activityId); return Boolean(mine && mine.role === 'REPORTER' && ['PARTICIPATED', 'UPCOMING'].includes(mine.state)); };
+const media = createMedia({
+  memberRequest: (path, options) => memberRequest(path, options),
+  adminRequest: (path, options) => adminRequest(path, options),
+  formatDate: (date) => formatDate(date),
+  onChanged: (activityId, m) => {
+    const pub = state.activities.find((a) => a.activityId === activityId);
+    const adm = state.adminActivities.find((a) => a.activityId === activityId);
+    [pub, adm].forEach((a) => {
+      if (!a) return;
+      if (m.mediaCount !== undefined) a.mediaCount = m.mediaCount;
+      if (m.mediaWaived !== undefined) a.mediaWaived = m.mediaWaived;
+    });
+    if (adm && m.photos !== undefined) { adm.mediaPhotoCount = m.photos; adm.mediaVideoCount = m.videos; }
+    if (adm && m.driveFolderId !== undefined) adm.driveFolderId = m.driveFolderId;
+    renderActivities();
+    if (adm) renderAdminActivities();
+  }
+});
 // 오늘(한국 시간)부터 활동 날짜까지 며칠 남았는지
 const daysUntil = (date) => {
   const [y, m, d] = String(date || '').split('-').map(Number);
@@ -969,6 +991,8 @@ const activityCardHtml = (activity) => {
     const label = availability.action === '신청하기' ? '<span class="d-only">활동 </span>신청<span class="d-only">하기</span>' : escapeHtml(availability.action);
     action = `<button class="act-btn" type="button" data-apply="${escapeHtml(activity.activityId)}" ${availability.available ? '' : 'disabled'}>${label}</button>`;
   }
+  // 활동 날부터 기자단 확정자에게 [사진 올리기]
+  if (mediaIsOpen(activity, todayKst()) && amReporterOf(activity.activityId)) action += `<button class="act-btn media" type="button" data-media="${escapeHtml(activity.activityId)}">사진 올리기</button>`;
   const type = typeLabel(activity.type);
   // 폰 전용: 왼쪽 날짜 칸 + 한 줄 요약
   const [, mm, dd] = String(activity.activityDate || '').split('-').map(Number);
@@ -993,11 +1017,38 @@ const activityCardHtml = (activity) => {
     <div class="act-action ${mine ? 'has-mine' : ''}">${action}</div>
   </li>`;
 };
+// 기자단 목록: 날짜가 지났어도 사진이 아직 없는 활동(임원진이 내릴 때까지 남는다)
+const ICON_CAM = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.5h3l1.2-2h5.6l1.2 2h3v9H3z"/><circle cx="10" cy="10.8" r="2.8"/></svg>';
+const mediaWaitCardHtml = (activity) => {
+  const type = typeLabel(activity.type);
+  const [, mm, dd] = String(activity.activityDate || '').split('-').map(Number);
+  const uploaded = activity.mediaCount > 0;
+  const mineToUpload = amReporterOf(activity.activityId);
+  const status = uploaded ? `${activity.mediaCount}개 올렸어요` : mineToUpload ? '사진을 기다리고 있어요' : '기자단이 사진을 올리면 내려가요';
+  const action = mineToUpload
+    ? `<button class="act-btn" type="button" data-media="${escapeHtml(activity.activityId)}">${uploaded ? '사진 더 올리기' : '사진 올리기'}</button>`
+    : `<span class="act-mine wait">${uploaded ? '사진 올림' : '사진 대기 중'}</span>`;
+  return `<li class="act-card media-wait">
+    <div class="act-date m-only" aria-hidden="true"><small>${mm || ''}월</small><b>${String(dd || '').padStart(2, '0')}</b></div>
+    <div class="act-info">
+      <div class="act-top"><span class="act-type ${typeTone(type)}">${escapeHtml(type === '행사' ? type : `${type}활동`)}</span><span class="act-dday media-tag${uploaded ? ' done' : ''}">${uploaded ? '사진 올림' : '사진 대기'}</span></div>
+      <h3>${escapeHtml(activity.name)}</h3>
+      <p class="act-meta">${ICON_CAL}<span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))}</span></p>
+      <p class="act-meta">${ICON_PIN}<span>${escapeHtml(activity.place || '')}</span></p>
+      <p class="act-meta">${ICON_CAM}<span>${status}</span></p>
+      <p class="act-sub m-only">${escapeHtml([status, activity.place].filter(Boolean).join(' · '))}</p>
+    </div>
+    <div class="act-action">${action}</div>
+  </li>`;
+};
 const renderActivities = () => {
   const list = upcomingActivities(state.selectedType);
-  elements.activityStatus.classList.toggle('hidden', list.length > 0);
+  const waiting = state.selectedRole === 'REPORTER'
+    ? reporterBacklog(state.activities, todayKst(), media.justUploaded).filter((a) => state.selectedType === 'ALL' || typeLabel(a.type) === typeLabel(state.selectedType))
+    : [];
+  elements.activityStatus.classList.toggle('hidden', list.length + waiting.length > 0);
   elements.activityStatus.textContent = state.selectedType === 'ALL' ? '지금 모집 중인 활동이 없어요. 새 활동이 열리면 여기에 보여요.' : `지금 모집 중인 ${typeLabel(state.selectedType)} 활동이 없어요.`;
-  elements.activityList.innerHTML = list.map(activityCardHtml).join('');
+  elements.activityList.innerHTML = waiting.map(mediaWaitCardHtml).join('') + list.map(activityCardHtml).join('');
   // 홈: 가까운 3개만
   const home = upcomingActivities(dash.homeType).slice(0, 3);
   const homeStatus = $('homeActivityStatus');
@@ -1630,6 +1681,12 @@ const submitReplacement = async (event) => {
   }
 };
 
+// 임원진 목록의 사진 상태 한 줄(활동 날부터 보인다)
+const adminMediaLine = (activity) => {
+  if (activity.activityStatus === 'CANCELLED' || !mediaIsOpen(activity, todayKst())) return '';
+  if (activity.mediaCount > 0) return `<p class="aa-media has">${escapeHtml(mediaCountLabel(activity.mediaPhotoCount, activity.mediaVideoCount) || `파일 ${activity.mediaCount}`)}</p>`;
+  return `<p class="aa-media${activity.mediaWaived ? '' : ' none'}">${activity.mediaWaived ? '사진 없이 내림' : '사진 아직 없음'}</p>`;
+};
 const renderAdminActivities = () => {
   elements.adminActivitiesMessage.textContent = state.adminActivities.length ? `활동 ${state.adminActivities.length}개` : '등록된 활동이 없어요. [새 활동 등록]으로 시작해 주세요.';
   // 한 줄 목록: 이름 · 날짜 · 장소 | 신청 현황(일반 · 기자단) | 작은 작업 버튼(위험한 것만 붉은색)
@@ -1641,10 +1698,12 @@ const renderAdminActivities = () => {
       <div class="admin-activity-badges"><span class="type-badge ${typeTone(activity.type)}">${escapeHtml(typeLabel(activity.type))}</span><span class="manage-pill ${activity.publicStatus === 'PUBLIC' ? 'public' : 'private'}">${activity.publicStatus === 'PUBLIC' ? '공개' : '비공개'}</span>${cancelled ? '<span class="manage-pill cancelled">활동 취소</span>' : ''}${activity.hideNames ? '<span class="manage-pill blind">이름 비공개</span>' : ''}${activity.hideCount ? '<span class="manage-pill blind">인원 비공개</span>' : ''}</div>
       <h3>${escapeHtml(activity.name)}</h3>
       <p>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(activity.startTime)} · ${escapeHtml(activity.place)}</p>
+      ${adminMediaLine(activity)}
     </div>
     <div class="admin-activity-counts">${count('일반', activity.confirmedCount, activity.memberCapacity, activity.memberRecruitmentStatus)}${count('기자단', activity.reporterCount, activity.reporterCapacity, activity.reporterRecruitmentStatus)}</div>
     <div class="admin-activity-actions">
       <button class="mini-button" type="button" data-edit-activity="${escapeHtml(activity.activityId)}">수정</button>
+      <button class="mini-button" type="button" data-media-admin="${escapeHtml(activity.activityId)}">사진</button>
       <button class="mini-button ${cancelled ? '' : 'danger'}" type="button" data-cancel-activity="${escapeHtml(activity.activityId)}">${cancelled ? '취소 해제' : '활동 취소'}</button>
       <button class="mini-button danger" type="button" data-delete-activity="${escapeHtml(activity.activityId)}">삭제</button>
     </div>
@@ -2119,6 +2178,8 @@ const switchAdminTab = (tab) => {
 elements.roleFilters.addEventListener('click', (event) => { const role = event.target.closest('[data-role]')?.dataset.role; if (role) { state.selectedRole = role; setActiveFilter(elements.roleFilters, role, 'role'); renderActivities(); } });
 elements.typeFilters.addEventListener('click', (event) => { const type = event.target.closest('[data-type]')?.dataset.type; if (type) { state.selectedType = type; setActiveFilter(elements.typeFilters, type, 'type'); renderActivities(); } });
 const onActivityClick = (event) => {
+  const mediaId = event.target.closest('[data-media]')?.dataset.media;
+  if (mediaId) { const a = publicActivityById(mediaId); if (a) media.open(a, { today: todayKst() }); return; }
   const payId = event.target.closest('[data-pay]')?.dataset.pay;
   if (payId) { const a = publicActivityById(payId); if (a) openPayment(a); return; }
   const applyId = event.target.closest('[data-apply]')?.dataset.apply;
@@ -2134,6 +2195,11 @@ const onActivityClick = (event) => {
   if (cancelId) openCancellation(cancelId);
 };
 elements.activityList.addEventListener('click', onActivityClick);
+elements.myActivitiesList.addEventListener('click', (event) => {
+  const id = event.target.closest('[data-my-media]')?.dataset.myMedia;
+  const item = id && dash.items.find((i) => i.activityId === id);
+  if (item) media.open(item, { today: todayKst() });
+});
 $('homeActivityList').addEventListener('click', onActivityClick);
 $('homeTypeFilters').addEventListener('click', (event) => { const t = event.target.closest('[data-type]')?.dataset.type; if (t) { dash.homeType = t; setActiveFilter($('homeTypeFilters'), t, 'type'); renderActivities(); } });
 elements.memberView.addEventListener('click', (event) => {
@@ -2183,6 +2249,8 @@ $('homeForestArt').innerHTML = `<svg class="podium-art" viewBox="0 0 240 132" ro
 </svg>`;
 renderStageGuides();
 elements.adminActivitiesList.addEventListener('click', (event) => {
+  const mediaAdminId = event.target.closest('[data-media-admin]')?.dataset.mediaAdmin;
+  if (mediaAdminId) { const a = adminActivityById(mediaAdminId); if (a) media.open(a, { admin: true, today: todayKst() }); return; }
   const editId = event.target.closest('[data-edit-activity]')?.dataset.editActivity;
   const cancelId = event.target.closest('[data-cancel-activity]')?.dataset.cancelActivity;
   const deleteId = event.target.closest('[data-delete-activity]')?.dataset.deleteActivity;
