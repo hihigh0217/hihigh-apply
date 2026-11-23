@@ -130,6 +130,11 @@ const adminActivity = (activity) => ({
   confirmedCount: activity.confirmedCount || 0,
   reporterCount: activity.reporterCount || 0,
   memberWaitlistCount: activity.memberWaitlistCount || 0,
+  driveFolderId: activity.driveFolderId || null,
+  mediaCount: activity.mediaCount || 0,
+  mediaPhotoCount: activity.mediaPhotoCount || 0,
+  mediaVideoCount: activity.mediaVideoCount || 0,
+  mediaWaived: activity.mediaWaived === true,
   createdAt: activity.createdAt,
   updatedAt: activity.updatedAt
 });

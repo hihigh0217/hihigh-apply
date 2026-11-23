@@ -32,6 +32,9 @@ export const publicActivity = (activity) => {
     fee: activity.fee || 0,
     hideNames: activity.hideNames === true,
     hideCount,
+    // 사진 올리기(FN-S13): 기자단 목록은 올린 것이 없고 임원진이 내리지 않은 활동을 날짜가 지나도 보여 준다
+    mediaCount: activity.mediaCount || 0,
+    mediaWaived: activity.mediaWaived === true,
     ...(hideCount
       ? { memberFull: memberCount >= (activity.memberCapacity || 0), reporterFull: reporterCount >= (activity.reporterCapacity || 0) }
       : { memberCapacity: activity.memberCapacity, reporterCapacity: activity.reporterCapacity, confirmedCount: memberCount, reporterCount })

@@ -1118,6 +1118,112 @@ Resources:
         Project: VolunteerClub
         Environment: !Ref EnvName
 
+  # 활동 사진 · 영상 올리기: 드라이브 올리기 주소를 Apps Script 창구에서 받아 브라우저에 넘긴다(파일은 서버를 지나가지 않는다)
+  ActivityMediaFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: media.lambdaHandler
+      Description: Activity photo and video upload to the Drive archive (upload URLs via Apps Script gateway)
+      Timeout: 30
+      Environment:
+        Variables:
+          ACTIVITIES_TABLE: !Ref ActivitiesTableName
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+          ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+            - Effect: Allow
+              Action: [dynamodb:Query]
+              Resource: !GetAtt ApplicationsTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt AdminSettingsTable.Arn
+      Events:
+        MediaStart:
+          Type: Api
+          Properties:
+            Path: /activities/{activityId}/media/start
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        MediaDone:
+          Type: Api
+          Properties:
+            Path: /activities/{activityId}/media/done
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        MediaList:
+          Type: Api
+          Properties:
+            Path: /activities/{activityId}/media
+            Method: get
+            Auth:
+              Authorizer: MemberAuthorizer
+        MediaDelete:
+          Type: Api
+          Properties:
+            Path: /activities/{activityId}/media/{fileId}
+            Method: delete
+            Auth:
+              Authorizer: MemberAuthorizer
+        AdminMediaStart:
+          Type: Api
+          Properties:
+            Path: /admin/activities/{activityId}/media/start
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminMediaDone:
+          Type: Api
+          Properties:
+            Path: /admin/activities/{activityId}/media/done
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminMediaList:
+          Type: Api
+          Properties:
+            Path: /admin/activities/{activityId}/media
+            Method: get
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminMediaDelete:
+          Type: Api
+          Properties:
+            Path: /admin/activities/{activityId}/media/{fileId}
+            Method: delete
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminMediaUpdate:
+          Type: Api
+          Properties:
+            Path: /admin/activities/{activityId}/media
+            Method: put
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminMediaSettingsGet:
+          Type: Api
+          Properties:
+            Path: /admin/media/settings
+            Method: get
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminMediaSettingsPut:
+          Type: Api
+          Properties:
+            Path: /admin/media/settings
+            Method: put
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
   # 기수 리셋: 지난 활동 · 그 신청 기록 · 수동 보정을 지운다(엑셀 백업 + 확인 문구가 있어야 실행)
   AdminSeasonResetFunction:
     Type: AWS::Serverless::Function
