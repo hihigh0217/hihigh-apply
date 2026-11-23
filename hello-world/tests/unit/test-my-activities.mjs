@@ -18,6 +18,7 @@ test('데모 데이터 → 내 활동: 참여 3 · 불참 1 · 취소 1 · 예�
   assert.equal(summary.upcoming, 1);
   assert.equal(summary.bucket, 1);
   assert.equal(summary.volunteer, 2);
+  assert.equal(summary.event, 0);
   assert.ok(applications.some((a) => !a.memberId), '다른 친구 신청도 들어감');
 });
 

@@ -81,6 +81,7 @@ main { width: min(1280px, calc(100% - 48px)); margin: 0 auto; }
 .type-badge, .availability, .status-pill, .manage-pill { display: inline-flex; align-items: center; padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 850; }
 .type-badge { color: var(--green-800); background: #e4f2e1; }
 .type-badge.bucket { color: #7b5600; background: #fff1cf; }
+.type-badge.event { color: #2f5c8f; background: #e6eef9; }
 .availability { color: var(--green-950); background: var(--lime-100); }
 .availability.closed { color: #667067; background: #eef0eb; }
 .activity-card h3 { margin: 23px 0 20px; font-size: 25px; letter-spacing: -.04em; }
@@ -541,6 +542,7 @@ body.member-app main { width: 100%; max-width: none; }
 .act-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
 .act-type { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #E7F0DF; color: #3F5E43; font-size: 12px; font-weight: 800; }
 .act-type.bucket { background: #F7EEDA; color: #8A6326; }
+.act-type.event { background: #E6EEF9; color: #2F5C8F; }
 .act-info h3 { margin: 0 0 10px; color: var(--ink); font-size: 19px; font-weight: 800; letter-spacing: -.02em; line-height: 1.35; word-break: keep-all; }
 .act-meta { display: flex; align-items: flex-start; gap: 7px; margin: 5px 0 0; color: #59635C; font-size: 14px; line-height: 1.5; word-break: keep-all; }
 .act-meta > span { min-width: 0; }

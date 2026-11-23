@@ -61,6 +61,7 @@ export const summarize = (applications, activityById, now) => {
       thisMonth: participated.filter((i) => i.activityDate.startsWith(month)).length,
       volunteer: participated.filter((i) => i.type === 'VOLUNTEER').length,
       bucket: participated.filter((i) => i.type === 'BUCKET').length,
+      event: participated.filter((i) => i.type === 'EVENT').length,
       upcoming: items.filter((i) => i.state === 'UPCOMING').length
     },
     items

@@ -148,7 +148,7 @@
                 </div>
                 <div class="sec-head">
                   <h2><span class="d-only">모집 중인 활동</span><span class="m-only">다가오는 활동</span></h2>
-                  <div class="chips" id="homeTypeFilters" role="group" aria-label="활동 유형"><button class="active" type="button" data-type="ALL">전체</button><button type="button" data-type="VOLUNTEER">봉사활동</button><button type="button" data-type="BUCKET">버킷활동</button></div>
+                  <div class="chips" id="homeTypeFilters" role="group" aria-label="활동 유형"><button class="active" type="button" data-type="ALL">전체</button><button type="button" data-type="VOLUNTEER">봉사활동</button><button type="button" data-type="BUCKET">버킷활동</button><button type="button" data-type="EVENT">행사</button></div>
                   <button class="more-link" type="button" data-go="apply">전체 보기</button>
                 </div>
                 <p class="view-empty hidden" id="homeActivityStatus"></p>
@@ -174,7 +174,7 @@
                   <button class="refresh-button" id="refreshActivitiesButton" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16.2 3.2v3.4h-3.4"/></svg>새로고침</button>
                 </div>
                 <div class="apply-filters">
-                  <div class="chips" id="typeFilters" role="group" aria-label="활동 유형"><button class="active" type="button" data-type="ALL">전체</button><button type="button" data-type="VOLUNTEER">봉사활동</button><button type="button" data-type="BUCKET">버킷활동</button></div>
+                  <div class="chips" id="typeFilters" role="group" aria-label="활동 유형"><button class="active" type="button" data-type="ALL">전체</button><button type="button" data-type="VOLUNTEER">봉사활동</button><button type="button" data-type="BUCKET">버킷활동</button><button type="button" data-type="EVENT">행사</button></div>
                   <div class="segmented small" id="roleFilters" role="group" aria-label="신청 구분"><button class="active" type="button" data-role="MEMBER">일반 부원</button><button type="button" data-role="REPORTER">기자단</button></div>
                 </div>
                 <p id="activityStatus" class="view-empty" role="status">활동을 불러오는 중이에요.</p>
@@ -489,7 +489,7 @@
           <p class="eyebrow">ACTIVITY</p><h2 id="activityDialogTitle">새 활동 등록</h2><p class="dialog-description">저장하면 활동 목록과 신청 페이지에 바로 반영됩니다.</p>
           <div class="activity-form-grid">
             <label class="span-2">활동명<input id="activityName" type="text" minlength="2" maxlength="80" required /></label>
-            <label>활동 유형<select id="activityType" required><option value="VOLUNTEER">봉사</option><option value="BUCKET">버킷</option></select></label>
+            <label>활동 유형<select id="activityType" required><option value="VOLUNTEER">봉사</option><option value="BUCKET">버킷</option><option value="EVENT">행사</option></select></label>
             <label>활동 날짜<input id="activityDate" type="date" required /></label>
             <label>시작 시간<span class="time-pick" data-time-for="activityStartTime"><select data-h aria-label="시작 시"></select><b aria-hidden="true">:</b><select data-m aria-label="시작 분"></select></span><input id="activityStartTime" type="hidden" /></label>
             <label>장소<input id="activityPlace" type="text" maxlength="100" required /></label>

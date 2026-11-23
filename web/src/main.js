@@ -76,8 +76,10 @@ const ids = [
 ];
 const elements = Object.fromEntries(ids.map((id) => [id, document.getElementById(id)]));
 
+// 종류 뱃지 색: 봉사(기본) · 버킷 · 행사
+const typeTone = (type) => ({ 버킷: 'bucket', 행사: 'event' })[typeLabel(type)] || '';
 const roleLabel = (role) => role === 'REPORTER' ? '기자단' : '일반 부원';
-const typeLabel = (type) => ({ VOLUNTEER: '봉사', BUCKET: '버킷', 봉사: '봉사', 버킷: '버킷' })[type] || type || '활동';
+const typeLabel = (type) => ({ VOLUNTEER: '봉사', BUCKET: '버킷', EVENT: '행사', 봉사: '봉사', 버킷: '버킷', 행사: '행사' })[type] || type || '활동';
 const statusLabel = (status) => ({ CONFIRMED: '확정', WAITLISTED: '대기', CANCELLED: '취소', REPLACEMENT_NEEDED: '대타 필요', ACTIVITY_CANCELLED: '활동 취소' })[status] || status || '-';
 const attendanceLabel = (status) => status === 'ABSENT' ? '불참' : '참여';
 const recruitmentLabel = (status) => status === 'CLOSED' ? '모집 마감' : '모집 중';
@@ -660,7 +662,7 @@ const openMyActivities = async () => {
     elements.myActivitiesSummary.innerHTML = `
       <article class="my-total"><span>지금까지 참여</span><strong>${s.participated || 0}<small>회</small></strong></article>
       <article><span>이번 달</span><strong>${s.thisMonth || 0}<small>회</small></strong></article>
-      <article><span>봉사 · 버킷</span><strong>${s.volunteer || 0}<small> · </small>${s.bucket || 0}</strong></article>
+      <article><span>봉사 · 버킷 · 행사</span><strong>${s.volunteer || 0}<small> · </small>${s.bucket || 0}<small> · </small>${s.event || 0}</strong></article>
       <article><span>참여 예정</span><strong>${s.upcoming || 0}<small>개</small></strong></article>`;
     const items = data.items || [];
     if (!items.length) {
@@ -981,7 +983,7 @@ const activityCardHtml = (activity) => {
   return `<li class="act-card">
     <div class="act-date m-only" aria-hidden="true"><small>${mm || ''}월</small><b>${String(dd || '').padStart(2, '0')}</b></div>
     <div class="act-info">
-      <div class="act-top"><span class="act-type ${type === '버킷' ? 'bucket' : ''}">${escapeHtml(type)}활동</span>${badges}<span class="act-links">${activity.hideCount ? '' : `<button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button>`}</span></div>
+      <div class="act-top"><span class="act-type ${typeTone(type)}">${escapeHtml(type === '행사' ? type : `${type}활동`)}</span>${badges}<span class="act-links">${activity.hideCount ? '' : `<button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button>`}</span></div>
       <h3>${escapeHtml(activity.name)}</h3>
       <p class="act-meta">${ICON_CAL}<span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))}</span></p>
       <p class="act-meta">${ICON_PIN}<span>${escapeHtml(activity.place || '장소 추후 공지')}</span></p>
@@ -1636,7 +1638,7 @@ const renderAdminActivities = () => {
     const count = (label, n, cap, status) => `<span class="aa-count"><em>${label}</em><b>${n || 0}<small>/${cap}</small></b><i>${escapeHtml(recruitmentLabel(status))}</i></span>`;
     return `<article class="admin-activity-card ${cancelled ? 'cancelled' : ''}">
     <div class="admin-activity-main">
-      <div class="admin-activity-badges"><span class="type-badge ${activity.type === 'BUCKET' ? 'bucket' : ''}">${escapeHtml(typeLabel(activity.type))}</span><span class="manage-pill ${activity.publicStatus === 'PUBLIC' ? 'public' : 'private'}">${activity.publicStatus === 'PUBLIC' ? '공개' : '비공개'}</span>${cancelled ? '<span class="manage-pill cancelled">활동 취소</span>' : ''}${activity.hideNames ? '<span class="manage-pill blind">이름 비공개</span>' : ''}${activity.hideCount ? '<span class="manage-pill blind">인원 비공개</span>' : ''}</div>
+      <div class="admin-activity-badges"><span class="type-badge ${typeTone(activity.type)}">${escapeHtml(typeLabel(activity.type))}</span><span class="manage-pill ${activity.publicStatus === 'PUBLIC' ? 'public' : 'private'}">${activity.publicStatus === 'PUBLIC' ? '공개' : '비공개'}</span>${cancelled ? '<span class="manage-pill cancelled">활동 취소</span>' : ''}${activity.hideNames ? '<span class="manage-pill blind">이름 비공개</span>' : ''}${activity.hideCount ? '<span class="manage-pill blind">인원 비공개</span>' : ''}</div>
       <h3>${escapeHtml(activity.name)}</h3>
       <p>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(activity.startTime)} · ${escapeHtml(activity.place)}</p>
     </div>

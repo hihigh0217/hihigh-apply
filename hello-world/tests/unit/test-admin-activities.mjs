@@ -61,6 +61,16 @@ describe('admin activities API', () => {
     assert.equal(body.activities[0].publicStatus, 'PRIVATE');
   });
 
+  it('accepts 행사(EVENT) and rejects an unknown type', async () => {
+    let command;
+    const client = { send: async (value) => { command = value; return {}; } };
+    const created = await handlerWith(client)(event('POST', { ...validActivity, type: 'event' }));
+    assert.equal(created.statusCode, 201);
+    assert.equal(command.input.Item.type, 'EVENT');
+    const bad = await handlerWith(client)(event('POST', { ...validActivity, type: 'PARTY' }));
+    assert.equal(bad.statusCode, 400);
+  });
+
   it('stores the activity fee (회비) and rejects a bad one', async () => {
     let command;
     const client = { send: async (value) => { command = value; return {}; } };

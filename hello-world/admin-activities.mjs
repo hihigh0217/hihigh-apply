@@ -11,6 +11,9 @@ import {
 import { newestActivityFirst } from './activity-order.mjs';
 import { normalizeFee } from './payment.mjs';
 
+// 활동 종류: 봉사 · 버킷 · 행사(FN-S10)
+export const ACTIVITY_TYPES = ['VOLUNTEER', 'BUCKET', 'EVENT'];
+
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
 const jsonResponse = (statusCode, body) => ({
@@ -69,8 +72,8 @@ const parseBody = (event) => {
   if (value.name.length < 2 || value.name.length > 80) {
     return { error: '활동명은 2자 이상 80자 이하로 입력해 주세요.' };
   }
-  if (!['VOLUNTEER', 'BUCKET'].includes(value.type)) {
-    return { error: '활동 유형은 봉사 또는 버킷이어야 합니다.' };
+  if (!ACTIVITY_TYPES.includes(value.type)) {
+    return { error: '활동 유형은 봉사, 버킷, 행사 중 하나여야 합니다.' };
   }
   if (!isRealDate(value.activityDate)) {
     return { error: '올바른 활동 날짜를 입력해 주세요.' };
