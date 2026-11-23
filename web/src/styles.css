@@ -1415,3 +1415,13 @@ dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: 
   .big-bird { width: 160px; }
 }
 @media (prefers-reduced-motion: reduce) { .egg-pick .bird, .box-shake, .box-light, .ts-bar.grow i, .pop-in, .hatch, [data-bird-slot].pop .bird { animation: none !important; } }
+
+/* 2026-11-23 활동 카드(넓은 화면): 옆 카드가 길어도 버튼이 늘어나지 않게 아래에 붙이고,
+   신청한 활동은 [신청 완료] 표시 왼쪽 · 버튼(회비 안내 · 신청 취소)은 오른쪽 한 줄 */
+@media (min-width: 861px) {
+  .act-card { grid-template-rows: 1fr auto; }
+  .act-action { align-self: end; }
+  .act-action.has-mine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .act-action.has-mine .act-mine { margin-right: auto; }
+  .act-action.has-mine .act-btn { min-height: 40px; padding: 8px 16px; font-size: 14px; }
+}
