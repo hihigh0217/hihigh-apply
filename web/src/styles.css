@@ -1434,7 +1434,7 @@ dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: 
 .bs-stage .bird.has-bg { width: 100%; margin: 0; border-radius: 50%; animation: none; }
 .bs-stage:has(.has-bg)::after { display: none; }
 .bs-stage .bird-none { width: 62%; margin: 0; animation: none; }
-.bs-stage .bird.is-egg { width: 100%; margin-top: -12%; }
+.bs-stage .bird.is-egg { width: 104%; margin-top: -14%; }
 @keyframes bird-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 .bs-text { min-width: 0; }
 .bs-eyebrow { margin: 0; color: #6E7A71; font-size: 12.5px; font-weight: 700; letter-spacing: .01em; }

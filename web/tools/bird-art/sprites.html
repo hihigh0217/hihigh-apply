@@ -237,8 +237,14 @@ const GEO={2:{R:44,cy:138},3:{R:52,cy:132},4:{R:56,cy:132}};
 const wrap=(s,inner)=>`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><g stroke="${D}" stroke-width="9" stroke-linejoin="round"><g transform="translate(100 186) scale(${SC[s]}) translate(-100 -186)">${inner}</g></g><g transform="translate(100 186) scale(${SC[s]}) translate(-100 -186)">${inner}</g></svg>`;
 const itemAt=(s,svg)=>{const g=GEO[s];return `<g transform="translate(100 ${g.cy}) scale(${g.R/56}) translate(-100 -132)">${svg}</g>`;};
 // 금 간 알: 고른 알 색 그대로 + 금 + 틈으로 보이는 눈(무슨 새인지는 안 보임)
-function crackSvg(i){const [c,p,k]=EGGS[i];const base=eggSvg(i);
- return base.replace('</svg>',`<path d="M66 128 l12 -8 l8 10 l10 -12 l8 10 l10 -8 l10 8" stroke="${D}" stroke-width="4" fill="none" stroke-linejoin="round"/><path d="M72 128 l6 -4 l8 10 l10 -12 l8 10 l10 -8 l8 6 v16 h-50z" fill="#2B2620" opacity=".85"/><circle cx="88" cy="134" r="4" fill="#fff"/><circle cx="112" cy="134" r="4" fill="#fff"/></svg>`);}
+// 빼꼼: 깨진 껍데기 위로 얼굴이 빼꼼. 머리 색은 알 무늬 색(무슨 새인지는 부화 때까지 비밀)
+function crackSvg(i){const [c,p,k]=EGGS[i];
+ const shellDots=p==='dots'?`<circle cx="84" cy="162" r="5" fill="${k}"/><circle cx="116" cy="168" r="5" fill="${k}"/>`:p==='zig'?`<path d="M70 166 l10 -8 l10 8 l10 -8 l10 8 l10 -8 l10 8" stroke="${k}" stroke-width="6" fill="none"/>`:`<path d="M66 160 h68" stroke="${k}" stroke-width="8"/>`;
+ const inner=`<circle cx="100" cy="128" r="34" fill="${k}"/><ellipse cx="88" cy="112" rx="8" ry="5" fill="#fff" opacity=".45"/>`
+  +`<path d="M62 136 l10 -10 l10 10 l10 -10 l8 8 l8 -8 l10 10 l10 -10 l10 10 C 140 172, 120 186, 100 186 C 80 186, 60 172, 62 136 Z" fill="${c}"/>`+shellDots
+  +`<path d="M74 104 C 80 84, 120 84, 126 104 l-9 -6 l-8 7 l-9 -8 l-9 8 l-8 -7 z" fill="${c}"/>`;
+ const face=`<ellipse cx="87" cy="122" rx="5.5" ry="6.5" fill="${D}"/><ellipse cx="113" cy="122" rx="5.5" ry="6.5" fill="${D}"/><circle cx="89" cy="119.5" r="2.3" fill="#fff"/><circle cx="115" cy="119.5" r="2.3" fill="#fff"/><path d="M93 129 L107 129 L100 137 Z" fill="#F59A2A"/><ellipse cx="78" cy="131" rx="5" ry="3" fill="#FF8E8E" opacity=".8"/><ellipse cx="122" cy="131" rx="5" ry="3" fill="#FF8E8E" opacity=".8"/>`;
+ return wrap(1,inner+face);}
 const SPECIES=['chamsae','byeong','penguin','ori','buong','aengmu','kkachi'];
 const S={};
 EGGS.forEach((_,i)=>{S[`egg-${i}`]=eggSvg(i);S[`crack-${i}`]=crackSvg(i);});
