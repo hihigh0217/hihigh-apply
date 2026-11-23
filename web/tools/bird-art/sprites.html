@@ -166,7 +166,7 @@ function bird(o){return s=>{let h='';
   h+=`<circle cx="100" cy="${cy}" r="${R}" fill="${s===2&&o.baby?o.baby:o.body}"/>`;
   if(o.belly)h+=`<ellipse cx="100" cy="${cy+R*.38}" rx="${R*.68}" ry="${R*.52}" fill="${o.belly}"/>`;
   if(o.throat&&s>=3)h+=`<ellipse cx="100" cy="${cy+R*.12}" rx="${R*.42}" ry="${R*.18}" fill="${o.throat}"/>`;
-  const wc=o.wing||o.body;h+=`<ellipse cx="${100-R+4}" cy="${cy+8}" rx="${R*.22}" ry="${R*.38}" fill="${wc}" transform="rotate(20 ${100-R+4} ${cy+8})"/><ellipse cx="${100+R-4}" cy="${cy+(s===4?-4:8)}" rx="${R*.22}" ry="${R*.38}" fill="${wc}" transform="rotate(${s===4?-55:-20} ${100+R-4} ${cy+8})"/>`;
+  const wc=o.wing||o.body;h+=`<ellipse cx="${100-R+4}" cy="${cy+8}" rx="${R*.22}" ry="${R*.38}" fill="${wc}" transform="rotate(20 ${100-R+4} ${cy+8})"/><ellipse cx="${100+R-4}" cy="${cy+8}" rx="${R*.22}" ry="${R*.38}" fill="${wc}" transform="rotate(-20 ${100+R-4} ${cy+8})"/>`; // 양쪽 날개 대칭
   if(o.feat)h+=o.feat(s,cy,R);
   const ey=cy-R*.22;h+=eyes(100,ey,s,R*.36,o.ring&&s>=(o.ringFrom||3))+(o.flat?`<ellipse cx="100" cy="${ey+R*.26}" rx="${R*.3}" ry="${R*.12}" fill="${o.beak}"/>`:beak(100,ey+R*.18,o.beak,s===2?8:10));
   if(o.top)h+=o.top(s,cy,R);
@@ -192,7 +192,7 @@ const B2={
    tail:(cy,R)=>`<path d="M${100+R*.6} ${cy+R*.5} l40 30 l-10 6 l-36 -20z" fill="#3E8FC4"/>`}),
  kkachi:bird({ring:true,ringFrom:2,egg:'#E8EDE6',eggSpots:'#7E8C72,#7E8C72,#7E8C72,#7E8C72',body:'#23262E',baby:'#6B707C',belly:'#FFFFFF',wing:'#2E4A8C',beak:'#23262E',feet:'#3A3D45',
    tail:(cy,R)=>`<path d="M${100+R*.5} ${cy+R*.55} l52 26 l-6 10 l-50 -18z" fill="#2E4A8C"/>`,
-   feat:(s,cy,R)=>s>=3?`<ellipse cx="${100-R+4}" cy="${cy+8}" rx="${R*.12}" ry="${R*.22}" fill="#fff" transform="rotate(20 ${100-R+4} ${cy+8})"/>`:'',
+   feat:(s,cy,R)=>s>=3?`<ellipse cx="${100-R+4}" cy="${cy+8}" rx="${R*.12}" ry="${R*.22}" fill="#fff" transform="rotate(20 ${100-R+4} ${cy+8})"/><ellipse cx="${100+R-4}" cy="${cy+8}" rx="${R*.12}" ry="${R*.22}" fill="#fff" transform="rotate(-20 ${100+R-4} ${cy+8})"/>`:'',
    top:(s,cy,R)=>''}),
  baepsae:bird({egg:'#E3EEF8',body:'#C89A7A',baby:'#E2C2A8',belly:'#F2DCC8',beak:'#6B5446',feet:'#8A7060',
    feat:(s,cy,R)=>s>=3?`<path d="M${100-R*.92} ${cy-R*.1} A ${R} ${R} 0 0 1 ${100+R*.92} ${cy-R*.1} Q100 ${cy-R*.35} ${100-R*.92} ${cy-R*.1}Z" fill="#B0704E"/>`:'',
