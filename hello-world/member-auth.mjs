@@ -5,6 +5,7 @@
 // - POST   /admin/members                        (임원진) { rows: [{ name, phone }] } → 추가 결과
 // - DELETE /admin/members/{memberId}             (임원진)                 → 명단에서 삭제(그 사람 로그인도 끊김)
 // - POST   /admin/members/{memberId}/logout      (임원진)                 → 그 사람 기기 로그인 끊기(폰 분실 등)
+// - POST   /admin/members/bird-gift              (임원진) { memberIds, key } → 깃털 상자 1개씩(같은 key로는 한 번만: 행사 · 활동마다)
 // - memberAuthorizerHandler: 부원 화면 API 권한 확인
 // 전화번호는 원문을 저장하지 않는다. memberId = HMAC(서버 비밀, 전화번호), 화면 표시는 뒤 4자리만.
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -168,6 +169,21 @@ export const createMemberStore = (
       throw error;
     }
   },
+  // 깃털 상자 1개. 같은 key(예: act:ACT-123)로 이미 받았으면 건너뛴다. 받았으면 true
+  async giftBox(memberId, key) {
+    try {
+      await client.send(new UpdateCommand({
+        TableName: membersTable, Key: { memberId },
+        UpdateExpression: 'ADD birdGifts :one, birdGiftKeys :ks',
+        ConditionExpression: 'attribute_exists(memberId) AND NOT contains(birdGiftKeys, :k)',
+        ExpressionAttributeValues: { ':one': 1, ':ks': new Set([key]), ':k': key }
+      }));
+      return true;
+    } catch (error) {
+      if (error?.name === 'ConditionalCheckFailedException') return false;
+      throw error;
+    }
+  },
   async recordLogin(memberId) {
     await client.send(new UpdateCommand({
       TableName: membersTable, Key: { memberId },
@@ -297,6 +313,20 @@ export const createHandler = (store = createMemberStore(), clock = () => Date.no
       }
       console.log(JSON.stringify({ event: 'members_uploaded', by: adminName, ...result, invalid: result.invalid.length }));
       return jsonResponse(200, result);
+    }
+
+    if (route === 'POST /admin/members/bird-gift') {
+      const key = String(body.key || '').trim();
+      const ids = [...new Set(Array.isArray(body.memberIds) ? body.memberIds.map(String) : [])];
+      if (!/^[\w:.-]{1,80}$/.test(key)) return jsonResponse(400, { message: '어떤 활동 · 행사의 선물인지 알 수 없어요.' });
+      if (!ids.length || ids.length > 300 || ids.some((id) => !/^[a-f0-9]{32}$/.test(id))) return jsonResponse(400, { message: '받을 부원을 골라 주세요.' });
+      let given = 0;
+      for (let i = 0; i < ids.length; i += 20) {
+        const r = await Promise.all(ids.slice(i, i + 20).map((id) => store.giftBox(id, key)));
+        given += r.filter(Boolean).length;
+      }
+      console.log(JSON.stringify({ event: 'bird_box_gift', by: adminName, key, asked: ids.length, given }));
+      return jsonResponse(200, { given, skipped: ids.length - given, message: given ? `${given}명에게 깃털 상자를 1개씩 줬어요.${ids.length - given ? ` (${ids.length - given}명은 이미 받았어요)` : ''}` : '모두 이미 받은 상자예요.' });
     }
 
     const memberId = event.pathParameters?.memberId;

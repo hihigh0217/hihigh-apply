@@ -621,6 +621,13 @@ Resources:
             Method: post
             Auth:
               Authorizer: ClubAdminAuthorizer
+        GiftBirdBox:
+          Type: Api
+          Properties:
+            Path: /admin/members/bird-gift
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
       Tags:
         Project: VolunteerClub
         Environment: !Ref EnvName
@@ -712,7 +719,7 @@ Resources:
     Properties:
       CodeUri: hello-world/
       Handler: my-activities.lambdaHandler
-      Description: Logged-in member's own activity history and chosen fruit
+      Description: Logged-in member's own activity history, chosen fruit and bird (egg, boxes, outfit)
       Environment:
         Variables:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
@@ -749,6 +756,34 @@ Resources:
           Type: Api
           Properties:
             Path: /me/id1365
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        BirdEgg:
+          Type: Api
+          Properties:
+            Path: /me/bird/egg
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        BirdOpen:
+          Type: Api
+          Properties:
+            Path: /me/bird/open
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        BirdEquip:
+          Type: Api
+          Properties:
+            Path: /me/bird/equip
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        BirdExchange:
+          Type: Api
+          Properties:
+            Path: /me/bird/exchange
             Method: post
             Auth:
               Authorizer: MemberAuthorizer

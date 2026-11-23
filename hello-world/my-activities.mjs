@@ -1,8 +1,10 @@
-// 부원: 내 활동 내역  GET /me/activities · 열매 고르기  POST /me/fruit  (MemberAuthorizer 통과한 본인 것만)
+// 부원: 내 활동 내역  GET /me/activities · 열매 고르기  POST /me/fruit(예전 나무, 남겨 둠)
+// 내 새: POST /me/bird/egg { egg } · /me/bird/open · /me/bird/equip { equip } · /me/bird/exchange { itemId }  (MemberAuthorizer 통과한 본인 것만)
 // 신청 기록의 memberId(부원 로그인 이후 신청분)로 찾는다. 이름으로 찾지 않아서 동명이인이 섞이지 않는다.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { BatchGetCommand, DynamoDBDocumentClient, GetCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { normalize1365, save1365, ID1365_MAX } from './member-1365.mjs';
+import { BirdError, exchange, newBird, openBox, publicBird, setEquip, syncBird } from './bird.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -100,12 +102,56 @@ const addWaitlistNumbers = async (client, applicationsTable, items, applications
 export const FRUITS = ['apple', 'peach', 'tangerine', 'cherry', 'lemon', 'grape'];
 export const FRUIT_MIN = 8;
 
+// 내 새 바꾸기. 두 기기에서 동시에 눌러도 꼬이지 않게 bird.v(버전)가 그대로일 때만 저장한다
+const handleBird = async (client, membersTable, memberId, action, body, participated, rng) => {
+  const key = { memberId };
+  try {
+    if (action === 'egg') {
+      const bird = newBird(body.egg, rng);
+      try {
+        await client.send(new UpdateCommand({
+          TableName: membersTable, Key: key, UpdateExpression: 'SET bird = :b',
+          ConditionExpression: 'attribute_exists(memberId) AND attribute_not_exists(bird)', ExpressionAttributeValues: { ':b': bird }
+        }));
+      } catch (error) {
+        if (error?.name === 'ConditionalCheckFailedException') return jsonResponse(409, { message: '이미 알을 골랐어요.' });
+        throw error;
+      }
+      const m = await client.send(new GetCommand({ TableName: membersTable, Key: key, ProjectionExpression: 'birdGifts' }));
+      return jsonResponse(200, { bird: publicBird(bird, participated, m.Item?.birdGifts) });
+    }
+    const m = await client.send(new GetCommand({ TableName: membersTable, Key: key, ProjectionExpression: 'bird, birdGifts', ConsistentRead: true }));
+    const stored = m.Item?.bird;
+    const cur = syncBird(stored, participated).bird;
+    const gifts = m.Item?.birdGifts || 0;
+    let next; let extra = {};
+    if (action === 'open') { const r = openBox(cur, participated, gifts, rng); next = r.bird; extra = { result: r.result }; }
+    if (action === 'equip') next = setEquip(cur, participated, body.equip);
+    if (action === 'exchange') next = exchange(cur, body.itemId);
+    try {
+      await client.send(new UpdateCommand({
+        TableName: membersTable, Key: key, UpdateExpression: 'SET bird = :b',
+        ConditionExpression: 'bird.v = :v', ExpressionAttributeValues: { ':b': next, ':v': stored.v }
+      }));
+    } catch (error) {
+      if (error?.name === 'ConditionalCheckFailedException') return jsonResponse(409, { message: '다른 기기에서 먼저 바뀌었어요. 새로고침 후 다시 해 주세요.' });
+      throw error;
+    }
+    if (action === 'open') console.log(JSON.stringify({ event: 'bird_box_opened', memberId, ...extra.result }));
+    return jsonResponse(200, { bird: publicBird(next, participated, gifts), ...extra });
+  } catch (error) {
+    if (error instanceof BirdError) return jsonResponse(error.status, { message: error.message });
+    throw error;
+  }
+};
+
 export const createHandler = (
   client = dynamo,
   activitiesTable = process.env.ACTIVITIES_TABLE,
   applicationsTable = process.env.APPLICATIONS_TABLE,
   now = () => Date.now(),
-  membersTable = process.env.MEMBERS_TABLE
+  membersTable = process.env.MEMBERS_TABLE,
+  rng = Math.random
 ) => async (event) => {
   const auth = event?.requestContext?.authorizer;
   if (!auth?.memberId) return jsonResponse(401, { message: '로그인이 필요해요.' });
@@ -119,7 +165,11 @@ export const createHandler = (
       await save1365(client, membersTable, auth.memberId, id1365);
       return jsonResponse(200, { id1365, message: '1365 아이디를 바꿨어요.' });
     }
-    const isFruit = event?.httpMethod === 'POST' && String(event?.resource || event?.path || '').endsWith('/me/fruit');
+    const path = String(event?.resource || event?.path || '');
+    const birdAction = event?.httpMethod === 'POST' ? (path.match(/\/me\/bird\/(egg|open|equip|exchange)$/) || [])[1] : null;
+    let birdBody = {};
+    if (birdAction) { try { birdBody = JSON.parse(event.body || '{}') || {}; } catch { return jsonResponse(400, { message: '요청 형식이 올바르지 않아요.' }); } }
+    const isFruit = event?.httpMethod === 'POST' && path.endsWith('/me/fruit');
     let fruit = null;
     if (isFruit) {
       let body = {};
@@ -160,15 +210,27 @@ export const createHandler = (
       }));
       return jsonResponse(200, { fruit });
     }
+    const participated = result.summary.participated;
+    if (birdAction) return await handleBird(client, membersTable, auth.memberId, birdAction, birdBody, participated, rng);
     await addWaitlistNumbers(client, applicationsTable, result.items, applications);
     let saved = null;
     let id1365 = null;
+    let bird = null;
     if (membersTable) {
-      const m = await client.send(new GetCommand({ TableName: membersTable, Key: { memberId: auth.memberId }, ProjectionExpression: 'fruit, id1365' }));
+      const m = await client.send(new GetCommand({ TableName: membersTable, Key: { memberId: auth.memberId }, ProjectionExpression: 'fruit, id1365, bird, birdGifts' }));
       saved = FRUITS.includes(m.Item?.fruit) ? m.Item.fruit : null;
       id1365 = m.Item?.id1365 || null;
+      const synced = syncBird(m.Item?.bird, participated);
+      if (synced.changed) {
+        // 늘어난 참여 횟수만큼 상자 · 단계 기록. 다른 기기가 먼저 바꿨으면 다음에 다시 맞춘다
+        await client.send(new UpdateCommand({
+          TableName: membersTable, Key: { memberId: auth.memberId }, UpdateExpression: 'SET bird = :b',
+          ConditionExpression: 'bird.v = :v', ExpressionAttributeValues: { ':b': synced.bird, ':v': m.Item.bird.v }
+        })).catch((error) => { if (error?.name !== 'ConditionalCheckFailedException') throw error; });
+      }
+      bird = publicBird(synced.bird, participated, m.Item?.birdGifts);
     }
-    return jsonResponse(200, { name: auth.memberName, fruit: saved, id1365, ...result });
+    return jsonResponse(200, { name: auth.memberName, fruit: saved, id1365, bird, ...result });
   } catch (error) {
     console.error('my activities failed', error);
     return jsonResponse(500, { message: '활동 내역을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' });

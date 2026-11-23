@@ -1,5 +1,6 @@
 import { initGateScene } from './gate-scene.js';
 import { config } from './config.js';
+import { BIRD_STAGES, birdStageOf, birdArt, birdName, speciesName, eggArt, itemArt, boxArt, preloadBird, ITEMS, ITEM, SLOTS, TIERS, EGG_COUNT, SHARD_COST } from './bird.js';
 import './styles.css';
 import './addon/addon.css';
 
@@ -166,88 +167,7 @@ const formatMyDate = (date, time) => {
   const day = ['일', '월', '화', '수', '목', '금', '토'][new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
   return `${m}월 ${d}일 (${day}) ${String(time || '').slice(0, 5)}`;
 };
-// ---------- 나무 자라기: 참여 횟수(내 활동과 같은 규칙)에 따라 단계가 올라간다. 기준은 여기 한 곳에서만 바꾼다(6회 꽃나무, 8회 마지막 열매 나무)
-// 열매 나무 횟수를 바꾸면 hello-world/my-activities.mjs 의 FRUIT_MIN 도 같이 바꾼다 ----------
-const TREE_STAGES = [
-  { min: 0, name: '씨앗', line: '첫 활동을 신청하면 싹이 터요.' },
-  { min: 1, name: '새싹', line: '첫 걸음을 뗐어요!' },
-  { min: 2, name: '묘목', line: '줄기가 단단해지고 있어요.' },
-  { min: 3, name: '나무', line: '어엿한 나무가 됐어요.' },
-  { min: 4, name: '큰 나무', line: '꽃봉오리가 맺히기 시작했어요.' },
-  { min: 6, name: '꽃나무', line: '활짝 핀 꽃나무가 됐어요!' },
-  { min: 8, name: '열매 나무', line: 'HI-HIGH의 든든한 열매 나무! 열매를 골라 보세요.' }
-];
-const treeStageOf = (count) => {
-  let index = 0;
-  TREE_STAGES.forEach((stage, i) => { if (count >= stage.min) index = i; });
-  const next = TREE_STAGES[index + 1] || null;
-  const cur = TREE_STAGES[index];
-  const progress = next ? (count - cur.min) / (next.min - cur.min) : 1;
-  return { index, ...cur, next, remain: next ? next.min - count : 0, progress };
-};
-// 단계별 그림(직접 그린 단순 도형): 씨앗 → 새싹 → … → 꽃나무 → 열매 나무. 단계마다 키 · 잎 · 그림자가 눈에 띄게 커진다
-const TREE_COLORS = {
-  leaf: '#8DB57A', leafDark: '#6F9A60', leafLight: '#B2CF9C', stem: '#7FA86C', trunk: '#9A7454', ground: '#E9DCCB', seed: '#9A7559',
-  pink: '#F2B6C1', pinkDark: '#E795A6', pinkLight: '#F9D4DB', petal: '#FFFFFF', bud: '#EE9AA8', fruit: '#E8705E', glowPink: '#FBE3E8', glowGold: '#FBF0CF'
-};
-// 열매 나무에서 고를 수 있는 열매(서버 my-activities.mjs FRUITS 와 같은 id)
-const FRUITS = [
-  { id: 'apple', name: '사과' }, { id: 'peach', name: '복숭아' }, { id: 'tangerine', name: '귤' },
-  { id: 'cherry', name: '체리' }, { id: 'lemon', name: '레몬' }, { id: 'grape', name: '포도' }
-];
-const fruitShape = (id, x, y) => {
-  const shine = (dx = -1.4, dy = -1.5, r = 1.3) => `<circle cx="${x + dx}" cy="${y + dy}" r="${r}" fill="#fff" opacity=".6"/>`;
-  const stem = (col = '#6F9A60') => `<path d="M${x} ${y - 4}l1.5-2.4" stroke="${col}" stroke-width="1.3" stroke-linecap="round"/>`;
-  switch (id) {
-    case 'peach': return `<circle cx="${x}" cy="${y}" r="4.6" fill="#F6A98C"/><path d="M${x} ${y - 4.2}q-1.6 4 0 8" stroke="#E98A6E" stroke-width=".9" fill="none"/>${shine(-1.8, -1.2, 1.4)}<path d="M${x} ${y - 4.4}q2.6-2.2 4.4-.6q-2.4 1.6-4.4.6z" fill="#8DB57A"/>`;
-    case 'tangerine': return `<circle cx="${x}" cy="${y}" r="4.4" fill="#F29A3A"/>${shine()}<path d="M${x} ${y - 4.2}q2-1.8 3.8-.8q-2 1.4-3.8.8z" fill="#6F9A60"/>`;
-    case 'cherry': return `<path d="M${x - 2.6} ${y + 1}q1-5 3.4-7M${x + 2.6} ${y + 1.6}q-.6-5.6-1.2-7.6" stroke="#6F9A60" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx="${x - 2.6}" cy="${y + 1.6}" r="3" fill="#C9324A"/><circle cx="${x + 2.6}" cy="${y + 2.2}" r="3" fill="#D63E55"/><circle cx="${x - 3.5}" cy="${y + .6}" r=".9" fill="#fff" opacity=".6"/>`;
-    case 'lemon': return `<ellipse cx="${x}" cy="${y}" rx="5" ry="3.7" fill="#F4D24C" transform="rotate(-20 ${x} ${y})"/>${shine(-1.6, -1, 1.1)}`;
-    case 'grape': return [[0, -2.6], [-2.3, -.6], [2.3, -.6], [0, 1.5], [-1.2, 3.6], [1.2, 3.6]].map(([dx, dy]) => `<circle cx="${x + dx}" cy="${y + dy}" r="1.9" fill="#8B5BB5"/>`).join('') + `<circle cx="${x - .6}" cy="${y - 3.2}" r=".6" fill="#fff" opacity=".6"/>${stem()}`;
-    default: return `<circle cx="${x}" cy="${y}" r="4.3" fill="#E8705E"/>${shine()}${stem()}`;
-  }
-};
-const treeSvg = (index, fruitId = 'apple') => {
-  const c = TREE_COLORS;
-  const i = Math.min(index, TREE_STAGES.length - 1);
-  const shadow = (rx) => `<ellipse cx="60" cy="106" rx="${rx}" ry="${(rx / 6.5).toFixed(1)}" fill="${c.ground}"/>`;
-  const blob = (x, y, r, tone) => {
-    const fill = { d: c.leafDark, l: c.leafLight, p: c.pink, P: c.pinkDark, q: c.pinkLight }[tone] || c.leaf;
-    return `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
-  };
-  const canopy = (list) => list.map(([x, y, r, t]) => blob(x, y, r, t)).join('');
-  // 아래가 넓은 줄기 + 양쪽 가지
-  const trunk = (top, w, arms = []) => `<path d="M${60 - w / 2} 106 Q${60 - w / 4} ${(106 + top) / 2} ${60 - w / 5} ${top} H${60 + w / 5} Q${60 + w / 4} ${(106 + top) / 2} ${60 + w / 2} 106Z" fill="${c.trunk}"/>`
-    + arms.map(([y, dx, dy, sw]) => `<path d="M60 ${y}q${dx / 2} ${dy / 3} ${dx} ${dy}" stroke="${c.trunk}" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`).join('');
-  // 둥글고 통통한 잎 한 장(밑동 0,0 기준, 오른쪽을 향함)
-  const leaf = (x, y, size, angle, tone) => `<path transform="translate(${x} ${y}) rotate(${angle}) scale(${size})" d="M0 0C2-7 9-11 17-9C17-2 9 3 0 0Z" fill="${tone === 'd' ? c.leafDark : c.leaf}"/>`;
-  const flower = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="0" cy="-3.3" rx="2.6" ry="3.3" fill="${c.petal}" transform="rotate(${a})"/>`).join('')}<circle r="1.8" fill="${c.pinkDark}"/></g>`;
-  const fruit = (x, y) => fruitShape(fruitId, x, y);
-  const bigCanopy = (t1, t2, t3) => canopy([[36, 56, 16, t2], [84, 55, 16, t2], [44, 38, 17, t1], [76, 37, 17, t1], [60, 28, 18, t3], [60, 48, 20, t1], [48, 60, 12, t2], [72, 60, 12, t2]]);
-  const stages = [
-    // 0 씨앗
-    `${shadow(18)}<ellipse cx="60" cy="99" rx="10" ry="7.5" fill="${c.seed}" transform="rotate(-12 60 99)"/><ellipse cx="56.5" cy="96.5" rx="3" ry="1.8" fill="#fff" opacity=".22" transform="rotate(-30 56.5 96.5)"/>${leaf(63, 92, 0.55, -60)}`,
-    // 1 새싹
-    `${shadow(22)}<path d="M60 106V84" stroke="${c.stem}" stroke-width="3.2" stroke-linecap="round"/>${leaf(60, 84, 1.05, -15)}<g transform="translate(120 0) scale(-1 1)">${leaf(60, 84, 1.05, -15, 'd')}</g>`,
-    // 2 묘목
-    `${shadow(30)}${trunk(58, 7, [[80, -14, -10, 3], [76, 13, -9, 3]])}${canopy([[41, 69, 11, 'l'], [79, 68, 11, 'l'], [60, 52, 14], [52, 58, 9, 'd'], [69, 57, 9, 'd']])}`,
-    // 3 나무
-    `${shadow(36)}${trunk(54, 10, [[78, -18, -14, 3.6], [74, 17, -13, 3.6]])}${canopy([[38, 60, 14, 'd'], [82, 59, 14, 'd'], [47, 44, 15], [73, 43, 15], [60, 34, 16, 'l'], [60, 52, 16]])}`,
-    // 4 큰 나무(꽃봉오리)
-    `${shadow(42)}${trunk(52, 12, [[78, -22, -18, 4.2], [72, 21, -17, 4.2]])}${bigCanopy('', 'd', 'l')}`
-      + [[44, 40], [72, 30], [80, 54], [52, 58]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.7" ry="3.4" fill="${c.bud}"/>`).join(''),
-    // 5 꽃나무(분홍)
-    `<circle cx="60" cy="56" r="52" fill="${c.glowPink}"/>${shadow(44)}${trunk(52, 12, [[78, -22, -18, 4.2], [72, 21, -17, 4.2]])}`
-      + canopy([[48, 61, 12, 'P'], [36, 56, 16, 'P'], [84, 55, 16, 'P'], [44, 38, 17, 'p'], [76, 37, 17, 'p'], [60, 28, 18, 'q'], [60, 48, 20, 'p'], [72, 61, 12, 'P']])
-      + [[44, 40, 1.1], [72, 32, 1], [60, 50, 1.2], [82, 54, .9], [36, 56, .9], [58, 25, .85], [50, 62, .8], [72, 62, .9]].map(([x, y, s]) => flower(x, y, s)).join('')
-      + `<ellipse cx="22" cy="92" rx="2.4" ry="1.5" fill="${c.pink}" transform="rotate(30 22 92)"/><ellipse cx="96" cy="86" rx="2.4" ry="1.5" fill="${c.pinkDark}" transform="rotate(-20 96 86)"/><ellipse cx="88" cy="99" rx="2" ry="1.3" fill="${c.pink}"/>`,
-    // 6 열매 나무
-    `<circle cx="60" cy="56" r="52" fill="${c.glowGold}"/>${shadow(46)}${trunk(52, 13, [[78, -22, -18, 4.4], [72, 21, -17, 4.4]])}${bigCanopy('', 'd', 'l')}`
-      + [[44, 40], [72, 30], [58, 52], [82, 50], [36, 58], [60, 22], [50, 64], [74, 62]].map(([x, y]) => fruit(x, y)).join('')
-      + flower(66, 42, .8) + flower(42, 54, .75)
-  ];
-  return `<svg viewBox="0 0 120 116" role="img" aria-hidden="true">${stages[i]}</svg>`;
-};
+// ---------- 내 새 키우기: 단계 · 그림은 bird.js (서버 hello-world/bird.mjs 와 같은 기준) ----------
 // 배경 풍경(언덕 + 나무): 머리말 · 왼쪽 메뉴 아래 장식
 const sceneSvg = (w = 320, h = 140) => {
   const t = (x, y, s, tone) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-2.5" y="-4" width="5" height="22" rx="2" fill="#B9A58C"/><circle cx="0" cy="-14" r="13" fill="${tone}"/><circle cx="-8" cy="-6" r="9" fill="${tone}"/><circle cx="8" cy="-6" r="9" fill="${tone}"/></g>`;
@@ -255,25 +175,26 @@ const sceneSvg = (w = 320, h = 140) => {
 };
 
 const renderTree = (count) => {
-  const t = treeStageOf(count);
+  const t = birdStageOf(count, dash.bird?.stage);
+  const b = dash.bird ? { ...dash.bird, stage: t.stage } : null;
   elements.myTree.innerHTML = `
-    <div class="my-tree-art">${treeSvg(t.index, dash.fruit)}</div>
+    <div class="my-tree-art">${birdArt(b)}</div>
     <div class="my-tree-text">
-      <p class="eyebrow">MY TREE · ${t.index + 1}단계</p>
-      <strong>${escapeHtml(t.name)}</strong>
+      <p class="eyebrow">MY BIRD · ${escapeHtml(t.name)}</p>
+      <strong>${escapeHtml(birdName(b))}</strong>
       <span>${escapeHtml(t.line)}</span>
       <div class="my-tree-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(t.progress * 100)}"><i style="width:${Math.round(t.progress * 100)}%"></i></div>
-      <small>${t.next ? `${t.remain}번 더 참여하면 ${escapeHtml(t.next.name)}` : '가장 큰 단계예요. 고마워요!'}</small>
+      <small>${t.next ? `${t.remain}번 더 참여하면 ${escapeHtml(t.next.name)}` : '어른이 됐어요. 활동마다 깃털 상자를 받아요!'}</small>
     </div>`;
   elements.myTree.classList.remove('hidden');
-  elements.memberTreeChip.textContent = `${t.name} · ${count}회`;
+  elements.memberTreeChip.textContent = `${b ? birdName(b) : '알 고르기'} · ${count}회`;
   elements.memberTreeChip.classList.remove('hidden');
 };
 // ---------- 부원 화면: 홈 · 활동 신청 · 나의 활동 · 나무숲 ----------
-const dash = { fruit: null, items: [], tab: 'APPLIED', byActivity: new Map(), count: 0, forest: null, forestTab: 'rank', homeType: 'ALL' };
+const dash = { bird: undefined, items: [], tab: 'APPLIED', byActivity: new Map(), count: 0, forest: null, forestTab: 'rank', homeType: 'ALL' };
 const $ = (id) => document.getElementById(id);
 const VIEWS = ['home', 'calendar', 'apply', 'my', 'forest'];
-const stageRange = (i) => { const cur = TREE_STAGES[i]; const next = TREE_STAGES[i + 1]; if (!next) return `${cur.min}회~`; return next.min - 1 === cur.min ? `${cur.min}회` : `${cur.min}~${next.min - 1}회`; };
+const stageRange = (i) => { const cur = BIRD_STAGES[i]; const next = BIRD_STAGES[i + 1]; if (i === 0) return '알 고르면 바로'; if (!next) return `${cur.min}회~`; return next.min - 1 === cur.min ? `${cur.min}회` : `${cur.min}~${next.min - 1}회`; };
 
 // 메뉴 열고 닫기(폰)
 const setMenu = (open) => {
@@ -306,54 +227,43 @@ const setView = (view, { push = true } = {}) => {
 };
 window.addEventListener('popstate', () => { if (!elements.memberView.classList.contains('hidden')) setView(location.hash.slice(1) || 'home', { push: false }); });
 
-const treeSummaryHtml = (count, { big = false } = {}) => {
-  const t = treeStageOf(count);
+const treeSummaryHtml = (count, { big = false, grow = false } = {}) => {
+  const t = birdStageOf(count, dash.bird?.stage);
+  const b = dash.bird ? { ...dash.bird, stage: t.stage } : null;
   const pct = Math.max(4, Math.round(t.progress * 100));
+  if (!b) {
+    return `<div class="ts ${big ? 'ts-big' : ''}"><div class="ts-art" data-bird-slot>${birdArt(null)}</div><div class="ts-text"><p class="ts-name"><b>알을 골라 주세요</b></p><p class="ts-next">나와 함께 자랄 알이 기다리고 있어요</p>${big ? '<button class="cta-button bird-cta" type="button" data-egg-open>알 고르기</button>' : ''}</div></div>`;
+  }
+  const boxes = b.boxes || 0;
   return `<div class="ts ${big ? 'ts-big' : ''}">
-    <div class="ts-art">${treeSvg(t.index, dash.fruit || undefined)}</div>
+    <div class="ts-art" data-bird-slot>${birdArt(b)}</div>
     <div class="ts-text">
-      <p class="ts-name"><b>${escapeHtml(t.name)}</b><span>${t.index + 1}단계</span></p>
+      <p class="ts-name"><b>${escapeHtml(birdName(b))}</b><span>${escapeHtml(t.name)}</span></p>
       ${big ? `<p class="ts-count">누적 참여 <b>${count}회</b></p>` : ''}
-      <div class="ts-bar" role="progressbar" aria-label="다음 단계까지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
-      <p class="ts-next">${t.next ? `${big ? `${escapeHtml(t.next.name)}까지` : '다음 단계까지'} <b>${t.remain}회</b>` : '마지막 단계까지 자랐어요'}</p>
+      <div class="ts-bar${grow ? ' grow' : ''}" role="progressbar" aria-label="다음 단계까지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="--w:${pct}%;width:${pct}%"></i></div>
+      ${big ? `<div class="ts-steps" aria-hidden="true">${BIRD_STAGES.map((st) => `<span class="${st.stage <= t.stage ? 'on' : ''}">${escapeHtml(st.name)}</span>`).join('')}<span class="${t.stage === 4 ? 'on' : ''}">꾸미기</span></div>` : ''}
+      <p class="ts-next">${t.next ? `${big ? `${escapeHtml(t.next.name)}까지` : '다음 단계까지'} <b>${t.remain}회</b>` : '어른이 됐어요'}${boxes ? ` <span class="box-badge">깃털 상자 ${boxes}개</span>` : ''}</p>
     </div>
   </div>`;
 };
-const renderTrees = (count) => {
+const renderTrees = (count, { grow = false } = {}) => {
   const name = readMemberSession()?.name || '';
-  $('homeTree').innerHTML = treeSummaryHtml(count);
-  $('homeTreeM').innerHTML = treeSummaryHtml(count);
-  $('dashTree').innerHTML = `<h2 class="tree-card-title">${escapeHtml(name)}님의 나무</h2>${treeSummaryHtml(count, { big: true })}<button class="my-extras-button m-only" type="button" data-my-extras aria-expanded="${dash.extrasOpen ? 'true' : 'false'}">${dash.extrasOpen ? '접기' : '열매 고르기 · 단계 보기'}</button>${fruitPickerHtml(count)}`;
+  $('homeTree').innerHTML = treeSummaryHtml(count, { grow });
+  $('homeTreeM').innerHTML = treeSummaryHtml(count, { grow });
+  const b = dash.bird;
+  const actions = b ? `<div class="bird-actions">
+      <button class="cta-button bird-box-button" type="button" data-box-open ${b.boxes ? '' : 'disabled'}>${b.boxes ? `깃털 상자 열기 ${b.boxes}개` : '깃털 상자 없음'}</button>
+      <button class="cta-button ghost" type="button" data-deco-open>꾸미기</button>
+    </div><p class="bird-hint">${b.boxes ? '상자를 열면 꾸미기 아이템이 나와요.' : '활동에 참여하면 깃털 상자를 1개씩 받아요.'}${b.stage < 2 ? ' 아이템은 알이 깨어나면 입힐 수 있어요.' : ''}</p>` : '';
+  $('dashTree').innerHTML = `<h2 class="tree-card-title">${escapeHtml(name)}님의 새</h2>${treeSummaryHtml(count, { big: true, grow })}${actions}<button class="my-extras-button m-only" type="button" data-my-extras aria-expanded="${dash.extrasOpen ? 'true' : 'false'}">${dash.extrasOpen ? '접기' : '성장 단계 보기'}</button>`;
 };
-// 열매 고르기: 열매 나무(마지막 단계)가 되면 나의 활동 나무 카드 아래에 나온다. 고른 열매는 나무숲에서도 보인다
-const fruitPickerHtml = (count) => {
-  const last = TREE_STAGES[TREE_STAGES.length - 1];
-  if (count < last.min) return `<p class="fruit-hint">${last.min}회 참여해서 열매 나무가 되면 열매를 직접 고를 수 있어요.</p>`;
-  const cur = dash.fruit || 'apple';
-  return `<div class="fruit-picker"><p class="fruit-title">내 나무에 열릴 열매</p><div class="fruit-options" role="radiogroup" aria-label="열매 고르기">${FRUITS.map((f) => `<button type="button" class="fruit-option${f.id === cur ? ' active' : ''}" role="radio" aria-checked="${f.id === cur}" data-fruit="${f.id}"><svg viewBox="0 0 20 20" aria-hidden="true">${fruitShape(f.id, 10, 11)}</svg><span>${f.name}</span></button>`).join('')}</div><p class="fruit-status" role="status">${escapeHtml(dash.fruitMsg || '')}</p></div>`;
-};
-const chooseFruit = async (id) => {
-  if (!FRUITS.some((f) => f.id === id) || id === (dash.fruit || 'apple')) return;
-  const before = dash.fruit;
-  dash.fruit = id;
-  dash.fruitMsg = '';
-  renderTrees(dash.count);
-  try {
-    await memberRequest('/me/fruit', { method: 'POST', body: JSON.stringify({ fruit: id }) });
-    dash.forest = null; // 나무숲을 다시 열면 바뀐 열매로 보이게
-    dash.fruitMsg = `${FRUITS.find((f) => f.id === id).name} 열매로 바꿨어요. 나무숲에서도 보여요.`;
-  } catch (error) {
-    dash.fruit = before;
-    dash.fruitMsg = error.message || '열매를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.';
-  }
-  renderTrees(dash.count);
-};
-document.addEventListener('click', (event) => {
-  const btn = event.target.closest?.('#dashTree [data-fruit]');
-  if (btn) chooseFruit(btn.dataset.fruit);
-});
+// 성장 단계 안내: 부화했으면 내 새로, 아직이면 '?'(무슨 새인지 비밀)
 const renderStageGuides = () => {
-  const html = TREE_STAGES.map((st, i) => `<li><span class="sg-art">${treeSvg(i)}</span><b>${escapeHtml(st.name)}</b><small>${stageRange(i)}</small></li>`).join('');
+  const b = dash.bird;
+  const html = BIRD_STAGES.map((st, i) => {
+    const art = !b ? birdArt(null) : st.stage < 2 || b.species ? birdArt({ ...b, stage: st.stage }, { equip: {} }) : '<span class="bird bird-none"><span>?</span></span>';
+    return `<li><span class="sg-art">${art}</span><b>${escapeHtml(st.name)}</b><small>${stageRange(i)}</small></li>`;
+  }).join('') + `<li><span class="sg-art">${boxArt()}</span><b>꾸미기</b><small>상자 열어 꾸미기</small></li>`;
   document.querySelectorAll('[data-stage-guide]').forEach((el) => { el.innerHTML = html; });
 };
 
@@ -392,13 +302,15 @@ const loadMyDashboard = async () => {
     dash.items = data.items || [];
     dash.byActivity = new Map(dash.items.map((i) => [i.activityId, i]));
     dash.count = data.summary?.participated || 0;
-    dash.fruit = FRUITS.some((f) => f.id === data.fruit) ? data.fruit : null;
+    dash.bird = data.bird || null;
     dash.id1365 = data.id1365 || null;
     renderTrees(dash.count);
     renderTree(dash.count);
+    renderStageGuides();
     renderDashMy();
+    afterBirdLoaded();
   } catch {
-    $('homeTree').innerHTML = '<p class="view-empty">나무를 불러오지 못했어요.</p>';
+    $('homeTree').innerHTML = '<p class="view-empty">내 새를 불러오지 못했어요.</p>';
     $('homeTreeM').innerHTML = $('homeTree').innerHTML;
     $('dashMyList').innerHTML = '<li class="view-empty">내 활동을 불러오지 못했어요.</li>';
   }
@@ -429,18 +341,17 @@ const renderForest = () => {
   $('forestPodium').innerHTML = order.map((r) => {
     const place = r === top[0] ? 1 : r === top[1] ? 2 : 3;
     return `<div class="pod pod-${place} ${r.me ? 'is-me' : ''}">
-      <div class="pod-tree">${place === 1 ? crownSvg : ''}${treeSvg(treeStageOf(r.count).index, r.fruit)}<span class="pod-rank">${r.rank}</span></div>
+      <div class="pod-tree">${place === 1 ? crownSvg : ''}${birdArt(r.bird || null)}<span class="pod-rank">${r.rank}</span></div>
       <div class="pod-base"><b>${escapeHtml(r.name)}${meTag(r)}</b><span>${r.count}회</span></div>
     </div>`;
   }).join('');
   const rest = rows.slice(3);
   $('forestTable').innerHTML = rest.length ? rest.map((r) => {
-    const t = treeStageOf(r.count);
-    return `<tr class="${r.me ? 'is-me' : ''}"><td class="rk">${r.rank}</td><td class="rn">${escapeHtml(r.name)}${meTag(r)}</td><td class="rs"><span class="rt-stage"><span class="rt-art">${treeSvg(t.index, r.fruit)}</span><span class="rt-name">${escapeHtml(t.name)}</span></span></td><td class="rc">${r.count}회</td></tr>`;
+    return `<tr class="${r.me ? 'is-me' : ''}"><td class="rk">${r.rank}</td><td class="rn">${escapeHtml(r.name)}${meTag(r)}</td><td class="rs"><span class="rt-stage"><span class="rt-art">${birdArt(r.bird || null)}</span><span class="rt-name">${escapeHtml(r.bird ? birdName(r.bird) : '알 고르기 전')}</span></span></td><td class="rc">${r.count}회</td></tr>`;
   }).join('') : '<tr><td colspan="4" class="view-empty">4위부터는 아직 없어요.</td></tr>';
   $('forestGrid').innerHTML = [...rows].sort((a, b) => a.name.localeCompare(b.name, 'ko-KR')).map((r) => {
-    const t = treeStageOf(r.count);
-    return `<li class="${r.me ? 'is-me' : ''}"><span class="fg-art">${treeSvg(t.index, r.fruit)}</span><b>${escapeHtml(r.name)}${meTag(r)}</b><small>${escapeHtml(t.name)} · ${r.count}회</small></li>`;
+    const t = birdStageOf(r.count, r.bird?.stage);
+    return `<li class="${r.me ? 'is-me' : ''}"><span class="fg-art">${birdArt(r.bird || null)}</span><b>${escapeHtml(r.name)}${meTag(r)}</b><small>${escapeHtml(r.bird ? t.name : '알 고르기 전')} · ${r.count}회</small></li>`;
   }).join('');
 };
 const loadForest = async () => {
@@ -454,9 +365,241 @@ const loadForest = async () => {
   renderForest();
 };
 
+// ---------- 내 새: 알 고르기 · 카드로 쏙 · 부화 알림 · 깃털 상자 열기 · 꾸미기 ----------
+// 창 세 개를 처음 한 번 만들어 붙인다(index.html 을 무겁게 하지 않으려고)
+document.body.insertAdjacentHTML('beforeend', `
+  <dialog id="eggDialog" class="bird-dialog egg-dialog" aria-labelledby="eggTitle"><div class="bird-sheet">
+    <h2 id="eggTitle">나와 함께 자랄 알을 골라 주세요</h2>
+    <p class="bird-sub" id="eggSub">무슨 새가 나올지는 깨어날 때까지 비밀이에요. 한 번 고르면 바꿀 수 없어요.</p>
+    <div class="egg-grid" id="eggGrid" role="radiogroup" aria-label="알 고르기"></div>
+    <p class="form-message" id="eggMsg" role="alert"></p>
+    <div class="bird-btns"><button class="cta-button ghost" type="button" id="eggReset" hidden>다시 고를게요</button><button class="cta-button" type="button" id="eggConfirm" disabled>알을 골라 주세요</button></div>
+  </div></dialog>
+  <dialog id="boxDialog" class="bird-dialog box-dialog" aria-labelledby="boxTitle"><div class="bird-sheet" id="boxSheet"></div></dialog>
+  <dialog id="decoDialog" class="bird-dialog deco-dialog" aria-labelledby="decoTitle"><div class="bird-sheet" id="decoSheet"></div></dialog>`);
+
+const birdKey = () => `hihighBirdSeen:${readMemberSession()?.name || ''}`;
+const readSeen = () => { try { return JSON.parse(localStorage.getItem(birdKey()) || '{}'); } catch { return {}; } };
+const writeSeen = (v) => { try { localStorage.setItem(birdKey(), JSON.stringify(v)); } catch { /* 이 기기 기억만 못 할 뿐 */ } };
+const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const shownSlot = () => [...document.querySelectorAll('[data-panel]:not(.hidden) [data-bird-slot]')].find((el) => el.offsetParent !== null);
+
+// 데이터를 받은 뒤: 알을 안 골랐으면 알 고르기, 단계가 올랐으면 부화 · 성장 알림
+const afterBirdLoaded = () => {
+  if (dash.bird === null) { openEggPicker(); return; }
+  if (!dash.bird) return;
+  const seen = readSeen();
+  const stage = birdStageOf(dash.count, dash.bird?.stage).stage;
+  if (seen.stage && stage > seen.stage) {
+    const b = { ...dash.bird, stage };
+    if (seen.stage < 2 && stage >= 2) openCelebrate(`${speciesName(b)}가 태어났어요!`, `${birdName(b)} · 활동 ${dash.count}번 달성`, b);
+    else showToast(`${birdName(b)}가 ${birdStageOf(dash.count, dash.bird?.stage).name}이 됐어요!`);
+  }
+  if (seen.boxes !== undefined && dash.bird.boxes > seen.boxes) setTimeout(() => showToast(`깃털 상자가 도착했어요! 지금 ${dash.bird.boxes}개`), 900);
+  writeSeen({ stage, boxes: dash.bird.boxes });
+};
+
+// 1) 알 고르기
+const eggState = { pick: null, busy: false };
+const renderEggs = () => {
+  $('eggGrid').innerHTML = Array.from({ length: EGG_COUNT }, (_, i) => `<button type="button" class="egg-pick${eggState.pick === i ? ' on' : ''}${eggState.pick !== null && eggState.pick !== i ? ' dim' : ''}" role="radio" aria-checked="${eggState.pick === i}" aria-label="${i + 1}번 알" data-egg="${i}" style="--d:${(i % 4) * 0.18}s">${eggArt(i)}</button>`).join('');
+  $('eggConfirm').disabled = eggState.pick === null || eggState.busy;
+  $('eggConfirm').textContent = eggState.busy ? '알을 옮기는 중' : eggState.pick === null ? '알을 골라 주세요' : '이 알로 할게요';
+  $('eggReset').hidden = eggState.pick === null;
+  $('eggTitle').textContent = eggState.pick === null ? '나와 함께 자랄 알을 골라 주세요' : '이 알로 할까요?';
+};
+const openEggPicker = () => {
+  const d = $('eggDialog');
+  if (d.open) return;
+  eggState.pick = null; eggState.busy = false; $('eggMsg').textContent = '';
+  preloadBird(Array.from({ length: EGG_COUNT }, (_, i) => `crack-${i}`));
+  renderEggs();
+  d.showModal();
+  $('eggTitle').setAttribute('tabindex', '-1'); $('eggTitle').focus(); // 첫 알에 초점 테두리가 먼저 보이지 않게
+};
+$('eggGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-egg]'); if (!b || eggState.busy) return; eggState.pick = Number(b.dataset.egg); renderEggs(); });
+$('eggReset').addEventListener('click', () => { eggState.pick = null; renderEggs(); });
+$('eggDialog').addEventListener('cancel', (e) => { if (eggState.busy) e.preventDefault(); });
+$('eggConfirm').addEventListener('click', async () => {
+  if (eggState.pick === null || eggState.busy) return;
+  eggState.busy = true; renderEggs();
+  const from = $('eggGrid').querySelector(`[data-egg="${eggState.pick}"] .bird`)?.getBoundingClientRect();
+  try {
+    const data = await memberRequest('/me/bird/egg', { method: 'POST', body: JSON.stringify({ egg: eggState.pick }) });
+    dash.bird = data.bird;
+    $('eggDialog').close();
+    await flyEggToCard(eggState.pick, from);
+    writeSeen({ stage: birdStageOf(dash.count, dash.bird?.stage).stage, boxes: dash.bird.boxes });
+    showToast('알이 내 카드에 쏙 들어갔어요! 가입 선물로 깃털 상자 1개를 받았어요.');
+  } catch (error) {
+    $('eggMsg').textContent = error.message || '알을 고르지 못했어요. 잠시 후 다시 시도해 주세요.';
+    if (/이미 알을/.test(error.message || '')) { $('eggDialog').close(); loadMyDashboard(); }
+  } finally { eggState.busy = false; if ($('eggDialog').open) renderEggs(); }
+});
+// 2) 고른 알이 데굴데굴 굴러 카드 자리로 → 게이지가 차오른다
+const flyEggToCard = async (egg, from) => {
+  renderStageGuides();
+  renderTree(dash.count);
+  if (location.hash.slice(1) !== 'my' && !document.querySelector('[data-panel="home"]:not(.hidden)')) setView('home');
+  renderTrees(dash.count);
+  const slot = shownSlot();
+  if (!slot || !from || reduceMotion()) { renderTrees(dash.count, { grow: true }); return; }
+  slot.style.visibility = 'hidden';
+  slot.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const to = slot.getBoundingClientRect();
+  const ball = document.createElement('div');
+  ball.className = 'egg-fly';
+  ball.innerHTML = eggArt(egg);
+  Object.assign(ball.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
+  document.body.append(ball);
+  const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+  const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+  const k = to.width / from.width;
+  const anim = ball.animate([
+    { transform: 'translate(0,0) rotate(0) scale(1)' },
+    { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 120}px) rotate(-200deg) scale(${(1 + k) / 2})`, offset: 0.55 },
+    { transform: `translate(${dx}px, ${dy}px) rotate(-360deg) scale(${k})` }
+  ], { duration: 900, easing: 'cubic-bezier(.45,.05,.4,1)' });
+  await anim.finished.catch(() => {});
+  ball.remove();
+  renderTrees(dash.count, { grow: true });
+  const s = shownSlot();
+  if (s) { s.classList.add('pop'); setTimeout(() => s.classList.remove('pop'), 700); }
+};
+
+// 부화 · 큰 소식 창(상자 창을 같이 쓴다)
+const openCelebrate = (title, sub, bird) => {
+  $('boxSheet').innerHTML = `<div class="celebrate"><div class="big-bird hatch">${birdArt(bird)}</div><h2 id="boxTitle">${escapeHtml(title)}</h2><p class="bird-sub">${escapeHtml(sub)}</p><div class="bird-btns"><button class="cta-button" type="button" data-bird-close>좋아요</button></div></div>`;
+  if (!$('boxDialog').open) $('boxDialog').showModal();
+};
+
+// 3) 깃털 상자 열기: 톡톡 세 번 → 틈새 빛(등급 색) → 아이템 공개 · 입혀 보기
+const boxState = { taps: 0, result: null, pending: null, error: '' };
+const TIER_CLASS = ['t-common', 't-rare', 't-legend'];
+const renderBoxTap = () => {
+  $('boxSheet').innerHTML = `<div class="box-stage"><div class="box-shake" style="--k:${boxState.taps}" data-box-tap role="button" tabindex="0" aria-label="상자 두드리기">${boxArt()}</div>
+    <h2 id="boxTitle">톡톡 두드려 보세요</h2><div class="tap-dots">${[0, 1, 2].map((i) => `<i class="${i < boxState.taps ? 'on' : ''}"></i>`).join('')}</div>
+    <p class="form-message" role="alert">${escapeHtml(boxState.error)}</p></div>`;
+};
+const openBoxDialog = () => {
+  if (!dash.bird?.boxes) { showToast('열 수 있는 상자가 없어요. 활동에 참여하면 상자를 받아요.'); return; }
+  boxState.taps = 0; boxState.result = null; boxState.error = '';
+  preloadBird(['box-open']);
+  // 첫 두드림과 함께 서버에 뽑기를 맡긴다(결과는 서버가 정한다)
+  boxState.pending = null;
+  renderBoxTap();
+  if (!$('boxDialog').open) $('boxDialog').showModal();
+};
+const tapBox = async () => {
+  if (boxState.taps >= 3) return;
+  if (!boxState.pending) {
+    boxState.pending = memberRequest('/me/bird/open', { method: 'POST', body: '{}' }).then((data) => { boxState.result = data; dash.bird = data.bird; preloadBird([`item-${data.result.itemId}-${Math.max(2, data.bird.stage)}`]); return data; });
+    boxState.pending.catch(() => {});
+  }
+  boxState.taps += 1;
+  renderBoxTap();
+  if (boxState.taps < 3) return;
+  try { await boxState.pending; } catch (error) { boxState.taps = 0; boxState.pending = null; boxState.error = error.message || '상자를 열지 못했어요.'; renderBoxTap(); return; }
+  const { result } = boxState.result;
+  $('boxSheet').innerHTML = `<div class="box-stage"><div class="box-light ${TIER_CLASS[result.tier]}"></div><div class="box-open">${boxArt(true)}</div><h2 id="boxTitle">${['하얀 빛이 새어 나와요', '파란 빛 · 희귀!', '금빛이에요 · 전설!'][result.tier]}</h2></div>`;
+  await new Promise((r) => setTimeout(r, reduceMotion() ? 200 : 1100));
+  renderBoxReveal();
+};
+const renderBoxReveal = () => {
+  const { result, bird } = boxState.result;
+  const item = ITEM[result.itemId];
+  const hatched = bird.stage >= 2;
+  const art = hatched ? birdArt(bird, { preview: item.id }) : itemArt(item.id);
+  $('boxSheet').innerHTML = `<div class="reveal ${TIER_CLASS[result.tier]}">
+    <span class="tier-badge ${TIER_CLASS[result.tier]}">${TIERS[result.tier]} · ${SLOTS.find(([k]) => k === item.slot)[1]}</span>
+    <div class="big-bird pop-in">${art}</div>
+    <h2 id="boxTitle">${escapeHtml(item.name)}${result.duplicate ? '가 또 나왔어요' : '를 얻었어요!'}</h2>
+    <p class="bird-sub">${result.duplicate ? `이미 있는 아이템이라 깃털 조각 1개로 바꿨어요. (조각 ${bird.shards}/${SHARD_COST})` : hatched ? `${escapeHtml(birdName(bird))}에게 바로 입혀 봤어요.` : '알이 깨어나면 입힐 수 있어요.'}</p>
+    ${bird.boxes ? `<p class="box-left">남은 깃털 상자 ${bird.boxes}개</p>` : ''}
+    <div class="bird-btns">
+      ${bird.boxes ? '<button class="cta-button ghost" type="button" data-box-next>다음 상자 열기</button>' : '<button class="cta-button ghost" type="button" data-bird-close>나중에</button>'}
+      ${hatched && !result.duplicate ? `<button class="cta-button" type="button" data-wear="${item.id}">바로 입기</button>` : `<button class="cta-button" type="button" data-bird-close>좋아요</button>`}
+    </div></div>`;
+  renderTrees(dash.count); renderTree(dash.count);
+  writeSeen({ ...readSeen(), boxes: bird.boxes });
+};
+const saveEquip = async (equip) => {
+  const data = await memberRequest('/me/bird/equip', { method: 'POST', body: JSON.stringify({ equip }) });
+  dash.bird = data.bird; dash.forest = null;
+  renderTrees(dash.count); renderTree(dash.count);
+};
+$('boxDialog').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-box-tap]')) { tapBox(); return; }
+  if (e.target.closest('[data-box-next]')) { openBoxDialog(); return; }
+  if (e.target.closest('[data-bird-close]')) { $('boxDialog').close(); return; }
+  const wear = e.target.closest('[data-wear]');
+  if (wear) {
+    wear.disabled = true;
+    try { await saveEquip({ ...dash.bird.equip, [ITEM[wear.dataset.wear].slot]: wear.dataset.wear }); $('boxDialog').close(); showToast('입혔어요! 랭킹에서도 이 모습으로 보여요.'); } catch (error) { showToast(error.message); wear.disabled = false; }
+  }
+});
+$('boxDialog').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-box-tap]')) { e.preventDefault(); tapBox(); } });
+
+// 4) 꾸미기: 왼쪽(폰은 위) 큰 새, 오른쪽 칸별 아이템. 누르면 바로 입혀 보고 [저장하기]
+const decoState = { slot: 'head', equip: {}, swap: false };
+const renderDeco = () => {
+  const b = dash.bird;
+  const hatched = b.stage >= 2;
+  const owned = new Set(b.items || []);
+  const list = ITEMS.filter((i) => i.slot === decoState.slot);
+  const commonsLeft = ITEMS.filter((i) => i.tier === 0 && !owned.has(i.id));
+  $('decoSheet').innerHTML = `<button class="dialog-close" type="button" data-bird-close aria-label="닫기">×</button>
+    <div class="deco-grid">
+      <div class="deco-stage"><div class="big-bird">${hatched ? birdArt({ ...b, equip: decoState.equip }) : birdArt(b)}</div><b>${escapeHtml(birdName(b))}</b></div>
+      <div class="deco-side">
+        <h2 id="decoTitle">${escapeHtml(birdName(b))} 꾸미기</h2>
+        ${hatched ? '' : '<p class="bird-sub">알이 깨어나면 입힐 수 있어요. 지금은 모은 아이템만 볼 수 있어요.</p>'}
+        <div class="deco-tabs" role="tablist">${SLOTS.map(([k, n]) => `<button type="button" role="tab" class="${decoState.slot === k ? 'on' : ''}" aria-selected="${decoState.slot === k}" data-deco-slot="${k}">${n}</button>`).join('')}</div>
+        <div class="deco-items">${list.map((i) => owned.has(i.id)
+    ? `<button type="button" class="deco-item ${decoState.equip[i.slot] === i.id ? 'on' : ''} ${TIER_CLASS[i.tier]}" data-deco-item="${i.id}" ${hatched ? '' : 'disabled'} aria-pressed="${decoState.equip[i.slot] === i.id}">${hatched ? birdArt({ ...b, equip: {} }, { preview: i.id }) : itemArt(i.id)}<span>${escapeHtml(i.name)}</span></button>`
+    : `<span class="deco-item locked"><span class="q">?</span><span>${TIERS[i.tier]}</span></span>`).join('')}</div>
+        <div class="deco-box"><span>깃털 상자 <b>${b.boxes}</b>개 · 조각 <b>${b.shards}</b>/${SHARD_COST}</span>${b.boxes ? '<button class="mini-button" type="button" data-deco-box>상자 열기</button>' : ''}${b.shards >= SHARD_COST && commonsLeft.length ? '<button class="mini-button" type="button" data-deco-swap>조각 교환</button>' : ''}</div>
+        ${decoState.swap ? `<div class="deco-swap"><p>조각 ${SHARD_COST}개로 받을 일반 아이템을 골라 주세요</p>${commonsLeft.map((i) => `<button type="button" class="mini-button" data-swap-item="${i.id}">${escapeHtml(i.name)}</button>`).join('')}</div>` : ''}
+        <p class="deco-note">일반 70% · 희귀 25% · 전설 5% · 10번 안에 희귀 이상이 없으면 10번째는 희귀 이상</p>
+        <div class="bird-btns"><button class="cta-button ghost" type="button" data-bird-close>닫기</button><button class="cta-button" type="button" data-deco-save ${hatched ? '' : 'disabled'}>저장하기</button></div>
+      </div>
+    </div>`;
+};
+const openDeco = () => {
+  if (!dash.bird) { openEggPicker(); return; }
+  decoState.equip = { ...(dash.bird.equip || {}) }; decoState.swap = false;
+  renderDeco();
+  if (!$('decoDialog').open) $('decoDialog').showModal();
+};
+$('decoDialog').addEventListener('click', async (e) => {
+  const t = e.target;
+  if (t.closest('[data-bird-close]')) { $('decoDialog').close(); return; }
+  const slot = t.closest('[data-deco-slot]');
+  if (slot) { decoState.slot = slot.dataset.decoSlot; renderDeco(); return; }
+  const it = t.closest('[data-deco-item]');
+  if (it) { const id = it.dataset.decoItem; const s = ITEM[id].slot; decoState.equip[s] = decoState.equip[s] === id ? null : id; renderDeco(); return; }
+  if (t.closest('[data-deco-box]')) { $('decoDialog').close(); openBoxDialog(); return; }
+  if (t.closest('[data-deco-swap]')) { decoState.swap = !decoState.swap; renderDeco(); return; }
+  const sw = t.closest('[data-swap-item]');
+  if (sw) {
+    try { const data = await memberRequest('/me/bird/exchange', { method: 'POST', body: JSON.stringify({ itemId: sw.dataset.swapItem }) }); dash.bird = data.bird; decoState.swap = false; decoState.slot = ITEM[sw.dataset.swapItem].slot; renderDeco(); renderTrees(dash.count); showToast(`${ITEM[sw.dataset.swapItem].name}로 바꿨어요.`); } catch (error) { showToast(error.message); }
+    return;
+  }
+  const save = t.closest('[data-deco-save]');
+  if (save) {
+    save.disabled = true;
+    try { await saveEquip(Object.fromEntries(Object.entries(decoState.equip).filter(([, v]) => v))); $('decoDialog').close(); showToast('저장했어요! 랭킹에서도 이 모습으로 보여요.'); } catch (error) { showToast(error.message); save.disabled = false; }
+  }
+});
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('[data-egg-open]')) openEggPicker();
+  if (e.target.closest?.('#dashTree [data-box-open]')) openBoxDialog();
+  if (e.target.closest?.('#dashTree [data-deco-open]')) openDeco();
+});
+
 // 첫 화면 이름 옆 작은 표시(조용히 불러오고, 실패해도 아무것도 안 띄움)
 const loadTreeChip = async () => {
-  try { const data = await memberRequest('/me/activities'); renderTree(data.summary?.participated || 0); } catch { /* 무시 */ }
+  try { const data = await memberRequest('/me/activities'); if (dash.bird === undefined) dash.bird = data.bird || null; renderTree(data.summary?.participated || 0); } catch { /* 무시 */ }
 };
 
 // 많아져도 길게 늘어지지 않게: 다가오는 활동은 위에 따로, 지난 활동은 달별로 접어 둔다(최근 달만 펼침)
@@ -1325,6 +1468,21 @@ const exportApplicationsCsv = async () => {
     button.textContent = 'CSV 다운로드';
   }
 };
+
+// 운영진: 고른 활동의 참석자(확정 · 불참 아님 · 부원 로그인 신청)에게 깃털 상자 1개. 같은 활동으로는 한 번만
+const giftBirdBoxes = async () => {
+  const activityId = elements.adminActivityFilter.value;
+  const activity = adminActivityById(activityId);
+  if (!activity) { showToast('먼저 활동을 골라 주세요.'); return; }
+  const ids = [...new Set(state.adminApplications.filter((a) => a.activityId === activityId && a.status === 'CONFIRMED' && a.attendanceStatus !== 'ABSENT' && a.memberId).map((a) => a.memberId))];
+  if (!ids.length) { showToast('상자를 받을 참석자가 없어요. 상태를 전체 또는 확정으로 두고 조회해 주세요.'); return; }
+  if (!window.confirm(`${activity.name} 참석자 ${ids.length}명에게 깃털 상자를 1개씩 줄까요? 같은 활동으로는 한 번만 받아요.`)) return;
+  try {
+    const data = await adminRequest('/admin/members/bird-gift', { method: 'POST', body: JSON.stringify({ memberIds: ids, key: `act:${activityId}` }) });
+    showToast(data.message);
+  } catch (error) { showToast(error.message); }
+};
+$('giftBoxesButton')?.addEventListener('click', giftBirdBoxes);
 
 const renderMonthlyStats = (data) => {
   const winners = data.mode === 'total' ? (data.leaderboard || []).filter((person) => person.rank === 1) : data.mvp || [];
