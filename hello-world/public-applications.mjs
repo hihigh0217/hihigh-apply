@@ -40,13 +40,18 @@ export const createPublicApplicationsHandler = (
     const activityResult = await documentClient.send(new GetCommand({
       TableName: activitiesTable,
       Key: { activityId },
-      ProjectionExpression: 'activityId, #name, publicStatus, activityStatus',
+      ProjectionExpression: 'activityId, #name, publicStatus, activityStatus, hideNames, hideCount',
       ExpressionAttributeNames: { '#name': 'name' }
     }));
 
     const activity = activityResult.Item;
     if (!activity || activity.publicStatus !== 'PUBLIC' || activity.activityStatus === 'CANCELLED') {
       return jsonResponse(404, { message: '공개된 활동을 찾을 수 없습니다.' });
+    }
+
+    // 인원 수 비공개: 명단도 숨긴다
+    if (activity.hideCount === true) {
+      return jsonResponse(200, { activityId, activityName: activity.name, applicantRole, hidden: 'COUNT', confirmed: [], waitlisted: [] });
     }
 
     const applications = [];
@@ -88,6 +93,11 @@ export const createPublicApplicationsHandler = (
       .filter((application) => application.status === 'WAITLISTED')
       .sort(byApplicationTime)
       .map((application) => ({ name: application.name }));
+
+    // 이름 비공개: 이름 없이 인원만
+    if (activity.hideNames === true) {
+      return jsonResponse(200, { activityId, activityName: activity.name, applicantRole, hidden: 'NAMES', confirmedCount: confirmed.length, waitlistCount: waitlisted.length, confirmed: [], waitlisted: [] });
+    }
 
     return jsonResponse(200, {
       activityId,

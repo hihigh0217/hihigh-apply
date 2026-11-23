@@ -501,6 +501,12 @@
             <label>일반 부원 모집<select id="activityMemberRecruitmentStatus"><option value="OPEN">모집 중</option><option value="CLOSED">모집 마감</option></select></label>
             <label>기자단 모집<select id="activityReporterRecruitmentStatus"><option value="OPEN">모집 중</option><option value="CLOSED">모집 마감</option></select></label>
           </div>
+          <fieldset class="blind-box">
+            <legend>신청 현황 블라인드</legend>
+            <label class="check"><input id="activityHideNames" type="checkbox" /> 신청자 이름 비공개</label>
+            <label class="check"><input id="activityHideCount" type="checkbox" /> 신청 인원 수 비공개</label>
+            <p>일반 부원·기자단 화면에 적용됩니다. 인원 수 비공개 시 정원·잔여석·게이지와 명단도 숨깁니다. 운영진은 전체 현황을 확인할 수 있습니다.</p>
+          </fieldset>
           <p class="form-help">활동을 삭제하는 대신 비공개로 전환하면 기존 신청 기록을 안전하게 보존할 수 있습니다.</p>
           <p id="activityFormMessage" class="form-message" role="alert"></p>
           <button class="primary-button full" type="submit">저장하기</button>

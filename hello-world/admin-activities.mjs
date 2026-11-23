@@ -60,7 +60,10 @@ const parseBody = (event) => {
     publicStatus: String(body.publicStatus || '').trim().toUpperCase(),
     memberRecruitmentStatus: String(body.memberRecruitmentStatus || '').trim().toUpperCase(),
     reporterRecruitmentStatus: String(body.reporterRecruitmentStatus || '').trim().toUpperCase(),
-    fee: normalizeFee(body.fee) // 회비(원). 0 = 없음 — 신청 뒤 입금 안내 창을 띄울지 정한다(payment.mjs)
+    fee: normalizeFee(body.fee), // 회비(원). 0 = 없음 — 신청 뒤 입금 안내 창을 띄울지 정한다(payment.mjs)
+    // 신청 현황 블라인드(부원 · 기자단 화면만, 운영진은 전체 현황): 이름 비공개 · 인원 수 비공개(정원 · 잔여석 · 명단도 숨김)
+    hideNames: body.hideNames === true,
+    hideCount: body.hideCount === true
   };
 
   if (value.name.length < 2 || value.name.length > 80) {
@@ -117,6 +120,8 @@ const adminActivity = (activity) => ({
   memberRecruitmentStatus: activity.memberRecruitmentStatus || 'OPEN',
   reporterRecruitmentStatus: activity.reporterRecruitmentStatus || 'OPEN',
   fee: activity.fee || 0,
+  hideNames: activity.hideNames === true,
+  hideCount: activity.hideCount === true,
   activityStatus: activity.activityStatus || 'ACTIVE',
   activityCancelledAt: activity.activityCancelledAt,
   confirmedCount: activity.confirmedCount || 0,
@@ -421,6 +426,8 @@ export const createAdminActivitiesHandler = (
       ':memberRecruitmentStatus': parsed.value.memberRecruitmentStatus,
       ':reporterRecruitmentStatus': parsed.value.reporterRecruitmentStatus,
       ':fee': parsed.value.fee,
+      ':hideNames': parsed.value.hideNames,
+      ':hideCount': parsed.value.hideCount,
       ':updatedAt': timestamp,
       ':updatedBy': adminEmail,
       ':expectedConfirmedCount': confirmedCount,
@@ -436,7 +443,7 @@ export const createAdminActivitiesHandler = (
           Update: {
             TableName: tableName,
             Key: { activityId },
-            UpdateExpression: 'SET #name = :name, #type = :type, activityDate = :activityDate, startTime = :startTime, place = :place, memberCapacity = :memberCapacity, reporterCapacity = :reporterCapacity, memberOpenAt = :memberOpenAt, #publicStatus = :publicStatus, memberRecruitmentStatus = :memberRecruitmentStatus, reporterRecruitmentStatus = :reporterRecruitmentStatus, fee = :fee, confirmedCount = :updatedConfirmedCount, memberWaitlistCount = :updatedWaitlistCount, updatedAt = :updatedAt, updatedBy = :updatedBy',
+            UpdateExpression: 'SET #name = :name, #type = :type, activityDate = :activityDate, startTime = :startTime, place = :place, memberCapacity = :memberCapacity, reporterCapacity = :reporterCapacity, memberOpenAt = :memberOpenAt, #publicStatus = :publicStatus, memberRecruitmentStatus = :memberRecruitmentStatus, reporterRecruitmentStatus = :reporterRecruitmentStatus, fee = :fee, hideNames = :hideNames, hideCount = :hideCount, confirmedCount = :updatedConfirmedCount, memberWaitlistCount = :updatedWaitlistCount, updatedAt = :updatedAt, updatedBy = :updatedBy',
             ConditionExpression: 'attribute_exists(activityId) AND confirmedCount = :expectedConfirmedCount AND reporterCount = :expectedReporterCount AND memberWaitlistCount = :expectedWaitlistCount',
             ExpressionAttributeNames: {
               '#name': names['#name'],
