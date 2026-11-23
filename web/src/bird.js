@@ -1,5 +1,5 @@
 // 내 새(도트 그림) — 서버 hello-world/bird.mjs 와 같은 값(새 · 아이템 id · 단계 기준)
-// 그림: public/bird/*.png (72×72, web/tools/bird-art 에서 만든다). 몸 · 아이템 · 배경을 같은 칸에 겹쳐 그린다
+// 그림: public/bird/*.png (128×128, web/tools/bird-art 에서 만든다). 몸 · 아이템 · 배경을 같은 칸에 겹쳐 그린다
 export const EGG_COUNT = 7;
 export const SPECIES = {
   chamsae: { name: '짹짹이', stages: { 2: '짹짹', 3: '짹짹이', 4: '대장짹' } },

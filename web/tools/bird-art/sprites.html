@@ -1,5 +1,5 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><title>bird sprites</title></head><body>
-<!-- 하이하이 새 도트 그림 생성기. 브라우저에서 열고 window.SPRITES(이름 → 72×72 PNG dataURL)를 저장한다.
+<!-- 하이하이 새 도트 그림 생성기. 브라우저에서 열고 window.SPRITES(이름 → 128×128 PNG dataURL)를 저장한다.
      실행: node web/tools/bird-art/render.cjs  (playwright가 설치된 곳에서. 의존성으로 넣지 않는다) -->
 <script>
 
@@ -253,7 +253,7 @@ for(const [id,svg] of Object.entries(IT))for(const s of [2,3,4])S[`item-${id}-${
 for(const id of Object.keys(BG))S[`bg-${id}`]=`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">${BG[id]}</svg>`;
 S['box']=box();S['box-open']=box(1,0,'#FFF6C8');
 window.SPRITES={};let left=Object.keys(S).length;
-for(const [name,svg] of Object.entries(S)){const img=new Image();img.onload=()=>{const N=72,c=document.createElement('canvas');c.width=N;c.height=N;const x=c.getContext('2d');x.drawImage(img,0,0,N,N);
+for(const [name,svg] of Object.entries(S)){const img=new Image();img.onload=()=>{const N=128,c=document.createElement('canvas');c.width=N;c.height=N;const x=c.getContext('2d');x.drawImage(img,0,0,N,N);
  const d=x.getImageData(0,0,N,N),p=d.data,hist=new Map();for(let i=0;i<p.length;i+=4){if(p[i+3]<235)continue;const k=(p[i]<<16)|(p[i+1]<<8)|p[i+2];hist.set(k,(hist.get(k)||0)+1);}
  const pal=[...hist].filter(([k,n])=>n>=2).map(([k])=>[k>>16&255,k>>8&255,k&255]);
  for(let i=0;i<p.length;i+=4){if(p[i+3]<120||!pal.length){p[i+3]=0;continue;}p[i+3]=255;let b=0,bd=1e9;for(let j=0;j<pal.length;j++){const q=pal[j],dd=(q[0]-p[i])**2+(q[1]-p[i+1])**2+(q[2]-p[i+2])**2;if(dd<bd){bd=dd;b=j;}}const q=pal[b];p[i]=q[0];p[i+1]=q[1];p[i+2]=q[2];}
