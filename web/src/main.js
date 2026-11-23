@@ -245,7 +245,7 @@ const treeSummaryHtml = (count, { big = false, grow = false } = {}) => {
       <ol class="bs-steps${grow ? ' grow' : ''}" style="--f:${f.toFixed(3)}" aria-label="성장 단계 ${t.index + 1}/${BIRD_STAGES.length}"><span class="bs-fill" aria-hidden="true"></span>${BIRD_STAGES.map((st) => `<li class="${st.stage <= t.stage ? 'done' : ''}${st.stage === t.stage ? ' cur' : ''}">${escapeHtml(st.name)}</li>`).join('')}</ol>
       <div class="bs-foot">
         <p class="bs-next">${t.next ? `${escapeHtml(t.next.name)}까지 <b>${t.remain}회</b> 남았어요` : '다 자랐어요! 이제 마음껏 꾸며 봐요'}</p>
-        ${boxes ? `<span class="bs-box"><img src="/bird/box.png" alt="" draggable="false"><span>깃털 상자 <b>${boxes}</b>개</span></span>` : ''}
+        ${boxes && !big ? `<span class="bs-box"><img src="/bird/box.png" alt="" draggable="false"><span>깃털 상자 <b>${boxes}</b>개</span></span>` : ''}
       </div>
     </div>
   </div>`;
@@ -255,11 +255,12 @@ const renderTrees = (count, { grow = false } = {}) => {
   $('homeTree').innerHTML = treeSummaryHtml(count, { grow });
   $('homeTreeM').innerHTML = treeSummaryHtml(count, { grow });
   const b = dash.bird;
+  // 나의 활동 카드: 글은 줄이고 버튼 두 개만(상자 수는 버튼 안 숫자로)
   const actions = b ? `<div class="bird-actions">
-      <button class="cta-button bird-box-button" type="button" data-box-open ${b.boxes ? '' : 'disabled'}>${b.boxes ? `깃털 상자 열기 ${b.boxes}개` : '깃털 상자 없음'}</button>
+      <button class="cta-button bird-box-button" type="button" data-box-open ${b.boxes ? '' : 'disabled'}><img src="/bird/box.png" alt="" draggable="false">${b.boxes ? `상자 열기<span class="btn-count">${b.boxes}</span>` : '상자 없음'}</button>
       <button class="cta-button ghost" type="button" data-deco-open>꾸미기</button>
-    </div><p class="bird-hint">${b.boxes ? '상자를 열면 꾸미기 아이템이 나와요.' : '활동에 참여하면 깃털 상자를 1개씩 받아요.'}${b.stage < 2 ? ' 아이템은 알이 깨어나면 입힐 수 있어요.' : ''}</p>` : '';
-  $('dashTree').innerHTML = `<h2 class="tree-card-title">${escapeHtml(name)}님의 새</h2>${treeSummaryHtml(count, { big: true, grow })}${actions}<button class="my-extras-button m-only" type="button" data-my-extras aria-expanded="${dash.extrasOpen ? 'true' : 'false'}">${dash.extrasOpen ? '접기' : '성장 단계 보기'}</button>`;
+    </div>` : '';
+  $('dashTree').innerHTML = `<h2 class="tree-card-title sr-only">${escapeHtml(name)}님의 새</h2>${treeSummaryHtml(count, { big: true, grow })}${actions}<button class="my-extras-button m-only" type="button" data-my-extras aria-expanded="${dash.extrasOpen ? 'true' : 'false'}">${dash.extrasOpen ? '접기' : '성장 단계 보기'}</button>`;
 };
 // 성장 단계 안내: 부화했으면 내 새로, 아직이면 '?'(무슨 새인지 비밀)
 const renderStageGuides = () => {
