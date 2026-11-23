@@ -13,6 +13,31 @@ const jsonResponse = (statusCode, body) => ({
   body: JSON.stringify(body)
 });
 
+// 부원 · 기자단 화면용 활동. 인원 수 비공개면 정원 · 신청 수를 보내지 않고 '꽉 찼는지'만 보낸다(대기 신청 안내용)
+export const publicActivity = (activity) => {
+  const hideCount = activity.hideCount === true;
+  const memberCount = activity.confirmedCount || 0;
+  const reporterCount = activity.reporterCount || 0;
+  return {
+    activityId: activity.activityId,
+    name: activity.name,
+    type: activity.type,
+    activityDate: activity.activityDate,
+    startTime: activity.startTime,
+    place: activity.place,
+    memberOpenAt: activity.memberOpenAt,
+    publicStatus: activity.publicStatus,
+    memberRecruitmentStatus: activity.memberRecruitmentStatus || 'OPEN',
+    reporterRecruitmentStatus: activity.reporterRecruitmentStatus || 'OPEN',
+    fee: activity.fee || 0,
+    hideNames: activity.hideNames === true,
+    hideCount,
+    ...(hideCount
+      ? { memberFull: memberCount >= (activity.memberCapacity || 0), reporterFull: reporterCount >= (activity.reporterCapacity || 0) }
+      : { memberCapacity: activity.memberCapacity, reporterCapacity: activity.reporterCapacity, confirmedCount: memberCount, reporterCount })
+  };
+};
+
 export const createHandler = (
   documentClient = dynamo,
   tableName = process.env.ACTIVITIES_TABLE
@@ -47,23 +72,7 @@ export const createHandler = (
 
     const publicActivities = activities
       .sort(newestActivityFirst)
-      .map((activity) => ({
-        activityId: activity.activityId,
-        name: activity.name,
-        type: activity.type,
-        activityDate: activity.activityDate,
-        startTime: activity.startTime,
-        place: activity.place,
-        memberCapacity: activity.memberCapacity,
-        reporterCapacity: activity.reporterCapacity,
-        memberOpenAt: activity.memberOpenAt,
-        publicStatus: activity.publicStatus,
-        memberRecruitmentStatus: activity.memberRecruitmentStatus || 'OPEN',
-        reporterRecruitmentStatus: activity.reporterRecruitmentStatus || 'OPEN',
-        fee: activity.fee || 0,
-        confirmedCount: activity.confirmedCount || 0,
-        reporterCount: activity.reporterCount || 0
-      }));
+      .map((activity) => publicActivity(activity));
 
     return jsonResponse(200, {
       count: publicActivities.length,

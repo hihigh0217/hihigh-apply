@@ -1496,3 +1496,14 @@ dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: 
 .bird-box-button img { width: 22px; height: 22px; image-rendering: pixelated; }
 .btn-count { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: #FFD23F; color: #3B2A00; font-size: 12.5px; font-weight: 900; line-height: 1.5; }
 .bird-box-button:disabled img { opacity: .5; }
+
+/* 활동 등록 · 수정: 신청 현황 블라인드 */
+.blind-box { margin: 16px 0 0; padding: 12px 14px; border: 1px solid #E0E8DC; border-radius: 12px; background: #fff; }
+.blind-box legend { padding: 0 6px; color: var(--ink); font-size: 13.5px; font-weight: 800; }
+.blind-box .check { display: inline-flex; align-items: center; gap: 6px; margin: 4px 16px 4px 0 !important; font-size: 14px; font-weight: 600; cursor: pointer; }
+.blind-box .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--btn); }
+.blind-box p { margin: 6px 0 0; color: var(--ink-muted); font-size: 12px; line-height: 1.55; word-break: keep-all; }
+.roster-hidden { margin: 22px 0 6px; padding: 18px; border-radius: 14px; background: #F4F7F1; color: var(--ink-muted); text-align: center; line-height: 1.7; }
+.roster-hidden b { color: var(--ink); }
+.manage-pill.blind { background: #EEF0F6; color: #4D5677; }
+.roster-hidden ~ .roster-privacy, #rosterContent:has(.roster-hidden) ~ .roster-privacy { display: none; }

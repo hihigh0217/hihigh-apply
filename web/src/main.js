@@ -834,13 +834,15 @@ const showResult = ({ title, message, status, icon = '✓', urgent = false, next
   elements.resultDialog.showModal();
 };
 
+// 인원 수 비공개(hideCount) 활동은 서버가 정원 · 신청 수 대신 꽉 찼는지(memberFull · reporterFull)만 준다
 const getRoleAvailability = (activity) => {
+  const hidden = activity.hideCount === true;
   if (state.selectedRole === 'REPORTER') {
     const count = activity.reporterCount || 0;
     const capacity = activity.reporterCapacity || 0;
     const manuallyClosed = activity.reporterRecruitmentStatus === 'CLOSED';
-    const available = !manuallyClosed && capacity > count;
-    return { count, capacity, available, label: available ? '신청 가능' : '모집 마감', action: available ? '신청하기' : '모집 마감' };
+    const available = !manuallyClosed && (hidden ? !activity.reporterFull : capacity > count);
+    return { count, capacity, available, hidden, label: available ? '신청 가능' : '모집 마감', action: available ? '신청하기' : '모집 마감' };
   }
 
   const count = activity.confirmedCount || 0;
@@ -850,9 +852,9 @@ const getRoleAvailability = (activity) => {
   const manuallyClosed = activity.memberRecruitmentStatus === 'CLOSED';
   const available = Boolean(started) && !manuallyClosed;
   return {
-    count, capacity, available, openAt,
-    label: manuallyClosed ? '모집 마감' : !started ? '신청 시작 전' : count >= capacity ? '대기 신청 가능' : '신청 가능',
-    action: manuallyClosed ? '모집 마감' : !started ? '신청 시작 전' : count >= capacity ? '대기 신청' : '신청하기'
+    count, capacity, available, openAt, hidden,
+    label: manuallyClosed ? '모집 마감' : !started ? '신청 시작 전' : (hidden ? activity.memberFull : count >= capacity) ? '대기 신청 가능' : '신청 가능',
+    action: manuallyClosed ? '모집 마감' : !started ? '신청 시작 전' : (hidden ? activity.memberFull : count >= capacity) ? '대기 신청' : '신청하기'
   };
 };
 
@@ -953,6 +955,7 @@ const activityCardHtml = (activity) => {
   const notOpenYet = availability.openAt && Date.now() < availability.openAt.getTime();
   const seats = notOpenYet
     ? `${escapeHtml(formatDateTime(availability.openAt))} 신청 시작`
+    : availability.hidden ? `신청 인원 비공개 · ${availability.available ? escapeHtml(availability.label) : '마감'}`
     : left > 0 ? `모집 ${availability.capacity}명 · 잔여 <b>${left}</b>자리` : availability.available ? `모집 ${availability.capacity}명 · 대기 신청 가능` : `모집 ${availability.capacity}명 · 마감`;
   let action;
   if (mine) {
@@ -968,17 +971,17 @@ const activityCardHtml = (activity) => {
   // 폰 전용: 왼쪽 날짜 칸 + 한 줄 요약
   const [, mm, dd] = String(activity.activityDate || '').split('-').map(Number);
   const wd = shortDate(activity.activityDate).match(/\((.)\)/)?.[1] || '';
-  const subSeats = notOpenYet ? `${formatDateTime(availability.openAt)} 오픈` : left > 0 ? `${left}자리 남음` : availability.available ? '대기 신청 가능' : '마감';
+  const subSeats = notOpenYet ? `${formatDateTime(availability.openAt)} 오픈` : availability.hidden ? (availability.available ? availability.label : '마감') : left > 0 ? `${left}자리 남음` : availability.available ? '대기 신청 가능' : '마감';
   const sub = [subSeats, `${wd} ${String(activity.startTime || '').slice(0, 5)}`.trim(), activity.place || '장소 추후 공지'].filter(Boolean).join(' · '); // 남은 자리를 먼저(길면 뒤가 잘린다)
   const dleft = daysUntil(activity.activityDate);
   const badges = [
     dleft >= 0 && dleft <= 7 ? `<span class="act-dday${dleft <= 1 ? ' soon' : ''}">${dleft === 0 ? '오늘' : dleft === 1 ? '내일' : `D-${dleft}`}</span>` : '',
-    !mine && !notOpenYet && left > 0 && left <= 3 ? '<span class="act-hot">마감 임박</span>' : ''
+    !mine && !notOpenYet && !availability.hidden && left > 0 && left <= 3 ? '<span class="act-hot">마감 임박</span>' : ''
   ].join('');
   return `<li class="act-card">
     <div class="act-date m-only" aria-hidden="true"><small>${mm || ''}월</small><b>${String(dd || '').padStart(2, '0')}</b></div>
     <div class="act-info">
-      <div class="act-top"><span class="act-type ${type === '버킷' ? 'bucket' : ''}">${escapeHtml(type)}활동</span>${badges}<span class="act-links"><button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button></span></div>
+      <div class="act-top"><span class="act-type ${type === '버킷' ? 'bucket' : ''}">${escapeHtml(type)}활동</span>${badges}<span class="act-links">${activity.hideCount ? '' : `<button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button>`}</span></div>
       <h3>${escapeHtml(activity.name)}</h3>
       <p class="act-meta">${ICON_CAL}<span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))}</span></p>
       <p class="act-meta">${ICON_PIN}<span>${escapeHtml(activity.place || '장소 추후 공지')}</span></p>
@@ -1049,6 +1052,11 @@ const openRoster = async (activityId) => {
     const confirmed = data.confirmed || [];
     const waitlisted = data.waitlisted || [];
 
+    if (data.hidden) {
+      elements.rosterContent.innerHTML = `<p class="roster-hidden">${data.hidden === 'NAMES' ? `이 활동은 신청자 이름을 공개하지 않아요.<br><b>확정 ${data.confirmedCount || 0}명</b>${applicantRole === 'MEMBER' ? ` · 대기 ${data.waitlistCount || 0}명` : ''}` : '이 활동은 신청 현황을 공개하지 않아요.'}</p>`;
+      elements.rosterMessage.classList.add('hidden');
+      return;
+    }
     elements.rosterContent.innerHTML =
       renderRosterGroup('확정', confirmed, '아직 확정된 신청자가 없습니다.')
       + (applicantRole === 'MEMBER'
@@ -1628,7 +1636,7 @@ const renderAdminActivities = () => {
     const count = (label, n, cap, status) => `<span class="aa-count"><em>${label}</em><b>${n || 0}<small>/${cap}</small></b><i>${escapeHtml(recruitmentLabel(status))}</i></span>`;
     return `<article class="admin-activity-card ${cancelled ? 'cancelled' : ''}">
     <div class="admin-activity-main">
-      <div class="admin-activity-badges"><span class="type-badge ${activity.type === 'BUCKET' ? 'bucket' : ''}">${escapeHtml(typeLabel(activity.type))}</span><span class="manage-pill ${activity.publicStatus === 'PUBLIC' ? 'public' : 'private'}">${activity.publicStatus === 'PUBLIC' ? '공개' : '비공개'}</span>${cancelled ? '<span class="manage-pill cancelled">활동 취소</span>' : ''}</div>
+      <div class="admin-activity-badges"><span class="type-badge ${activity.type === 'BUCKET' ? 'bucket' : ''}">${escapeHtml(typeLabel(activity.type))}</span><span class="manage-pill ${activity.publicStatus === 'PUBLIC' ? 'public' : 'private'}">${activity.publicStatus === 'PUBLIC' ? '공개' : '비공개'}</span>${cancelled ? '<span class="manage-pill cancelled">활동 취소</span>' : ''}${activity.hideNames ? '<span class="manage-pill blind">이름 비공개</span>' : ''}${activity.hideCount ? '<span class="manage-pill blind">인원 비공개</span>' : ''}</div>
       <h3>${escapeHtml(activity.name)}</h3>
       <p>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(activity.startTime)} · ${escapeHtml(activity.place)}</p>
     </div>
@@ -1716,6 +1724,8 @@ const openActivityForm = (activity = null) => {
   elements.activityPublicStatus.value = activity?.publicStatus || 'PUBLIC';
   elements.activityMemberRecruitmentStatus.value = activity?.memberRecruitmentStatus || 'OPEN';
   elements.activityReporterRecruitmentStatus.value = activity?.reporterRecruitmentStatus || 'OPEN';
+  $('activityHideNames').checked = activity?.hideNames === true;
+  $('activityHideCount').checked = activity?.hideCount === true;
   elements.activityDialog.showModal(); elements.activityName.focus();
 };
 
@@ -1731,7 +1741,9 @@ const submitActivity = async (event) => {
     memberOpenAt: toKoreanIso($('activityMemberOpenDate').value ? `${$('activityMemberOpenDate').value}T${$('activityMemberOpenTime').value}` : ''), publicStatus: elements.activityPublicStatus.value,
     memberRecruitmentStatus: elements.activityMemberRecruitmentStatus.value,
     reporterRecruitmentStatus: elements.activityReporterRecruitmentStatus.value,
-    fee: elements.activityFee.value.trim() === '' ? 0 : Number(elements.activityFee.value)
+    fee: elements.activityFee.value.trim() === '' ? 0 : Number(elements.activityFee.value),
+    hideNames: $('activityHideNames').checked,
+    hideCount: $('activityHideCount').checked
   };
   try {
     const editing = Boolean(state.editingActivityId);
