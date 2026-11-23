@@ -1,0 +1,60 @@
+/* 신청 시작 전 알림 붙임 기능 모양 — 색은 사이트 CSS 변수(--green-*, --line, --ink-muted, --red)를 그대로 쓴다 */
+/* 알림 받기 */
+.addon-push-button.is-on { color: var(--green-950); background: var(--green-100); border-color: var(--green-200); }
+.addon-note { margin: -6px 0 14px; padding: 10px 14px; border-radius: 10px; background: var(--green-100); color: var(--green-950); font-size: 14px; font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; }
+.addon-note[hidden] { display: none; }
+
+/* 임원진 › 알림 설정 */
+.addon-admin-form { display: grid; gap: 18px; }
+.addon-card { margin: 0; min-width: 0; padding: 20px; display: grid; gap: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.addon-card legend { padding: 0 6px; font-weight: 800; font-size: 17px; color: var(--green-950); }
+.addon-help, .addon-status-line { margin: 0; color: var(--ink-muted); font-size: 14px; word-break: keep-all; overflow-wrap: anywhere; }
+.addon-admin label { display: grid; gap: 6px; min-width: 0; font-weight: 700; font-size: 14px; }
+.addon-admin label small { font-weight: 400; color: var(--ink-muted); word-break: keep-all; }
+.addon-admin input[type="text"], .addon-admin input[type="number"], .addon-admin input[type="date"] { width: 100%; min-width: 0; box-sizing: border-box; }
+.addon-admin .addon-check { display: flex; align-items: center; gap: 8px; }
+.addon-admin .addon-check input { width: 18px; height: 18px; margin: 0; flex: none; }
+.addon-rules { display: grid; gap: 12px; }
+.addon-rule { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--cream); }
+.addon-rule .addon-check, .addon-rule .text-button { grid-column: 1 / -1; justify-self: start; }
+.addon-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.addon-admin-message:empty { display: none; }
+.addon-subhead { margin: 28px 0 10px; font-size: 17px; }
+.addon-log { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.addon-log li { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--surface); }
+.addon-log span { color: var(--ink-muted); font-size: 13px; }
+.admin-menu button[data-addon-tab].active { color: #fff; background: var(--green-900); }
+
+@media (max-width: 800px) {
+  .addon-rule { grid-template-columns: minmax(0, 1fr); }
+  .addon-card { padding: 16px; }
+  .addon-actions > button { flex: 1 1 140px; }
+}
+
+/* 알림 진단(#push-debug) */
+.addon-diagnostics { margin: 0 0 14px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface); font-size: 13px; display: grid; gap: 8px; }
+.addon-diagnostics pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.6; }
+
+.addon-open-chrome { display: inline-flex; align-items: center; justify-content: center; margin: -6px 0 14px; text-decoration: none; border: 1px solid var(--line); border-radius: 10px; font-weight: 800; }
+.addon-open-chrome[hidden] { display: none; }
+
+/* 삼성 인터넷 → 크롬 안내 창 */
+dialog.addon-dialog { padding: 0; border: 0; background: transparent; max-width: calc(100vw - 16px); max-height: none; overflow: visible; }
+dialog.addon-dialog > div { box-sizing: border-box; width: min(92vw, 450px); display: grid; gap: 12px; }
+dialog.addon-dialog h2 { margin: 0; word-break: keep-all; }
+.addon-handoff-text, .addon-handoff-status { margin: 0; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.addon-handoff-status { color: var(--ink-muted); font-size: 14px; }
+.addon-handoff-go { display: flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box; }
+.addon-handoff-stay { justify-self: center; }
+.addon-handoff-stay::before { content: none; }
+
+.addon-push-off { display: block; margin: -8px 0 14px auto; }
+.addon-push-off::before { content: none; }
+.addon-push-off[hidden] { display: none; }
+
+.addon-push-button.is-warn { color: var(--red); border-color: var(--red); background: var(--surface); }
+
+/* 확인용 알림이 보였는지 묻는 버튼 */
+.addon-ask { display: flex; gap: 8px; margin: -6px 0 14px; }
+.addon-ask[hidden] { display: none; }
+.addon-ask-button { flex: 1 1 0; min-height: 44px; }

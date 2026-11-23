@@ -36,3 +36,21 @@ warm_containers = "EAGER"
 
 [default.local_start_lambda.parameters]
 warm_containers = "EAGER"
+
+# CI (GitHub Actions) deploy settings: same test stack, no local profile.
+[ci.global.parameters]
+stack_name = "volunteer-club-api-test"
+region = "ap-northeast-2"
+
+[ci.build.parameters]
+cached = true
+parallel = true
+
+[ci.deploy.parameters]
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = false
+stack_name = "volunteer-club-api-test"
+s3_prefix = "volunteer-club-api-test"
+region = "ap-northeast-2"
+parameter_overrides = "EnvName=\"test\" ActivitiesTableName=\"hihigh-test-activities\" ApplicationsTableName=\"hihigh-test-applications\""
+image_repositories = []

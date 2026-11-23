@@ -60,6 +60,7 @@ export const createHandler = (
         publicStatus: activity.publicStatus,
         memberRecruitmentStatus: activity.memberRecruitmentStatus || 'OPEN',
         reporterRecruitmentStatus: activity.reporterRecruitmentStatus || 'OPEN',
+        fee: activity.fee || 0,
         confirmedCount: activity.confirmedCount || 0,
         reporterCount: activity.reporterCount || 0
       }));

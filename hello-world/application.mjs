@@ -12,6 +12,7 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import { applicantKeyFor, legacyApplicantKey } from './applicant-key.mjs';
 import { memberFromEvent } from './member-context.mjs';
+import { require1365ForVolunteer } from './member-1365.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -76,7 +77,8 @@ const parseRequest = (event) => {
       name,
       normalizedName: name.toLocaleLowerCase('ko-KR'),
       password,
-      memberId: member?.id
+      memberId: member?.id,
+      id1365: typeof body.id1365 === 'string' ? body.id1365 : undefined
     }
   };
 };
@@ -204,7 +206,9 @@ export const createApplicationHandler = (
   applicationsTable = process.env.APPLICATIONS_TABLE,
   now = () => new Date(),
   uuid = randomUUID,
-  saltFactory = () => randomBytes(16).toString('hex')
+  saltFactory = () => randomBytes(16).toString('hex'),
+  membersTable = process.env.MEMBERS_TABLE,
+  activitiesTableForType = process.env.ACTIVITIES_TABLE
 ) => async (event) => {
   if (!activitiesTable || !applicationsTable) {
     console.error('Required table environment variable is missing');
@@ -222,8 +226,17 @@ export const createApplicationHandler = (
     name,
     normalizedName,
     password,
-    memberId
+    memberId,
+    id1365
   } = parsed.value;
+  // 첫 봉사 신청이면 1365 아이디가 있어야 한다(부원 명단에 저장, 다음부터는 묻지 않음)
+  try {
+    const blocked = await require1365ForVolunteer({ client: documentClient, membersTable, activitiesTable: activitiesTableForType || activitiesTable, memberId, activityId, given: id1365 });
+    if (blocked) return jsonResponse(blocked.status, blocked.body);
+  } catch (error) {
+    console.error('1365 check failed', { name: error.name, message: error.message });
+    return jsonResponse(500, { message: '신청 처리 중 오류가 발생했습니다.' });
+  }
   const salt = saltFactory();
   const applicationId = uuid();
   const requestedAt = now();

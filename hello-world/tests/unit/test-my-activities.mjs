@@ -56,3 +56,51 @@ test('보정 기록: 공통 비번 로그인(adminName)으로도 저장되고 �
   assert.ok(res.statusCode < 300, res.body);
   assert.ok(JSON.stringify(sent).includes('김성현'));
 });
+
+test('열매 고르기: 8회 미만이면 거절, 8회 이상이면 본인 것만 저장, 목록에 없는 열매는 400', async () => {
+  const fake = (n) => {
+    const sent = [];
+    const acts = Array.from({ length: n }, (_, i) => ({ activityId: `ACT-${i}`, name: 'a', type: 'VOLUNTEER', activityDate: '2026-11-01', startTime: '10:00' }));
+    const client = { send: async (cmd) => {
+      sent.push(cmd);
+      const kind = cmd.constructor.name;
+      if (kind === 'QueryCommand') return { Items: acts.map((a) => ({ activityId: a.activityId, status: 'CONFIRMED' })) };
+      if (kind === 'BatchGetCommand') return { Responses: { acts } };
+      if (kind === 'GetCommand') return { Item: { fruit: 'peach' } };
+      return {};
+    } };
+    return { sent, h: createHandler(client, 'acts', 'apps', () => NOW, 'members') };
+  };
+  const ev = (fruit) => ({ httpMethod: 'POST', resource: '/me/fruit', body: JSON.stringify({ fruit }), requestContext: { authorizer: { memberId: MEMBER, memberName: '테스트1' } } });
+  assert.equal((await fake(7).h(ev('apple'))).statusCode, 403);
+  assert.equal((await fake(9).h(ev('banana'))).statusCode, 400);
+  const ok = fake(8);
+  assert.equal((await ok.h(ev('cherry'))).statusCode, 200);
+  const update = ok.sent.find((c) => c.constructor.name === 'UpdateCommand').input;
+  assert.deepEqual([update.Key.memberId, update.ExpressionAttributeValues[':f']], [MEMBER, 'cherry']);
+  const got = JSON.parse((await ok.h({ requestContext: { authorizer: { memberId: MEMBER, memberName: '테스트1' } } })).body);
+  assert.equal(got.fruit, 'peach');
+});
+
+test('대기 순번: 신청 시각 순, 같은 시각이면 applicantKey 순', async () => {
+  const { waitlistPosition } = await import('../../my-activities.mjs');
+  const mine = { applicantKey: 'k3', createdAt: '2026-11-10T01:00:00Z' };
+  const list = [{ applicantKey: 'k1', createdAt: '2026-11-10T00:00:00Z' }, mine, { applicantKey: 'k2', createdAt: '2026-11-10T01:00:00Z' }, { applicantKey: 'k9', createdAt: '2026-11-11T00:00:00Z' }];
+  assert.equal(waitlistPosition(mine, list), 3);
+  assert.equal(waitlistPosition(list[0], list), 1);
+});
+
+test('핸들러: 대기 중인 활동에 waitlistNo, 순번 조회가 실패해도 목록은 보임', async () => {
+  const act = { activityId: 'ACT-9', name: '연말 파티', type: 'BUCKET', activityDate: '2026-12-13', startTime: '18:00' };
+  const mine = { activityId: 'ACT-9', status: 'WAITLISTED', applicantRole: 'MEMBER', applicantKey: 'me', createdAt: '2026-11-17T00:00:00Z' };
+  const make = (fail) => ({ send: async (cmd) => {
+    if (cmd.constructor.name === 'QueryCommand' && cmd.input.IndexName) return { Items: [mine] };
+    if (cmd.constructor.name === 'QueryCommand') { if (fail) throw Object.assign(new Error('x'), { name: 'AccessDenied' }); return { Items: [{ applicantKey: 'a', createdAt: '2026-11-16T00:00:00Z' }, mine] }; }
+    return { Responses: { acts: [act] } };
+  } });
+  const ok = JSON.parse((await createHandler(make(false), 'acts', 'apps', () => NOW)({ requestContext: { authorizer: { memberId: MEMBER } } })).body);
+  assert.equal(ok.items[0].waitlistNo, 2);
+  const res = await createHandler(make(true), 'acts', 'apps', () => NOW)({ requestContext: { authorizer: { memberId: MEMBER } } });
+  assert.equal(res.statusCode, 200);
+  assert.equal(JSON.parse(res.body).items[0].waitlistNo, undefined);
+});

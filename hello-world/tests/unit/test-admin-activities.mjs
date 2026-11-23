@@ -61,6 +61,23 @@ describe('admin activities API', () => {
     assert.equal(body.activities[0].publicStatus, 'PRIVATE');
   });
 
+  it('stores the activity fee (회비) and rejects a bad one', async () => {
+    let command;
+    const client = { send: async (value) => { command = value; return {}; } };
+    const created = await handlerWith(client)(event('POST', { ...validActivity, type: 'BUCKET', fee: '30,000' }));
+    assert.equal(created.statusCode, 201);
+    assert.equal(command.input.Item.fee, 30000);
+    assert.equal(JSON.parse(created.body).activity.fee, 30000);
+
+    const noFee = await handlerWith(client)(event('POST', validActivity));
+    assert.equal(noFee.statusCode, 201);
+    assert.equal(command.input.Item.fee, 0);
+
+    const bad = await handlerWith(client)(event('POST', { ...validActivity, fee: -5 }));
+    assert.equal(bad.statusCode, 400);
+    assert.match(JSON.parse(bad.body).message, /회비/);
+  });
+
   it('creates an activity with empty counters and audit metadata', async () => {
     let command;
     const client = { send: async (value) => { command = value; return {}; } };

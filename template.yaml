@@ -35,7 +35,7 @@ Globals:
             Headers:
               - Authorization
             ReauthorizeEvery: 0
-        # Members: name + birth date roster + 4-digit PIN. Checked on every request.
+        # Members: roster of name + phone, login by phone only. Checked on every request.
         MemberAuthorizer:
           FunctionArn: !GetAtt MemberAuthorizerFunction.Arn
           FunctionPayloadType: REQUEST
@@ -124,6 +124,148 @@ Resources:
             Method: delete
             Auth:
               Authorizer: ClubAdminAuthorizer
+  # ---------- 신청 시작 전 푸시 알림 (hello-world/addon-api.mjs) ----------
+  # 설정 · 푸시 키 · 알림을 켠 기기 · 보낸 기록. 보낸 기록만 expiresAt 을 가져 30일 뒤 자동 삭제된다.
+  AddonTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  AddonFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: addon-api.lambdaHandler
+      Description: Push notification subscriptions and reminder settings
+      Timeout: 15
+      MemorySize: 256
+      Environment:
+        Variables:
+          ADDON_TABLE: !Ref AddonTable
+          SITE_URL: !Sub 'https://${WebDistribution.DomainName}'
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Query]
+              Resource: !GetAtt AddonTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:Scan]
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+      Events:
+        AddonConfig:
+          Type: Api
+          Properties:
+            Path: /addon/config
+            Method: get
+        PushRecent:
+          Type: Api
+          Properties:
+            Path: /push/recent
+            Method: get
+        PushSubscribe:
+          Type: Api
+          Properties:
+            Path: /push/subscriptions
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        PushUnsubscribe:
+          Type: Api
+          Properties:
+            Path: /push/subscriptions
+            Method: delete
+        AdminAddonConfig:
+          Type: Api
+          Properties:
+            Path: /admin/addon/config
+            Method: put
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminPushStatus:
+          Type: Api
+          Properties:
+            Path: /admin/push/status
+            Method: get
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminPushTest:
+          Type: Api
+          Properties:
+            Path: /admin/push/test
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        PaymentAccount:
+          Type: Api
+          Properties:
+            Path: /payment/account
+            Method: get
+            Auth:
+              Authorizer: MemberAuthorizer
+        AdminPaymentAccountGet:
+          Type: Api
+          Properties:
+            Path: /admin/payment/account
+            Method: get
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminPaymentAccountPut:
+          Type: Api
+          Properties:
+            Path: /admin/payment/account
+            Method: put
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  # 1분마다 "지금 보낼 신청 알림"이 있는지 확인한다. 보낸 기록을 조건부로 써서 같은 알림이 두 번 가지 않는다.
+  PushTickFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: addon-api.tickHandler
+      Description: Sends "sign-up opens soon" push notifications (runs every minute)
+      Timeout: 50
+      MemorySize: 256
+      Environment:
+        Variables:
+          ADDON_TABLE: !Ref AddonTable
+          SITE_URL: !Sub 'https://${WebDistribution.DomainName}'
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Query]
+              Resource: !GetAtt AddonTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:Scan]
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+      Events:
+        EveryMinute:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 minute)
+            Description: HI-HIGH sign-up reminder check
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
   WebBucket:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
@@ -328,7 +470,7 @@ Resources:
         Project: VolunteerClub
         Environment: !Ref EnvName
 
-  # Member roster. Key = HMAC(server secret, name|birth date); the raw birth date is never stored.
+  # Member roster. Key = HMAC(server secret, phone number); the raw phone number is never stored (only last 4 digits).
   MembersTable:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Delete
@@ -347,24 +489,89 @@ Resources:
         - Key: Environment
           Value: !Ref EnvName
 
+  # 이스터에그 미니게임 기간별 최고 점수(board = 게임#기간, memberId)
+  GameScoresTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: board
+          AttributeType: S
+        - AttributeName: memberId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: board
+          KeyType: HASH
+        - AttributeName: memberId
+          KeyType: RANGE
+      Tags:
+        - Key: Project
+          Value: VolunteerClub
+        - Key: Environment
+          Value: !Ref EnvName
+
+  GamesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: games.lambdaHandler
+      Description: Easter-egg mini games — rotation, ranking, score checks
+      Environment:
+        Variables:
+          GAME_SCORES_TABLE: !Ref GameScoresTable
+          ENV_NAME: !Ref EnvName
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:Query]
+              Resource: !GetAtt GameScoresTable.Arn
+      Events:
+        GameCurrent:
+          Type: Api
+          Properties:
+            Path: /games/current
+            Method: get
+            Auth:
+              Authorizer: MemberAuthorizer
+        GameStart:
+          Type: Api
+          Properties:
+            Path: /games/start
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        GameScore:
+          Type: Api
+          Properties:
+            Path: /games/score
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+
   MemberAuthFunction:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: hello-world/
       Handler: member-auth.lambdaHandler
-      Description: Member login (roster + PIN) and admin roster management
+      Description: Member login (roster name + phone, login by phone) and admin roster management
       Timeout: 15
       Environment:
         Variables:
           MEMBERS_TABLE: !Ref MembersTable
           ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
+          ADDON_TABLE: !Ref AddonTable
       Policies:
         - Statement:
+            - Effect: Allow
+              Action: [dynamodb:Query, dynamodb:DeleteItem]
+              Resource: !GetAtt AddonTable.Arn
             - Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Scan]
               Resource: !GetAtt MembersTable.Arn
             - Effect: Allow
-              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
               Resource: !GetAtt AdminSettingsTable.Arn
       Events:
         MemberLogin:
@@ -393,10 +600,31 @@ Resources:
             Method: delete
             Auth:
               Authorizer: ClubAdminAuthorizer
-        ResetMemberPin:
+        ForceMemberLogout:
           Type: Api
           Properties:
-            Path: /admin/members/{memberId}/pin-reset
+            Path: /admin/members/{memberId}/logout
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        SetMember1365:
+          Type: Api
+          Properties:
+            Path: /admin/members/{memberId}/id1365
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        SyncMembers:
+          Type: Api
+          Properties:
+            Path: /admin/members/sync
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        GiftBirdBox:
+          Type: Api
+          Properties:
+            Path: /admin/members/bird-gift
             Method: post
             Auth:
               Authorizer: ClubAdminAuthorizer
@@ -491,15 +719,21 @@ Resources:
     Properties:
       CodeUri: hello-world/
       Handler: my-activities.lambdaHandler
-      Description: Logged-in member's own activity history
+      Description: Logged-in member's own activity history, chosen fruit and bird (egg, boxes, outfit)
       Environment:
         Variables:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
+          MEMBERS_TABLE: !Ref MembersTable
       Policies:
         - Statement:
             - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !GetAtt MembersTable.Arn
+            - Effect: Allow
               Action: [dynamodb:Query]
-              Resource: !Sub '${ApplicationsTable.Arn}/index/MemberIndex'
+              Resource:
+                - !Sub '${ApplicationsTable.Arn}/index/MemberIndex'
+                - !GetAtt ApplicationsTable.Arn
             - Effect: Allow
               Action: [dynamodb:BatchGetItem]
               Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
@@ -508,6 +742,81 @@ Resources:
           Type: Api
           Properties:
             Path: /me/activities
+            Method: get
+            Auth:
+              Authorizer: MemberAuthorizer
+        MyFruit:
+          Type: Api
+          Properties:
+            Path: /me/fruit
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        MyId1365:
+          Type: Api
+          Properties:
+            Path: /me/id1365
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        BirdEgg:
+          Type: Api
+          Properties:
+            Path: /me/bird/egg
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        BirdOpen:
+          Type: Api
+          Properties:
+            Path: /me/bird/open
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        BirdEquip:
+          Type: Api
+          Properties:
+            Path: /me/bird/equip
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        BirdExchange:
+          Type: Api
+          Properties:
+            Path: /me/bird/exchange
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
+  # Members' forest: participation ranking (names + counts only), cached 1 min per Lambda
+  ForestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: forest.lambdaHandler
+      Description: Member forest ranking (names and participation counts only)
+      Timeout: 15
+      MemorySize: 256
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+          MEMBERS_TABLE: !Ref MembersTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:Scan]
+              Resource:
+                - !GetAtt ApplicationsTable.Arn
+                - !GetAtt MembersTable.Arn
+                - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+      Events:
+        Forest:
+          Type: Api
+          Properties:
+            Path: /forest
             Method: get
             Auth:
               Authorizer: MemberAuthorizer
@@ -537,7 +846,7 @@ Resources:
                 - !GetAtt ApplicationsTable.Arn
                 - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
             - Effect: Allow
-              Action: [dynamodb:GetItem]
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
               Resource: !GetAtt MembersTable.Arn
             - Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:PutItem]
@@ -607,17 +916,24 @@ Resources:
       Environment:
         Variables:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
+          MEMBERS_TABLE: !Ref MembersTable
       Policies:
         - Statement:
             - Effect: Allow
               Action:
                 - dynamodb:UpdateItem
+                - dynamodb:GetItem
               Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
             - Effect: Allow
               Action:
                 - dynamodb:GetItem
                 - dynamodb:PutItem
               Resource: !GetAtt ApplicationsTable.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt MembersTable.Arn
       Events:
         CreateApplication:
           Type: Api
@@ -802,6 +1118,36 @@ Resources:
         Project: VolunteerClub
         Environment: !Ref EnvName
 
+  # 기수 리셋: 지난 활동 · 그 신청 기록 · 수동 보정을 지운다(엑셀 백업 + 확인 문구가 있어야 실행)
+  AdminSeasonResetFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: admin-season-reset.lambdaHandler
+      Description: Deletes past activities, their applications and manual adjustments for a new club generation
+      Timeout: 120
+      MemorySize: 256
+      Environment:
+        Variables:
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+          ADJUSTMENTS_TABLE: !Ref ActivityAdjustmentsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:Scan, dynamodb:BatchWriteItem, dynamodb:DeleteItem]
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+                - !GetAtt ApplicationsTable.Arn
+                - !GetAtt ActivityAdjustmentsTable.Arn
+      Events:
+        AdminSeasonReset:
+          Type: Api
+          Properties:
+            Path: /admin/season/reset
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+
   GetAdminMonthlyStatsFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -972,7 +1318,7 @@ Outputs:
     Description: TEST ONLY - invoked by seed-demo.ps1
     Value: !Ref DemoSeedFunction
   MembersTableName:
-    Description: Member roster table (no raw birth dates stored)
+    Description: Member roster table (no raw phone numbers stored)
     Value: !Ref MembersTable
   AdminAuditTableName:
     Description: Table with the admin change log

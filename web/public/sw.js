@@ -10,3 +10,6 @@ self.addEventListener('fetch', (event) => {
     { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }
   )));
 });
+
+// 푸시 알림 받기(신청 시작 전 알림). 내용 없는 푸시를 받아 /push/recent 에서 문구를 읽어 띄운다.
+importScripts('/addon/sw-push.js');
