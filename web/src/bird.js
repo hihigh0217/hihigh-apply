@@ -48,7 +48,7 @@ export const speciesName = (bird) => (bird?.species ? SPECIES[bird.species].name
 export const birdArt = (bird, { stage = bird?.stage, equip = bird?.equip, preview = null, label = '' } = {}) => {
   if (!bird) return `<span class="bird bird-none" role="img" aria-label="아직 고른 알이 없어요"><span>?</span></span>`;
   const aria = label || (bird.species && stage >= 2 ? `${birdName(bird, stage)}(${speciesName(bird)})` : '금이 간 수수께끼 알');
-  if (!bird.species || stage < 2) return `<span class="bird" role="img" aria-label="${aria}">${img(`crack-${bird.egg}`)}</span>`;
+  if (!bird.species || stage < 2) return `<span class="bird is-egg" role="img" aria-label="${aria}">${img(`crack-${bird.egg}`)}</span>`;
   const wear = { ...(equip || {}), ...(preview ? { [ITEM[preview].slot]: preview } : {}) };
   const layers = [
     wear.bg ? img(`bg-${wear.bg}`, 'bird-bg') : '',

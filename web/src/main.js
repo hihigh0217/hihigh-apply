@@ -227,22 +227,26 @@ const setView = (view, { push = true } = {}) => {
 };
 window.addEventListener('popstate', () => { if (!elements.memberView.classList.contains('hidden')) setView(location.hash.slice(1) || 'home', { push: false }); });
 
+// 내 새 요약 카드(홈 · 폰 홈 · 나의 활동 공통): 둥근 무대 위 새 + 이름 · 단계 · 4단계 진행 줄 · 남은 횟수 · 상자
 const treeSummaryHtml = (count, { big = false, grow = false } = {}) => {
   const t = birdStageOf(count, dash.bird?.stage);
   const b = dash.bird ? { ...dash.bird, stage: t.stage } : null;
-  const pct = Math.max(4, Math.round(t.progress * 100));
   if (!b) {
-    return `<div class="ts ${big ? 'ts-big' : ''}"><div class="ts-art" data-bird-slot>${birdArt(null)}</div><div class="ts-text"><p class="ts-name"><b>알을 골라 주세요</b></p><p class="ts-next">나와 함께 자랄 알이 기다리고 있어요</p>${big ? '<button class="cta-button bird-cta" type="button" data-egg-open>알 고르기</button>' : ''}</div></div>`;
+    return `<div class="bs ${big ? 'bs-big' : ''} bs-empty"><div class="bs-stage" data-bird-slot>${birdArt(null)}</div><div class="bs-text"><p class="bs-eyebrow">MY BIRD</p><p class="bs-name"><b>알을 골라 주세요</b></p><p class="bs-next">나와 함께 자랄 알이 기다리고 있어요</p>${big ? '<button class="cta-button bird-cta" type="button" data-egg-open>알 고르기</button>' : ''}</div></div>`;
   }
+  const f = Math.min(1, (t.index + t.progress) / (BIRD_STAGES.length - 1));
   const boxes = b.boxes || 0;
-  return `<div class="ts ${big ? 'ts-big' : ''}">
-    <div class="ts-art" data-bird-slot>${birdArt(b)}</div>
-    <div class="ts-text">
-      <p class="ts-name"><b>${escapeHtml(birdName(b))}</b><span>${escapeHtml(t.name)}</span></p>
-      ${big ? `<p class="ts-count">누적 참여 <b>${count}회</b></p>` : ''}
-      <div class="ts-bar${grow ? ' grow' : ''}" role="progressbar" aria-label="다음 단계까지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="--w:${pct}%;width:${pct}%"></i></div>
-      ${big ? `<div class="ts-steps" aria-hidden="true">${BIRD_STAGES.map((st) => `<span class="${st.stage <= t.stage ? 'on' : ''}">${escapeHtml(st.name)}</span>`).join('')}<span class="${t.stage === 4 ? 'on' : ''}">꾸미기</span></div>` : ''}
-      <p class="ts-next">${t.next ? `${big ? `${escapeHtml(t.next.name)}까지` : '다음 단계까지'} <b>${t.remain}회</b>` : '어른이 됐어요'}${boxes ? ` <span class="box-badge">깃털 상자 ${boxes}개</span>` : ''}</p>
+  const kind = b.species && t.stage >= 2 ? speciesName(b) : '수수께끼 알';
+  return `<div class="bs ${big ? 'bs-big' : ''}">
+    <div class="bs-stage" data-bird-slot>${birdArt(b)}</div>
+    <div class="bs-text">
+      <p class="bs-eyebrow">${kind === birdName(b) ? 'MY BIRD' : escapeHtml(kind)} · 활동 ${count}회</p>
+      <p class="bs-name"><b>${escapeHtml(birdName(b))}</b><span class="bs-pill">${escapeHtml(t.name)}</span></p>
+      <ol class="bs-steps${grow ? ' grow' : ''}" style="--f:${f.toFixed(3)}" aria-label="성장 단계 ${t.index + 1}/${BIRD_STAGES.length}"><span class="bs-fill" aria-hidden="true"></span>${BIRD_STAGES.map((st) => `<li class="${st.stage <= t.stage ? 'done' : ''}${st.stage === t.stage ? ' cur' : ''}">${escapeHtml(st.name)}</li>`).join('')}</ol>
+      <div class="bs-foot">
+        <p class="bs-next">${t.next ? `${escapeHtml(t.next.name)}까지 <b>${t.remain}회</b> 남았어요` : '다 자랐어요! 이제 마음껏 꾸며 봐요'}</p>
+        ${boxes ? `<span class="bs-box"><img src="/bird/box.png" alt="" draggable="false"><span>깃털 상자 <b>${boxes}</b>개</span></span>` : ''}
+      </div>
     </div>
   </div>`;
 };
@@ -2137,7 +2141,7 @@ const openSecretGames = async () => {
   } catch { showToast('게임을 불러오지 못했어요. 잠시 후 다시 해 주세요.'); }
 };
 $('dashTree').addEventListener('click', (event) => {
-  if (!event.target.closest('.ts-art')) return;
+  if (!event.target.closest('.bs-stage')) return;
   const now = Date.now();
   if (now - lastArtTap < 450) { lastArtTap = 0; openSecretGames(); } else lastArtTap = now;
 });
