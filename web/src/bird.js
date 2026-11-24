@@ -19,7 +19,6 @@ export const ITEMS = [
   ['sky', 'bg', 0, '구름 하늘'], ['flower', 'bg', 0, '꽃밭'], ['rainbow', 'bg', 2, '무지개']
 ].map(([id, slot, tier, name]) => ({ id, slot, tier, name }));
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
-export const SHARD_COST = 5;
 
 // 참여 횟수 → 단계(서버 STAGE_MIN 과 같게): 빼꼼(금 간 알) → 아기(부화) → 청소년 → 어른
 export const BIRD_STAGES = [

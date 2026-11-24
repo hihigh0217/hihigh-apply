@@ -1,10 +1,10 @@
 // 부원: 내 활동 내역  GET /me/activities · 열매 고르기  POST /me/fruit(예전 나무, 남겨 둠)
-// 내 새: POST /me/bird/egg { egg } · /me/bird/open · /me/bird/equip { equip } · /me/bird/exchange { itemId }  (MemberAuthorizer 통과한 본인 것만)
+// 내 새: POST /me/bird/egg { egg } · /me/bird/open · /me/bird/equip { equip }  (MemberAuthorizer 통과한 본인 것만)
 // 신청 기록의 memberId(부원 로그인 이후 신청분)로 찾는다. 이름으로 찾지 않아서 동명이인이 섞이지 않는다.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { BatchGetCommand, DynamoDBDocumentClient, GetCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { normalize1365, save1365, ID1365_MAX } from './member-1365.mjs';
-import { BirdError, exchange, newBird, openBox, publicBird, setEquip, syncBird } from './bird.mjs';
+import { BirdError, newBird, openBox, publicBird, setEquip, syncBird } from './bird.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -128,7 +128,6 @@ const handleBird = async (client, membersTable, memberId, action, body, particip
     let next; let extra = {};
     if (action === 'open') { const r = openBox(cur, participated, gifts, rng); next = r.bird; extra = { result: r.result }; }
     if (action === 'equip') next = setEquip(cur, participated, body.equip);
-    if (action === 'exchange') next = exchange(cur, body.itemId);
     try {
       await client.send(new UpdateCommand({
         TableName: membersTable, Key: key, UpdateExpression: 'SET bird = :b',
@@ -167,7 +166,7 @@ export const createHandler = (
       return jsonResponse(200, { id1365, message: '1365 아이디를 바꿨어요.' });
     }
     const path = String(event?.resource || event?.path || '');
-    const birdAction = event?.httpMethod === 'POST' ? (path.match(/\/me\/bird\/(egg|open|equip|exchange)$/) || [])[1] : null;
+    const birdAction = event?.httpMethod === 'POST' ? (path.match(/\/me\/bird\/(egg|open|equip)$/) || [])[1] : null;
     let birdBody = {};
     if (birdAction) { try { birdBody = JSON.parse(event.body || '{}') || {}; } catch { return jsonResponse(400, { message: '요청 형식이 올바르지 않아요.' }); } }
     const isFruit = event?.httpMethod === 'POST' && path.endsWith('/me/fruit');

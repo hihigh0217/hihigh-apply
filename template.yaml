@@ -780,13 +780,6 @@ Resources:
             Method: post
             Auth:
               Authorizer: MemberAuthorizer
-        BirdExchange:
-          Type: Api
-          Properties:
-            Path: /me/bird/exchange
-            Method: post
-            Auth:
-              Authorizer: MemberAuthorizer
       Tags:
         Project: VolunteerClub
         Environment: !Ref EnvName

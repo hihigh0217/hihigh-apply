@@ -1,6 +1,6 @@
 import { initGateScene } from './gate-scene.js';
 import { config } from './config.js';
-import { BIRD_STAGES, birdStageOf, birdArt, birdName, speciesName, eggArt, itemArt, boxArt, preloadBird, ITEMS, ITEM, SLOTS, TIERS, EGG_COUNT, SHARD_COST } from './bird.js';
+import { BIRD_STAGES, birdStageOf, birdArt, birdName, speciesName, eggArt, itemArt, boxArt, preloadBird, ITEMS, ITEM, SLOTS, TIERS, EGG_COUNT } from './bird.js';
 import './styles.css';
 import './addon/addon.css';
 import { createMedia, mediaIsOpen, reporterBacklog, mediaCountLabel } from './media.js';
@@ -521,12 +521,12 @@ const renderBoxReveal = () => {
   $('boxSheet').innerHTML = `<div class="reveal ${TIER_CLASS[result.tier]}">
     <span class="tier-badge ${TIER_CLASS[result.tier]}">${TIERS[result.tier]} · ${SLOTS.find(([k]) => k === item.slot)[1]}</span>
     <div class="big-bird pop-in">${art}</div>
-    <h2 id="boxTitle">${escapeHtml(item.name)}${result.duplicate ? '가 또 나왔어요' : '를 얻었어요!'}</h2>
-    <p class="bird-sub">${result.duplicate ? `이미 있는 아이템이라 깃털 조각 1개로 바꿨어요. (조각 ${bird.shards}/${SHARD_COST})` : hatched ? `${escapeHtml(birdName(bird))}에게 바로 입혀 봤어요.` : '알이 깨어나면 입힐 수 있어요.'}</p>
+    <h2 id="boxTitle">${escapeHtml(item.name)}를 얻었어요!</h2>
+    <p class="bird-sub">${hatched ? `${escapeHtml(birdName(bird))}에게 바로 입혀 봤어요.` : '알이 깨어나면 입힐 수 있어요.'}</p>
     ${bird.boxes ? `<p class="box-left">남은 깃털 상자 ${bird.boxes}개</p>` : ''}
     <div class="bird-btns">
       ${bird.boxes ? '<button class="cta-button ghost" type="button" data-box-next>다음 상자 열기</button>' : '<button class="cta-button ghost" type="button" data-bird-close>나중에</button>'}
-      ${hatched && !result.duplicate ? `<button class="cta-button" type="button" data-wear="${item.id}">바로 입기</button>` : `<button class="cta-button" type="button" data-bird-close>좋아요</button>`}
+      ${hatched ? `<button class="cta-button" type="button" data-wear="${item.id}">바로 입기</button>` : `<button class="cta-button" type="button" data-bird-close>좋아요</button>`}
     </div></div>`;
   renderTrees(dash.count); renderTree(dash.count);
   writeSeen({ ...readSeen(), boxes: bird.boxes });
@@ -548,51 +548,48 @@ $('boxDialog').addEventListener('click', async (e) => {
 });
 $('boxDialog').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-box-tap]')) { e.preventDefault(); tapBox(); } });
 
-// 4) 꾸미기: 왼쪽(폰은 위) 큰 새, 오른쪽 칸별 아이템. 누르면 바로 입혀 보고 [저장하기]
-const decoState = { slot: 'head', equip: {}, swap: false };
+// 4) 꾸미기: 왼쪽(폰은 위) 큰 새, 오른쪽 [옷장 · 배경]. 옷장 안은 머리 · 얼굴 · 몸. 가진 아이템만 보여 준다(전체 개수는 비밀)
+const WEAR_SLOTS = SLOTS.filter(([k]) => k !== 'bg');
+const decoState = { cat: 'wear', slot: 'head', equip: {} };
 const renderDeco = () => {
   const b = dash.bird;
   const hatched = b.stage >= 2;
   const owned = new Set(b.items || []);
-  const list = ITEMS.filter((i) => i.slot === decoState.slot);
-  const commonsLeft = ITEMS.filter((i) => i.tier === 0 && !owned.has(i.id));
+  const slot = decoState.cat === 'bg' ? 'bg' : decoState.slot;
+  const list = ITEMS.filter((i) => i.slot === slot && owned.has(i.id));
+  const tab = (key, label, attr, on) => `<button type="button" role="tab" class="${on ? 'on' : ''}" aria-selected="${on}" ${attr}="${key}">${label}</button>`;
+  const empty = slot === 'bg' ? '아직 배경이 없어요. 깃털 상자에서 나와요.' : `아직 ${SLOTS.find(([k]) => k === slot)[1]} 아이템이 없어요. 깃털 상자에서 나와요.`;
   $('decoSheet').innerHTML = `<button class="dialog-close" type="button" data-bird-close aria-label="닫기">×</button>
     <div class="deco-grid">
       <div class="deco-stage"><div class="big-bird">${hatched ? birdArt({ ...b, equip: decoState.equip }) : birdArt(b)}</div><b>${escapeHtml(birdName(b))}</b></div>
       <div class="deco-side">
         <h2 id="decoTitle">${escapeHtml(birdName(b))} 꾸미기</h2>
         ${hatched ? '' : '<p class="bird-sub">알이 깨어나면 입힐 수 있어요. 지금은 모은 아이템만 볼 수 있어요.</p>'}
-        <div class="deco-tabs" role="tablist">${SLOTS.map(([k, n]) => `<button type="button" role="tab" class="${decoState.slot === k ? 'on' : ''}" aria-selected="${decoState.slot === k}" data-deco-slot="${k}">${n}</button>`).join('')}</div>
-        <div class="deco-items">${list.map((i) => owned.has(i.id)
-    ? `<button type="button" class="deco-item ${decoState.equip[i.slot] === i.id ? 'on' : ''} ${TIER_CLASS[i.tier]}" data-deco-item="${i.id}" ${hatched ? '' : 'disabled'} aria-pressed="${decoState.equip[i.slot] === i.id}">${hatched ? birdArt({ ...b, equip: {} }, { preview: i.id }) : itemArt(i.id)}<span>${escapeHtml(i.name)}</span></button>`
-    : `<span class="deco-item locked"><span class="q">?</span><span>${TIERS[i.tier]}</span></span>`).join('')}</div>
-        <div class="deco-box"><span>깃털 상자 <b>${b.boxes}</b>개 · 조각 <b>${b.shards}</b>/${SHARD_COST}</span>${b.boxes ? '<button class="mini-button" type="button" data-deco-box>상자 열기</button>' : ''}${b.shards >= SHARD_COST && commonsLeft.length ? '<button class="mini-button" type="button" data-deco-swap>조각 교환</button>' : ''}</div>
-        ${decoState.swap ? `<div class="deco-swap"><p>조각 ${SHARD_COST}개로 받을 일반 아이템을 골라 주세요</p>${commonsLeft.map((i) => `<button type="button" class="mini-button" data-swap-item="${i.id}">${escapeHtml(i.name)}</button>`).join('')}</div>` : ''}
-        <p class="deco-note">일반 70% · 희귀 25% · 전설 5% · 10번 안에 희귀 이상이 없으면 10번째는 희귀 이상</p>
+        <div class="deco-tabs" role="tablist">${tab('wear', '옷장', 'data-deco-cat', decoState.cat === 'wear')}${tab('bg', '배경', 'data-deco-cat', decoState.cat === 'bg')}</div>
+        ${decoState.cat === 'wear' ? `<div class="deco-sub" role="tablist">${WEAR_SLOTS.map(([k, n]) => tab(k, n, 'data-deco-slot', decoState.slot === k)).join('')}</div>` : ''}
+        <div class="deco-items">${list.length ? list.map((i) => `<button type="button" class="deco-item ${decoState.equip[i.slot] === i.id ? 'on' : ''} ${TIER_CLASS[i.tier]}" data-deco-item="${i.id}" ${hatched ? '' : 'disabled'} aria-pressed="${decoState.equip[i.slot] === i.id}">${hatched ? birdArt({ ...b, equip: {} }, { preview: i.id }) : itemArt(i.id)}<span>${escapeHtml(i.name)}</span></button>`).join('') : `<p class="deco-empty">${empty}</p>`}</div>
+        <div class="deco-box">${b.complete ? '<span>아이템을 모두 모았어요!</span>' : `<span>깃털 상자 <b>${b.boxes}</b>개</span>${b.boxes ? '<button class="mini-button" type="button" data-deco-box>상자 열기</button>' : ''}`}</div>
+        <p class="deco-note">상자에서는 아직 없는 아이템만 나와요.</p>
         <div class="bird-btns"><button class="cta-button ghost" type="button" data-bird-close>닫기</button><button class="cta-button" type="button" data-deco-save ${hatched ? '' : 'disabled'}>저장하기</button></div>
       </div>
     </div>`;
 };
 const openDeco = () => {
   if (!dash.bird) { openEggPicker(); return; }
-  decoState.equip = { ...(dash.bird.equip || {}) }; decoState.swap = false;
+  decoState.equip = { ...(dash.bird.equip || {}) };
   renderDeco();
   if (!$('decoDialog').open) $('decoDialog').showModal();
 };
 $('decoDialog').addEventListener('click', async (e) => {
   const t = e.target;
   if (t.closest('[data-bird-close]')) { $('decoDialog').close(); return; }
+  const cat = t.closest('[data-deco-cat]');
+  if (cat) { decoState.cat = cat.dataset.decoCat; renderDeco(); return; }
   const slot = t.closest('[data-deco-slot]');
   if (slot) { decoState.slot = slot.dataset.decoSlot; renderDeco(); return; }
   const it = t.closest('[data-deco-item]');
   if (it) { const id = it.dataset.decoItem; const s = ITEM[id].slot; decoState.equip[s] = decoState.equip[s] === id ? null : id; renderDeco(); return; }
   if (t.closest('[data-deco-box]')) { $('decoDialog').close(); openBoxDialog(); return; }
-  if (t.closest('[data-deco-swap]')) { decoState.swap = !decoState.swap; renderDeco(); return; }
-  const sw = t.closest('[data-swap-item]');
-  if (sw) {
-    try { const data = await memberRequest('/me/bird/exchange', { method: 'POST', body: JSON.stringify({ itemId: sw.dataset.swapItem }) }); dash.bird = data.bird; decoState.swap = false; decoState.slot = ITEM[sw.dataset.swapItem].slot; renderDeco(); renderTrees(dash.count); showToast(`${ITEM[sw.dataset.swapItem].name}로 바꿨어요.`); } catch (error) { showToast(error.message); }
-    return;
-  }
   const save = t.closest('[data-deco-save]');
   if (save) {
     save.disabled = true;
