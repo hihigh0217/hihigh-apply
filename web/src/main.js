@@ -2395,6 +2395,12 @@ const open1365Dialog = ({ memberId = null, name = '', current = '' } = {}) => {
   $('id1365Dialog').showModal();
   setTimeout(() => $('id1365Input').focus(), 50);
 };
+// 도움말
+document.addEventListener('click', (event) => {
+  if (!event.target.closest?.('[data-open-help]')) return;
+  setMenu(false); setUserMenu(false);
+  $('helpDialog').showModal();
+});
 document.addEventListener('click', (event) => {
   if (!event.target.closest?.('[data-open-1365]')) return;
   setMenu(false); setUserMenu(false);
