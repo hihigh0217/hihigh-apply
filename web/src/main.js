@@ -2215,7 +2215,15 @@ let lastArtTap = 0;
 const openSecretGames = async () => {
   try {
     const { openGames } = await import('./games/shell.js');
-    openGames({ get: (path) => memberRequest(path), post: (path, body) => memberRequest(path, { method: 'POST', body: JSON.stringify(body) }) });
+    openGames({
+      get: (path) => memberRequest(path),
+      post: (path, body) => memberRequest(path, { method: 'POST', body: JSON.stringify(body) }),
+      // 게임 중 주운 깃털 상자: 상자 수만 바로 올리고, [지금 열기]면 상자 창으로
+      onBox: (kind) => {
+        if (dash.bird && kind === 'found') { dash.bird = { ...dash.bird, boxes: (dash.bird.boxes || 0) + 1 }; renderTrees(dash.count); renderTree(dash.count); }
+        if (kind === 'open') openBoxDialog();
+      }
+    });
   } catch { showToast('게임을 불러오지 못했어요. 잠시 후 다시 해 주세요.'); }
 };
 $('dashTree').addEventListener('click', (event) => {

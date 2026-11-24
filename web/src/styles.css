@@ -1225,6 +1225,14 @@ dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: 
 .game-score small { margin-left: 2px; font-size: 20px; }
 .game-badge { margin: 0; padding: 3px 10px; border-radius: 999px; background: #FFF1C2; color: #8A6410; font-size: 12.5px; font-weight: 700; }
 .game-badge[hidden] { display: none; }
+/* 게임 중 주운 깃털 상자 */
+.game-drop { display: grid; justify-items: center; gap: 6px; width: 100%; padding: 12px 14px 14px; border-radius: 16px; background: linear-gradient(180deg, #FFF7DC, #FFEFC2); color: #6B4E0E; text-align: center; }
+.game-drop[hidden] { display: none; }
+.game-drop-box { width: 72px; height: 72px; image-rendering: pixelated; animation: game-drop-in .7s cubic-bezier(.2, 1.6, .4, 1) both; }
+.game-drop b { font-size: 15px; }
+.game-drop-open { padding: 8px 18px; border: 0; border-radius: 999px; background: #8A6410; color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; }
+@keyframes game-drop-in { 0% { transform: translateY(-60px) scale(.6); opacity: 0; } 60% { transform: translateY(4px) scale(1.08); opacity: 1; } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .game-drop-box { animation: none; } }
 .game-rank-wrap { width: 100%; margin-top: 8px; }
 .game-rank { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; text-align: left; }
 .game-rank li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; font-size: 14px; }

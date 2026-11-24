@@ -2,11 +2,13 @@
 //   GET  /games/current  → 이번 기간 게임 · 기간 · TOP 10 · 내 기록
 //   POST /games/start    → 한 판 시작(서버가 시작 시각을 기록, runId 발급)
 //   POST /games/score    → { runId, score } 끝난 판 점수. 걸린 시간에 비해 불가능한 점수는 거절, runId는 한 번만 쓸 수 있음
+//                          20초 넘게 한 판이면 1% 확률로 깃털 상자 1개(부원 표 birdGifts +1, 하루 3개까지, 다 모은 사람 제외) → 응답 box: true
 // 표(GameScoresTable): board = "게임id#기간id", memberId → 이름 · 최고 점수 · 판 수 · 진행 중인 판(runId, runStart)
 // 기간별 최고 점수만 남기므로 계속 쌓이지 않는다. 게임 추가는 GAMES에 한 줄.
 import { randomUUID } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { collectedAll } from './bird.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const DAY = 86400000;
@@ -21,6 +23,28 @@ export const GAMES = [
   { id: 'basket', name: '하이 슛', unit: '골', maxRate: 1.5, slack: 3 }
 ];
 export const PERIOD_DAYS = 14;
+// 게임 중 깃털 상자 줍기
+export const DROP_RATE = 0.01;
+export const DROP_MIN_MS = 20000;
+export const DROP_DAILY_MAX = 3;
+const kstDay = (t) => new Date(t + KST).toISOString().slice(0, 10);
+
+// 당첨된 판에서 상자 하나 넣기. 오늘 받은 수가 한도면 넣지 않는다(동시에 와도 조건식으로 막힘)
+export const dropBox = async (client, membersTable, memberId, t) => {
+  const m = (await client.send(new GetCommand({ TableName: membersTable, Key: { memberId }, ProjectionExpression: 'bird' }))).Item;
+  if (!m?.bird || collectedAll(m.bird)) return false;
+  const day = kstDay(t);
+  const base = { TableName: membersTable, Key: { memberId } };
+  try {
+    await client.send(new UpdateCommand({ ...base, UpdateExpression: 'ADD birdGifts :one, birdGameDrops :one', ConditionExpression: 'attribute_exists(memberId) AND birdGameDay = :d AND birdGameDrops < :max', ExpressionAttributeValues: { ':one': 1, ':d': day, ':max': DROP_DAILY_MAX } }));
+    return true;
+  } catch (error) { if (error?.name !== 'ConditionalCheckFailedException') throw error; }
+  try {
+    await client.send(new UpdateCommand({ ...base, UpdateExpression: 'SET birdGameDay = :d, birdGameDrops = :one ADD birdGifts :one', ConditionExpression: 'attribute_exists(memberId) AND (attribute_not_exists(birdGameDay) OR birdGameDay <> :d)', ExpressionAttributeValues: { ':one': 1, ':d': day } }));
+    return true;
+  } catch (error) { if (error?.name !== 'ConditionalCheckFailedException') throw error; }
+  return false;
+};
 export const ANCHOR = Date.UTC(2026, 10, 16) - KST; // 2026-11-16(월) 00:00 KST부터 2주씩
 
 export const periodAt = (now) => {
@@ -47,7 +71,7 @@ export const rankRows = (items, memberId) => {
 const json = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
 
 // 테스트 사이트(ENV_NAME=test)에서만: ?game=… 로 게임을 직접 고를 수 있다(운영에서는 로테이션만)
-export const createHandler = (client = dynamo, table = process.env.GAME_SCORES_TABLE, now = () => Date.now(), picker = process.env.ENV_NAME === 'test') => async (event) => {
+export const createHandler = (client = dynamo, table = process.env.GAME_SCORES_TABLE, now = () => Date.now(), picker = process.env.ENV_NAME === 'test', membersTable = process.env.MEMBERS_TABLE, rng = Math.random) => async (event) => {
   const auth = event?.requestContext?.authorizer;
   if (!auth?.memberId) return json(401, { message: '로그인이 필요해요.' });
   const path = String(event?.resource || event?.path || '');
@@ -95,7 +119,11 @@ export const createHandler = (client = dynamo, table = process.env.GAME_SCORES_T
         ConditionExpression: 'runId = :r',
         ExpressionAttributeValues: { ':r': runId, ':one': 1, ...(better ? { ':s': score, ':at': new Date(t).toISOString() } : {}) }
       }));
-      return json(200, { best: better ? score : cur.best, newBest: better });
+      let box = false;
+      if (membersTable && t - cur.runStart >= DROP_MIN_MS && rng() < DROP_RATE) {
+        try { box = await dropBox(client, membersTable, auth.memberId, t); } catch (error) { console.error('game box drop failed', error); }
+      }
+      return json(200, { best: better ? score : cur.best, newBest: better, ...(box ? { box: true } : {}) });
     }
     return json(404, { message: '없는 주소예요.' });
   } catch (error) {

@@ -521,12 +521,17 @@ Resources:
       Environment:
         Variables:
           GAME_SCORES_TABLE: !Ref GameScoresTable
+          MEMBERS_TABLE: !Ref MembersTable
           ENV_NAME: !Ref EnvName
       Policies:
         - Statement:
             - Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:Query]
               Resource: !GetAtt GameScoresTable.Arn
+            # 게임 중 깃털 상자 줍기: 내 새 확인 · birdGifts +1
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !GetAtt MembersTable.Arn
       Events:
         GameCurrent:
           Type: Api
