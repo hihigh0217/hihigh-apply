@@ -1024,6 +1024,7 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
 /* 활동 카드 뱃지: D-day · 마감 임박 */
 .act-top { flex-wrap: wrap; justify-content: flex-start; }
 .act-links { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; }
+.act-links:empty { display: none; } /* [신청 현황]이 없는 활동: 빈 줄 · 여백이 카드 높이를 늘리지 않게 */
 .act-dday, .act-hot { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .act-dday { background: #EEF1EA; color: #4F5A52; }
 .act-dday.soon { background: #1D4F3B; color: #fff; }
@@ -1522,7 +1523,7 @@ dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: 
 .act-btn.media { grid-column: 1 / -1; }
 .act-btn.media:disabled { cursor: default; font-weight: 700; }
 /* 당일 · 시작 전: 버튼 폭은 [사진 올리기]와 같게, 시각은 아래 작은 줄 */
-.act-btn.media.waiting { display: inline-grid; place-content: center; gap: 1px; padding-block: 5px; line-height: 1.15; }
+.act-btn.media.waiting { display: inline-grid; place-content: center; gap: 1px; padding-block: 0; line-height: 1.1; } /* 두 줄이어도 [신청] · [사진 올리기]와 같은 높이 */
 .act-btn.media.waiting small { font-size: 11px; font-weight: 600; }
 .media-wait .act-mine { text-align: center; }
 .act-card.media-wait { border-color: #E3EBD9; background: #FBFCF8; }
