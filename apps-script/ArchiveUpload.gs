@@ -218,6 +218,15 @@ function archiveEnsureSeason_(req) {
   return { ok: true, season: n, folderId: folder.getId(), folderUrl: folder.getUrl() };
 }
 
+/**
+ * 편집기에서 직접 [실행]해 보는 확인용: 다음 기수('13기') 폴더와 부서 폴더 4개를 만든다(이미 있으면 그대로).
+ * 사이트의 기수 리셋이 하는 일과 같다. 실행 기록에 폴더 주소가 나온다. 사이트의 기수 숫자는 바꾸지 않는다.
+ */
+function archiveMakeNextSeason() {
+  const made = archiveEnsureSeason_({ season: ARCHIVE_DEFAULT_SEASON + 1 });
+  console.log((ARCHIVE_DEFAULT_SEASON + 1) + '기 폴더: ' + JSON.stringify(made));
+}
+
 /** 기수 번호(1~999)면 그 숫자, 아니면 기본 기수 */
 function archiveSeason_(value) {
   const n = Number(value);
