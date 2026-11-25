@@ -954,7 +954,7 @@ const goToActivity = (activityId) => {
   setActiveFilter(elements.typeFilters, 'ALL', 'type');
   renderActivities();
   setView('apply');
-  const card = document.querySelector(`#activityList [data-roster="${CSS.escape(activityId)}"]`)?.closest('.act-card');
+  const card = document.querySelector(`#activityList .act-card[data-activity-id="${CSS.escape(activityId)}"]`);
   if (!card) return;
   setTimeout(() => { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 1800); }, 50);
 };
@@ -1018,10 +1018,10 @@ const activityCardHtml = (activity) => {
     dleft >= 0 && dleft <= 7 ? `<span class="act-dday${dleft <= 1 ? ' soon' : ''}">${dleft === 0 ? '오늘' : dleft === 1 ? '내일' : `D-${dleft}`}</span>` : '',
     !mine && !notOpenYet && !reporterDay && !availability.hidden && left > 0 && left <= 3 ? '<span class="act-hot">마감 임박</span>' : ''
   ].join('');
-  return `<li class="act-card">
+  return `<li class="act-card" data-activity-id="${escapeHtml(activity.activityId)}">
     <div class="act-date m-only" aria-hidden="true"><small>${mm || ''}월</small><b>${String(dd || '').padStart(2, '0')}</b></div>
     <div class="act-info">
-      <div class="act-top"><span class="act-type ${typeTone(type)}">${escapeHtml(type === '행사' ? type : `${type}활동`)}</span>${badges}<span class="act-links">${activity.hideCount ? '' : `<button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button>`}</span></div>
+      <div class="act-top"><span class="act-type ${typeTone(type)}">${escapeHtml(type === '행사' ? type : `${type}활동`)}</span>${badges}<span class="act-links">${activity.hideCount || activity.hideNames ? '' : `<button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button>`}</span></div>
       <h3>${escapeHtml(activity.name)}</h3>
       <p class="act-meta">${ICON_CAL}<span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))}</span></p>
       <p class="act-meta">${ICON_PIN}<span>${escapeHtml(activity.place || '장소 추후 공지')}</span></p>
