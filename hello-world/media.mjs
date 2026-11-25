@@ -85,17 +85,30 @@ class GatewayError extends Error {}
 
 // 올리기 창구 주소 · 비밀값은 임원진이 화면에서 넣어 설정 표(AdminSettingsTable)에 둔다(배포 값을 늘리지 않으려고)
 export const SETTINGS_PK = 'ARCHIVE_GATEWAY';
+// 지금 기수. 설정 표에 따로 둔다(창구 설정이 없어도 기수는 있다). 기수 리셋(admin-season-reset.mjs)이 1씩 올린다.
+// 창구는 이 숫자로 '아카이브 / N기 / 부서' 폴더를 찾는다.
+export const SEASON_PK = 'ARCHIVE_SEASON';
+export const DEFAULT_SEASON = 12;
+export const loadSeason = async (client, settingsTable) => {
+  if (!settingsTable) return DEFAULT_SEASON;
+  const found = await client.send(new GetCommand({ TableName: settingsTable, Key: { pk: SEASON_PK } }));
+  const season = found.Item?.season;
+  return Number.isInteger(season) && season >= 1 && season <= 999 ? season : DEFAULT_SEASON;
+};
+export const saveSeason = (client, settingsTable, season, updatedBy, updatedAt) => client.send(new PutCommand({
+  TableName: settingsTable, Item: { pk: SEASON_PK, season, updatedAt, updatedBy }
+}));
 export const GATEWAY_URL = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
 
 // 올리기 창구 호출. 창구가 거절한 이유(message)는 그대로 화면에 보여 줄 수 있는 문장이다.
-// config: { url, secret } 또는 그것을 돌려주는 함수
+// config: { url, secret, season? } 또는 그것을 돌려주는 함수. season 은 요청마다 함께 보낸다(payload 에 있으면 그 값이 먼저).
 export const createGateway = (config, fetcher = globalThis.fetch, timeoutMs = 25000) => async (action, payload) => {
-  const { url, secret } = (typeof config === 'function' ? await config() : config) || {};
+  const { url, secret, season } = (typeof config === 'function' ? await config() : config) || {};
   if (!url || !secret) throw new GatewayError('사진 올리기 설정이 아직 안 됐어요. 임원진에게 알려 주세요.');
   const response = await fetcher(url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-    body: JSON.stringify({ ...payload, action, secret }),
+    body: JSON.stringify({ ...(season ? { season } : {}), ...payload, action, secret }),
     signal: AbortSignal.timeout(timeoutMs)
   });
   let data;
@@ -110,8 +123,11 @@ export const createGateway = (config, fetcher = globalThis.fetch, timeoutMs = 25
 // 설정 표에서 올리기 창구 주소 · 비밀값을 읽는다(없으면 null)
 export const loadGatewayConfig = async (client, settingsTable) => {
   if (!settingsTable) return null;
-  const found = await client.send(new GetCommand({ TableName: settingsTable, Key: { pk: SETTINGS_PK } }));
-  return found.Item ? { url: found.Item.url, secret: found.Item.secret, updatedAt: found.Item.updatedAt } : null;
+  const [found, season] = await Promise.all([
+    client.send(new GetCommand({ TableName: settingsTable, Key: { pk: SETTINGS_PK } })),
+    loadSeason(client, settingsTable)
+  ]);
+  return found.Item ? { url: found.Item.url, secret: found.Item.secret, updatedAt: found.Item.updatedAt, season } : null;
 };
 
 // 활동 폴더(`YYYY-MM-DD 활동명`)를 아카이브에 만들고 활동에 잇는다. 활동을 등록할 때 부른다.
@@ -201,14 +217,15 @@ export const createHandler = (
       if (!settingsTable) return jsonResponse(500, { message: '서버 설정 오류가 발생했습니다.' });
       try {
         const current = await loadConfig();
-        if (method === 'GET') return jsonResponse(200, { url: current?.url || '', hasSecret: Boolean(current?.secret), updatedAt: current?.updatedAt || null });
+        const season = current?.season || await loadSeason(client, settingsTable);
+        if (method === 'GET') return jsonResponse(200, { url: current?.url || '', hasSecret: Boolean(current?.secret), updatedAt: current?.updatedAt || null, season });
         const url = String(body.url || '').trim();
         const secret = String(body.secret || '').trim() || current?.secret || '';
         if (!GATEWAY_URL.test(url)) return jsonResponse(400, { message: '웹 앱 URL은 https://script.google.com/macros/s/…/exec 꼴이어야 해요.' });
         if (secret.length < 24 || secret.length > 200) return jsonResponse(400, { message: '비밀값을 넣어 주세요(24자 이상).' });
         const updatedAt = new Date(now()).toISOString();
         await client.send(new PutCommand({ TableName: settingsTable, Item: { pk: SETTINGS_PK, url, secret, updatedAt, updatedBy: auth.adminName || 'admin' } }));
-        return jsonResponse(200, { message: '저장했어요.', url, hasSecret: true, updatedAt });
+        return jsonResponse(200, { message: '저장했어요.', url, hasSecret: true, updatedAt, season });
       } catch (error) {
         console.error('Failed to handle media settings', { name: error?.name, message: error?.message });
         return jsonResponse(500, { message: '설정 처리 중 오류가 발생했습니다.' });

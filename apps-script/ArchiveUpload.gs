@@ -5,9 +5,11 @@
  *  - startUploads: 활동 폴더를 찾거나 만들고, 파일마다 드라이브 "이어 올리기 주소"를 만들어 준다.
  *                  파일 내용은 이 스크립트를 지나가지 않는다 — 브라우저가 그 주소로 구글에 바로 보낸다.
  *  - ensureFolder: 활동을 등록할 때 활동 폴더를 미리 만든다(이미 있으면 그 폴더).
+ *  - ensureSeason: 기수 리셋 때 새 기수 폴더('13기')와 그 안의 부서 폴더를 만든다.
  *  - listFiles:    활동 폴더 안 파일 목록(올린 수 세기 · 미리 보기)
  *  - trashFile:    파일 하나를 휴지통으로(올린 본인 것 또는 임원진)
- *  - checkFolder:  임원진이 붙여 넣은 폴더가 아카이브 부서 폴더 바로 아래인지 확인
+ *  - checkFolder:  임원진이 붙여 넣은 폴더가 '아카이브 → N기 → 부서' 바로 아래인지 확인
+ * 폴더 자리: 하이하이 활동 아카이브 / N기 / 부서(봉사부 · 문화부 · 공통) / 'YYYY-MM-DD 활동명'. 지금 기수는 사이트가 요청마다 알려 준다(season).
  * 올린 파일은 이 스크립트를 배포한 계정(공용 계정)의 용량에 쌓인다.
  *
  * 설치(공용 계정으로 로그인한 상태에서):
@@ -16,15 +18,18 @@
  *  3. 배포 → 새 배포 → 유형 "웹 앱" → 실행 계정 "나" · 액세스 "모든 사용자" → 웹 앱 URL 을 적어 둔다.
  *  4. 웹 앱 URL · 비밀값을 신청 사이트 임원진 화면 → 설정 → 사진 아카이브에 한 번 넣는다.
  * 코드를 고친 뒤에는: 배포 → 배포 관리 → 수정(연필) → 버전 "새 버전" → 배포 (URL · 비밀값이 그대로다).
- * 비밀값이 맞지 않는 요청은 아무것도 하지 않는다. 쓰기는 아래 부서 폴더 3개 바로 아래의 활동 폴더 안으로만 한다.
+ * 비밀값이 맞지 않는 요청은 아무것도 하지 않는다. 쓰기는 아카이브의 기수 → 부서 폴더 바로 아래의 활동 폴더 안으로만 한다.
  */
 
-// 활동 종류 → 아카이브 부서 폴더 (2026-11-24 결정: 봉사 → 봉사부, 버킷 → 문화부, 행사 → 공통)
-const ARCHIVE_PARENT = {
-  VOLUNTEER: '1RU_2HeZvGKxTkKLkIAJoXQgrXmd4bj74',
-  BUCKET: '1UGxSysG2gDTSTDKoHjBv1o8XZCgS6rsp',
-  EVENT: '1oxEMnu6EBXenPEFgCnHIXeQ8rRvCzCb7',
-};
+// 아카이브 맨 위 폴더(하이하이 활동 아카이브). 그 아래에 기수 폴더('12기' · '13기' …), 그 안에 부서 폴더가 있다.
+// 2026-11-25: 부서 폴더 ID를 고정해 쓰던 것을 '아카이브 → N기 → 부서'를 이름으로 찾도록 바꿨다(기수가 바뀌면 새 폴더로 가게).
+const ARCHIVE_ROOT = '1c1NRBlMyVPDaM4K9H87Zm_pQbEgKjpZu';
+// 활동 종류 → 부서 폴더 이름 (2026-11-24 결정: 봉사 → 봉사부, 버킷 → 문화부, 행사 → 공통)
+const ARCHIVE_DEPT = { VOLUNTEER: '봉사부', BUCKET: '문화부', EVENT: '공통' };
+// 새 기수 폴더를 만들 때 그 안에 함께 만드는 부서 폴더
+const ARCHIVE_SEASON_DEPTS = ['홍보부', '봉사부', '문화부', '공통'];
+// 사이트가 기수를 알려 주지 않을 때 쓰는 기수
+const ARCHIVE_DEFAULT_SEASON = 12;
 // 올리기를 허락하는 사이트 주소(브라우저의 Origin). localhost 는 시험용.
 const ARCHIVE_ORIGINS = [
   'https://d3p76ppeizu0pc.cloudfront.net',
@@ -47,9 +52,10 @@ function archiveSetup() {
     secret = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
     props.setProperty('ARCHIVE_UPLOAD_SECRET', secret);
   }
-  Object.keys(ARCHIVE_PARENT).forEach(function (type) {
-    console.log(type + ' 폴더: ' + DriveApp.getFolderById(ARCHIVE_PARENT[type]).getName());
-  });
+  const root = DriveApp.getFolderById(ARCHIVE_ROOT);
+  console.log('아카이브 폴더: ' + root.getName());
+  const seasons = root.getFolders();
+  while (seasons.hasNext()) console.log(' └ ' + seasons.next().getName());
   console.log('실행 계정: ' + Session.getEffectiveUser().getEmail());
   console.log('비밀값: ' + secret);
 }
@@ -73,6 +79,7 @@ function doPost(e) {
     switch (req.action) {
       case 'startUploads': return archiveReply_(archiveStartUploads_(req));
       case 'ensureFolder': return archiveReply_(archiveEnsureFolder_(req));
+      case 'ensureSeason': return archiveReply_(archiveEnsureSeason_(req));
       case 'listFiles': return archiveReply_(archiveListFiles_(req));
       case 'trashFile': return archiveReply_(archiveTrashFile_(req));
       case 'checkFolder': return archiveReply_(archiveCheckFolder_(req));
@@ -85,7 +92,7 @@ function doPost(e) {
 }
 
 /**
- * 요청: { origin, type, date, title, folderId?, uploader, uploaderId, files: [{ name, mimeType, size }] }
+ * 요청: { origin, season?, type, date, title, folderId?, uploader, uploaderId, files: [{ name, mimeType, size }] }
  * 응답: { ok, folderId, folderUrl, uploads: [{ name, uploadUrl } | { name, error }] }
  */
 function archiveStartUploads_(req) {
@@ -141,7 +148,7 @@ function archiveStartUploads_(req) {
   return { ok: true, folderId: folder.getId(), folderUrl: folder.getUrl(), uploads: uploads };
 }
 
-/** 요청: { type, date, title } → 응답: { ok, folderId, folderUrl } — 종류에 맞는 부서 폴더 아래에 `YYYY-MM-DD 활동명` */
+/** 요청: { season?, type, date, title } → 응답: { ok, folderId, folderUrl } — 그 기수의, 종류에 맞는 부서 폴더 아래에 `YYYY-MM-DD 활동명` */
 function archiveEnsureFolder_(req) {
   const folder = archiveFindOrCreateFolder_(req);
   if (!folder) return { ok: false, code: 'BAD_REQUEST', message: '활동 종류 · 날짜 · 이름을 확인해 주세요.' };
@@ -151,7 +158,7 @@ function archiveEnsureFolder_(req) {
 /** 요청: { folderId } → 응답: { ok, files: [{ id, name, mimeType, size, createdTime, thumbnailLink, uploader }] } */
 function archiveListFiles_(req) {
   const folder = archiveActivityFolder_(req.folderId);
-  if (!folder) return { ok: false, code: 'BAD_REQUEST', message: '활동 폴더가 아카이브 부서 폴더 아래에 없어요.' };
+  if (!folder) return { ok: false, code: 'BAD_REQUEST', message: '활동 폴더가 아카이브의 기수 → 부서 폴더 아래에 없어요.' };
   const files = [];
   let pageToken = '';
   do {
@@ -192,38 +199,78 @@ function archiveTrashFile_(req) {
 /** 요청: { folderId } → 응답: { ok, folderId, name, folderUrl } (아카이브 부서 폴더 바로 아래일 때만) */
 function archiveCheckFolder_(req) {
   const folder = archiveActivityFolder_(req.folderId);
-  if (!folder) return { ok: false, code: 'BAD_REQUEST', message: '아카이브의 봉사부 · 문화부 · 공통 폴더 바로 아래에 있는 활동 폴더만 이을 수 있어요.' };
+  if (!folder) return { ok: false, code: 'BAD_REQUEST', message: '아카이브의 기수 → 부서 폴더 바로 아래에 있는 활동 폴더만 이을 수 있어요.' };
   return { ok: true, folderId: folder.getId(), name: folder.getName(), folderUrl: folder.getUrl() };
 }
 
-/** 폴더 ID가 부서 폴더 바로 아래의 폴더면 그 폴더, 아니면 null */
+/**
+ * 요청: { season } → 응답: { ok, season, folderId, folderUrl }
+ * 'N기' 폴더와 그 안의 부서 폴더(홍보부 · 봉사부 · 문화부 · 공통)를 만든다. 이미 있으면 그대로 둔다.
+ */
+function archiveEnsureSeason_(req) {
+  const n = Number(req.season);
+  if (!Number.isInteger(n) || n < 1 || n > 999) return { ok: false, code: 'BAD_REQUEST', message: '기수를 확인해 주세요.' };
+  const folder = archiveLocked_(function () {
+    const season = archiveChild_(DriveApp.getFolderById(ARCHIVE_ROOT), n + '기');
+    ARCHIVE_SEASON_DEPTS.forEach(function (name) { archiveChild_(season, name); });
+    return season;
+  });
+  return { ok: true, season: n, folderId: folder.getId(), folderUrl: folder.getUrl() };
+}
+
+/** 기수 번호(1~999)면 그 숫자, 아니면 기본 기수 */
+function archiveSeason_(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= 999 ? n : ARCHIVE_DEFAULT_SEASON;
+}
+
+/** parent 바로 아래에서 이름이 name 인 폴더를 찾고, 없으면 만든다(부르는 쪽이 잠금을 잡고 있어야 한다) */
+function archiveChild_(parent, name) {
+  const found = parent.getFoldersByName(name);
+  return found.hasNext() ? found.next() : parent.createFolder(name);
+}
+
+/** 잠금을 잡고 fn 을 실행한다 — 두 사람이 동시에 올려도 폴더가 두 개 생기지 않게 */
+function archiveLocked_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 폴더 ID가 '아카이브 → N기 → 부서' 바로 아래의 폴더면 그 폴더, 아니면 null */
 function archiveActivityFolder_(folderId) {
   const id = String(folderId || '');
   if (!/^[A-Za-z0-9_-]{10,}$/.test(id)) return null;
   let folder;
   try { folder = DriveApp.getFolderById(id); } catch (err) { return null; }
-  const allowed = Object.keys(ARCHIVE_PARENT).map(function (k) { return ARCHIVE_PARENT[k]; });
-  const parents = folder.getParents();
-  while (parents.hasNext()) if (allowed.indexOf(parents.next().getId()) >= 0) return folder;
+  const depts = folder.getParents();
+  while (depts.hasNext()) {
+    const seasons = depts.next().getParents();
+    while (seasons.hasNext()) {
+      const season = seasons.next();
+      if (!/^\d+기$/.test(season.getName())) continue;
+      const roots = season.getParents();
+      while (roots.hasNext()) if (roots.next().getId() === ARCHIVE_ROOT) return folder;
+    }
+  }
   return null;
 }
 
-/** `YYYY-MM-DD 활동명` 폴더를 종류에 맞는 부서 폴더에서 찾거나 만든다 */
+/** 'YYYY-MM-DD 활동명' 폴더를 그 기수의, 종류에 맞는 부서 폴더에서 찾거나 만든다 */
 function archiveFindOrCreateFolder_(req) {
-  const parentId = ARCHIVE_PARENT[String(req.type || '')];
+  const dept = ARCHIVE_DEPT[String(req.type || '')];
   const date = String(req.date || '');
   const title = archiveSafe_(req.title).slice(0, 60);
-  if (!parentId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !title) return null;
-  const name = date + ' ' + title;
-  const lock = LockService.getScriptLock(); // 두 사람이 동시에 올려도 폴더가 두 개 생기지 않게
-  lock.waitLock(20000);
-  try {
-    const parent = DriveApp.getFolderById(parentId);
-    const found = parent.getFoldersByName(name);
-    return found.hasNext() ? found.next() : parent.createFolder(name);
-  } finally {
-    lock.releaseLock();
-  }
+  if (!dept || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !title) return null;
+  const season = archiveSeason_(req.season);
+  return archiveLocked_(function () {
+    const seasonFolder = archiveChild_(DriveApp.getFolderById(ARCHIVE_ROOT), season + '기');
+    return archiveChild_(archiveChild_(seasonFolder, dept), date + ' ' + title);
+  });
 }
 
 function archiveDrive_(method, url, body) {

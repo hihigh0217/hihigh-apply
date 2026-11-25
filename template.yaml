@@ -1237,6 +1237,7 @@ Resources:
         Variables:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
           ADJUSTMENTS_TABLE: !Ref ActivityAdjustmentsTable
+          ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
       Policies:
         - Statement:
             - Effect: Allow
@@ -1245,6 +1246,10 @@ Resources:
                 - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
                 - !GetAtt ApplicationsTable.Arn
                 - !GetAtt ActivityAdjustmentsTable.Arn
+            # 기수를 올리고(ARCHIVE_SEASON) 새 기수 폴더를 만들 때 올리기 창구 설정을 읽는다
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt AdminSettingsTable.Arn
       Events:
         AdminSeasonReset:
           Type: Api

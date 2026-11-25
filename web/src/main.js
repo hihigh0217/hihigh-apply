@@ -1839,7 +1839,7 @@ const showArchiveForm = (open) => {
 const paintArchiveStatus = (data) => {
   const connected = Boolean(data.url && data.hasSecret);
   $('archiveStatus').textContent = connected
-    ? `드라이브와 이어져 있어요${data.updatedAt ? ` · 마지막 저장 ${formatDateTime(new Date(data.updatedAt))}` : ''}`
+    ? `드라이브와 이어져 있어요${data.season ? ` · 지금은 ${data.season}기 폴더에 담아요` : ''}${data.updatedAt ? ` · 마지막 저장 ${formatDateTime(new Date(data.updatedAt))}` : ''}`
     : '아직 이어지지 않았어요. 아래 두 칸을 넣고 저장해 주세요.';
   $('archiveToggle').classList.toggle('hidden', !connected); // 아직 안 이어졌으면 입력 칸을 늘 보여 준다
   showArchiveForm(!connected);
@@ -2159,6 +2159,7 @@ const loadSeasonPreview = async () => {
     seasonState.preview = p;
     $('seasonCountActivities').textContent = p.activities; $('seasonCountApplications').textContent = p.applications;
     $('seasonCountAdjustments').textContent = p.adjustments; $('seasonCountKeep').textContent = p.keepActivities;
+    $('seasonNow').textContent = p.season ? `현재는 ${p.season}기입니다. 리셋하면 ${p.nextSeason}기로 넘어가고, 활동 사진은 아카이브의 ${p.nextSeason}기 폴더에 담겨요.` : '';
     $('seasonMessage').textContent = `${p.today} 기준이에요. 먼저 [백업 받기]를 눌러 주세요.`;
   } catch (error) { $('seasonMessage').textContent = error.message; }
 };
@@ -2187,10 +2188,10 @@ const backupSeason = async () => {
 };
 const resetSeason = async () => {
   const p = seasonState.preview;
-  if (!window.confirm(`지난 활동 ${p?.activities ?? '?'}개와 신청 기록 ${p?.applications ?? '?'}건, 보정 ${p?.adjustments ?? '?'}건을 지울까요?\n모든 부원 나무가 씨앗부터 다시 시작해요. 되돌릴 수 없어요.`)) return;
+  if (!window.confirm(`${p?.season ? `현재는 ${p.season}기입니다. ${p.nextSeason}기로 가는 거 맞나요?\n\n` : ''}지난 활동 ${p?.activities ?? '?'}개와 신청 기록 ${p?.applications ?? '?'}건, 보정 ${p?.adjustments ?? '?'}건을 지울까요?\n모든 부원 나무가 씨앗부터 다시 시작해요. 되돌릴 수 없어요.`)) return;
   const button = $('seasonResetButton'); button.disabled = true; button.textContent = '지우는 중…';
   try {
-    const r = await adminRequest('/admin/season/reset', { method: 'POST', body: JSON.stringify({ confirm: $('seasonConfirmInput').value.trim(), backupConfirmed: seasonState.backupDone }) });
+    const r = await adminRequest('/admin/season/reset', { method: 'POST', body: JSON.stringify({ confirm: $('seasonConfirmInput').value.trim(), backupConfirmed: seasonState.backupDone, ...(p?.season ? { fromSeason: p.season } : {}) }) });
     showToast(r.message);
     await Promise.all([loadAdminActivities(), loadAdminApplications(), loadActivities()]);
     await loadSeasonPreview();
