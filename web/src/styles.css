@@ -1608,3 +1608,32 @@ img { height: auto; }
 @keyframes easter-pop { 0% { transform: translateY(40px) scale(.3); opacity: 0; } 60% { transform: translateY(-6px) scale(1.06); opacity: 1; } 100% { transform: none; } }
 @keyframes easter-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-7px) rotate(-2deg); } 75% { transform: translateX(7px) rotate(2deg); } }
 @media (prefers-reduced-motion: reduce) { .easter-stop-card, .easter-stop img, .easter-stop p { animation: none; } }
+
+/* 좁은 폰(갤럭시 S25 = 360px, 글자 크게 쓰는 폰은 그보다 좁은 것과 같음) — 버튼 글자가 두 줄로 깨지거나 버튼 줄이 넘어가지 않게(2026-11-25) */
+.chips button, .cta-button, .act-btn, .act-mine, .segmented button, .dash-tabs button, .forest-tabs button, .deco-tabs button, .deco-sub button, .refresh-button { white-space: nowrap; }
+@media (max-width: 860px) {
+  /* 종류 필터: 한 줄에 다 들어가게 나눠 갖고, 그래도 모자라면 옆으로 밀어서 봄 */
+  .chips { flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips button { flex: 1 0 auto; padding-inline: 12px; }
+  /* 상자 열기 · 꾸미기 */
+  .bird-actions .cta-button { min-width: 0; padding-inline: 12px; }
+}
+@media (max-width: 400px) {
+  .chips button { padding-inline: 9px; font-size: 13.5px; }
+  .bird-actions .cta-button { gap: 5px; padding-inline: 8px; font-size: 13.5px; }
+  .bird-box-button img { width: 18px; height: 18px; }
+}
+@media (max-width: 340px) {
+  .chips button { padding-inline: 7px; font-size: 13px; }
+  .bird-box-button img { display: none; }
+}
+/* 임원진 화면 · 좁은 폰 */
+.menu-button, .danger-button, .primary-button, .secondary-button, .mini-button { white-space: nowrap; }
+.admin-view .season-steps li > div:first-child { flex: 1 1 200px; min-width: 0; }
+@media (max-width: 480px) {
+  .admin-view .season-grid { grid-template-columns: 1fr; }
+  .admin-view .season-confirm { flex-wrap: wrap; }
+  .admin-view .season-confirm input { flex: 1 1 120px; min-width: 0; }
+}
+@media (max-width: 600px) { .monthly-table { min-width: 0; } } /* 칸이 3개라 폰에서도 옆으로 안 밀고 다 보임 */
