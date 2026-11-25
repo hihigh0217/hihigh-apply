@@ -1,6 +1,7 @@
 // 활동 사진 · 영상 올리기 창 (SCR-S05 · FN-S12 · S13 · S14)
 // - 파일은 서버가 준 "올리기 주소"로 이 브라우저가 구글 드라이브에 바로 보낸다(서버는 주소만 준다).
-// - 여는 때: 활동 날짜(한국 시간)부터. 올릴 수 있는 사람: 그 활동의 기자단 확정자 · 임원진.
+// - 여는 때: 활동 날짜 · 시작 시각(한국 시간)부터. 올릴 수 있는 사람: 로그인한 부원 누구나 · 임원진(지우기는 자기가 올린 것만).
+// - 이 창에는 사진 목록과 [갤러리에서 고르기]만 있다. 폴더 · 창구 설정은 임원진 화면(활동 수정 · 설정 → 사진 아카이브)에 있다.
 // - 고르기 버튼은 [갤러리에서 고르기] 하나. 확장자로 지정해야 폰에서 갤러리를 고를 수 있다(2026-11-24 갤럭시 확인).
 // 화면 글자는 모두 textContent 로 넣는다(파일 이름 · 활동 이름은 사람이 적은 값).
 
@@ -18,7 +19,13 @@ const PARALLEL = 3;
 const typeOf = (file) => EXT_TYPE[String(file.name || '').split('.').pop().toLowerCase()] || file.type || '';
 const isVideo = (mime) => String(mime || '').startsWith('video/');
 
-export const mediaIsOpen = (activity, today) => Boolean(activity?.activityDate) && today >= activity.activityDate;
+// 서버(hello-world/media.mjs)와 같은 규칙: 활동 날짜 · 시작 시각부터. 시작 시각이 없으면 그날 0시.
+export const mediaOpensAt = (activity) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(activity?.activityDate || ''))) return NaN;
+  const time = /^\d{2}:\d{2}/.test(String(activity.startTime || '')) ? String(activity.startTime).slice(0, 5) : '00:00';
+  return Date.parse(`${activity.activityDate}T${time}:00+09:00`);
+};
+export const mediaIsOpen = (activity, now = Date.now()) => now >= mediaOpensAt(activity);
 
 // 기자단 목록에 날짜가 지나도 남는 활동: 올린 것이 없고 임원진이 내리지 않은 것(+ 방금 올린 것은 이번에 화면을 닫을 때까지)
 export const reporterBacklog = (activities, today, justUploaded = new Set()) => activities
@@ -35,7 +42,7 @@ const el = (tag, className, text) => {
 };
 
 export const createMedia = ({ memberRequest, adminRequest, formatDate, onChanged }) => {
-  let current = null; // { activity, admin, files, busy }
+  let current = null; // { activity, admin, busy }
   const justUploaded = new Set();
 
   // ---------- 창 뼈대 ----------
@@ -55,7 +62,6 @@ export const createMedia = ({ memberRequest, adminRequest, formatDate, onChanged
   pick.type = 'button';
   const progress = el('p', 'media-progress');
   progress.setAttribute('role', 'status');
-  const adminBox = el('section', 'media-admin');
   const viewer = el('div', 'media-viewer');
   viewer.hidden = true;
   const viewerImage = el('img');
@@ -64,7 +70,7 @@ export const createMedia = ({ memberRequest, adminRequest, formatDate, onChanged
   const viewerClose = el('button', 'cta-button ghost', '닫기');
   viewerClose.type = 'button';
   viewer.append(viewerImage, viewerClose);
-  card.append(close, el('p', 'eyebrow', 'ACTIVITY PHOTOS'), title, description, message, grid, picker, pick, progress, adminBox, viewer);
+  card.append(close, el('p', 'eyebrow', 'ACTIVITY PHOTOS'), title, description, message, grid, picker, pick, progress, viewer);
   dialog.append(card);
   document.body.append(dialog);
 
@@ -200,78 +206,6 @@ export const createMedia = ({ memberRequest, adminRequest, formatDate, onChanged
     }
   };
 
-  // ---------- 임원진 칸: 폴더 잇기 · 다시 세기 · 사진 없이 내리기 · 올리기 창구 설정 ----------
-  const renderAdmin = () => {
-    adminBox.textContent = '';
-    adminBox.hidden = !current.admin;
-    if (!current.admin) return;
-    const activity = current.activity;
-    const note = el('p', 'media-admin-note');
-    const put = async (body) => {
-      note.textContent = '처리하는 중이에요…';
-      try {
-        const data = await request('/media', { method: 'PUT', body: JSON.stringify(body) });
-        note.textContent = data.message;
-        Object.assign(activity, data.media.driveFolderId !== undefined ? { driveFolderId: data.media.driveFolderId } : {}, { mediaWaived: data.media.mediaWaived, mediaCount: data.media.mediaCount });
-        onChanged(activity.activityId, { ...data.media, driveFolderId: activity.driveFolderId });
-        return data;
-      } catch (error) { note.textContent = error.message; return null; }
-    };
-
-    adminBox.append(el('h3', '', '임원진'));
-    const folderLabel = el('label', '', '드라이브 폴더 주소(비워 두면 첫 올리기 때 만들어요)');
-    const folderInput = el('input');
-    folderInput.type = 'url'; folderInput.placeholder = 'https://drive.google.com/drive/folders/…';
-    folderInput.value = activity.driveFolderId ? `https://drive.google.com/drive/folders/${activity.driveFolderId}` : '';
-    folderLabel.append(folderInput);
-    const row = el('div', 'media-admin-row');
-    const link = el('button', 'mini-button', '폴더 잇기');
-    const recount = el('button', 'mini-button', '다시 세기');
-    const waive = el('button', 'mini-button', activity.mediaWaived ? '기자단 목록에 다시 올리기' : '사진 없이 내리기');
-    const openDrive = el('a', 'mini-button', '드라이브에서 열기');
-    openDrive.target = '_blank'; openDrive.rel = 'noopener';
-    openDrive.hidden = !activity.driveFolderId;
-    if (activity.driveFolderId) openDrive.href = `https://drive.google.com/drive/folders/${activity.driveFolderId}`;
-    [link, recount, waive].forEach((b) => { b.type = 'button'; });
-    link.addEventListener('click', async () => { if (await put({ action: 'link', folderUrl: folderInput.value })) { renderAdmin(); if (mediaIsOpen(activity, current.today)) load(); } });
-    recount.addEventListener('click', async () => { if (await put({ action: 'recount' })) describe(null); });
-    waive.addEventListener('click', async () => { if (await put({ action: 'waive', waived: !activity.mediaWaived })) renderAdmin(); });
-    row.append(link, recount, waive, openDrive);
-
-    // 올리기 창구(Apps Script) 주소 · 비밀값 — 처음 한 번만 넣는다. 비밀값은 저장만 되고 다시 보이지 않는다.
-    const settings = el('details', 'media-settings');
-    settings.append(el('summary', '', '올리기 창구 설정(처음 한 번)'));
-    const urlLabel = el('label', '', '웹 앱 URL');
-    const urlInput = el('input'); urlInput.type = 'url'; urlInput.placeholder = 'https://script.google.com/macros/s/…/exec'; urlInput.autocomplete = 'off';
-    urlLabel.append(urlInput);
-    const secretLabel = el('label', '', '비밀값');
-    const secretInput = el('input'); secretInput.type = 'password'; secretInput.autocomplete = 'off';
-    secretLabel.append(secretInput);
-    const save = el('button', 'mini-button', '저장');
-    save.type = 'button';
-    const settingsNote = el('p', 'media-admin-note');
-    settings.append(urlLabel, secretLabel, save, settingsNote);
-    settings.addEventListener('toggle', async () => {
-      if (!settings.open || settings.dataset.loaded) return;
-      settings.dataset.loaded = '1';
-      try {
-        const data = await adminRequest('/admin/media/settings');
-        urlInput.value = data.url || '';
-        secretInput.placeholder = data.hasSecret ? '저장돼 있어요(바꿀 때만 적기)' : '';
-      } catch (error) { settingsNote.textContent = error.message; }
-    });
-    save.addEventListener('click', async () => {
-      settingsNote.textContent = '저장하는 중이에요…';
-      try {
-        const data = await adminRequest('/admin/media/settings', { method: 'PUT', body: JSON.stringify({ url: urlInput.value.trim(), secret: secretInput.value.trim() }) });
-        secretInput.value = ''; secretInput.placeholder = '저장돼 있어요(바꿀 때만 적기)';
-        settingsNote.textContent = data.message;
-      } catch (error) { settingsNote.textContent = error.message; }
-    });
-
-    adminBox.append(folderLabel, row, note, settings);
-  };
-
   // ---------- 열고 닫기 ----------
   const tryClose = () => {
     if (current?.busy && !window.confirm('아직 올리는 중이에요. 닫으면 남은 파일은 올라가지 않아요. 닫을까요?')) return;
@@ -285,18 +219,17 @@ export const createMedia = ({ memberRequest, adminRequest, formatDate, onChanged
   pick.addEventListener('click', () => picker.click());
   picker.addEventListener('change', () => upload(picker.files));
 
-  const open = (activity, { admin = false, today }) => {
-    current = { activity, admin, today, busy: false };
+  const open = (activity, { admin = false } = {}) => {
+    current = { activity, admin, busy: false };
     title.textContent = activity.name;
     describe(null);
     progress.textContent = '';
     grid.textContent = '';
     viewer.hidden = true;
-    const openNow = mediaIsOpen(activity, today);
+    const openNow = mediaIsOpen(activity);
     pick.hidden = !openNow;
-    renderAdmin();
     dialog.showModal();
-    if (openNow) load(); else say('사진은 활동 날부터 올릴 수 있어요.');
+    if (openNow) load(); else say('사진은 활동이 시작한 뒤부터 올릴 수 있어요.');
   };
 
   return { open, justUploaded };

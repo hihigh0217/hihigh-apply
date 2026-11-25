@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { checkFiles, countMedia, createGateway, createHandler, folderIdFrom, mediaOpen, MAX_FILES } from '../../media.mjs';
+import { checkFiles, countMedia, createGateway, createHandler, ensureActivityFolder, folderIdFrom, mediaOpen, MAX_FILES } from '../../media.mjs';
 
 const KST = (iso) => Date.parse(`${iso}+09:00`);
 const activity = { activityId: 'ACT-1', name: '할로윈 버킷', type: 'BUCKET', activityDate: '2026-10-31', activityStatus: 'ACTIVE' };
@@ -48,10 +48,31 @@ const START = '/activities/{activityId}/media/start';
 const photo = { name: 'IMG_1.jpg', mimeType: 'image/jpeg', size: 3_000_000 };
 
 describe('사진 올리기 규칙', () => {
-  it('활동 날짜 00:00(한국 시간)부터 열린다 — 신청 시작 시각과 무관', () => {
+  it('활동 날짜 · 시작 시각(한국 시간)부터 열린다 — 신청 시작 시각과 무관', () => {
+    const timed = { ...activity, startTime: '14:00' };
+    assert.equal(mediaOpen(timed, KST('2026-10-31T13:59:59')), false);
+    assert.equal(mediaOpen(timed, KST('2026-10-31T14:00:00')), true);
+    assert.equal(mediaOpen({ ...timed, memberOpenAt: '2026-12-01T00:00:00+09:00' }, KST('2026-11-05T12:00:00')), true);
+  });
+
+  it('시작 시각이 없으면 그날 0시부터, 날짜가 없으면 열리지 않는다', () => {
     assert.equal(mediaOpen(activity, KST('2026-10-30T23:59:59')), false);
     assert.equal(mediaOpen(activity, KST('2026-10-31T00:00:00')), true);
-    assert.equal(mediaOpen({ ...activity, memberOpenAt: '2026-12-01T00:00:00+09:00' }, KST('2026-11-05T12:00:00')), true);
+    assert.equal(mediaOpen({ ...activity, activityDate: '' }, KST('2026-11-05T12:00:00')), false);
+    assert.equal(mediaOpen(null, KST('2026-11-05T12:00:00')), false);
+  });
+
+  it('활동 폴더 미리 만들기: 창구가 준 폴더를 활동에 잇고, 실패하면 조용히 null', async () => {
+    const client = fakeClient();
+    const gateway = fakeGateway({ ensureFolder: { folderId: 'FOLDER_ID_12345' } });
+    assert.equal(await ensureActivityFolder(client, 'activities', activity, gateway), 'FOLDER_ID_12345');
+    assert.deepEqual(gateway.calls[0], { action: 'ensureFolder', payload: { type: 'BUCKET', date: '2026-10-31', title: '할로윈 버킷' } });
+    assert.equal(client.updates[0].ExpressionAttributeValues[':f'], 'FOLDER_ID_12345');
+    assert.match(client.updates[0].UpdateExpression, /if_not_exists\(driveFolderId/);
+
+    const failing = fakeClient();
+    assert.equal(await ensureActivityFolder(failing, 'activities', activity, async () => { throw new Error('창구 꺼짐'); }), null);
+    assert.equal(failing.updates.length, 0);
   });
 
   it('파일 검사: 종류 · 크기 · 개수', () => {
@@ -109,15 +130,16 @@ describe('POST /activities/{activityId}/media/start', () => {
     const gateway = fakeGateway();
     const result = await handlerAt(fakeClient(), gateway, '2026-10-30T22:00:00')(memberEvent('POST', START, { body: { files: [photo] } }));
     assert.equal(result.statusCode, 409);
-    assert.match(JSON.parse(result.body).message, /활동 날부터/);
+    assert.match(JSON.parse(result.body).message, /시작한 뒤부터/);
     assert.equal(gateway.calls.length, 0);
   });
 
-  it('기자단 확정자가 아니면 막는다(일반 참가자 포함)', async () => {
-    const gateway = fakeGateway();
+  it('그 활동의 기자단이 아니어도 로그인한 부원이면 올릴 수 있다(신청 기록을 보지 않는다)', async () => {
+    const gateway = fakeGateway({ startUploads: { folderId: 'FOLDER_ID_12345', uploads: [{ name: 'IMG_1.jpg', uploadUrl: 'https://upload.example/1' }] } });
     const result = await handlerAt(fakeClient({ reporter: false }), gateway)(memberEvent('POST', START, { body: { files: [photo] } }));
-    assert.equal(result.statusCode, 409);
-    assert.equal(gateway.calls.length, 0);
+    assert.equal(result.statusCode, 200);
+    assert.equal(gateway.calls[0].action, 'startUploads');
+    assert.equal(gateway.calls[0].payload.uploaderId, 'M-1');
   });
 
   it('취소된 활동 · 잘못된 파일 · 로그인 없음은 창구를 부르지 않는다', async () => {

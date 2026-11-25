@@ -5,11 +5,13 @@
 //
 // 파일은 이 서버를 지나가지 않는다. 구글 드라이브 "이어 올리기 주소"를 올리기 창구(Apps Script, 공용 계정)에서 받아
 // 브라우저에 넘기고, 브라우저가 그 주소로 바로 보낸다. 드라이브를 읽고 쓰는 일은 모두 그 창구가 한다.
-// - 여는 때: 활동 날짜 00:00(한국 시간)부터. 신청 시작 시각(memberOpenAt)과 무관하다.
-// - 올릴 수 있는 사람: 그 활동에 기자단으로 확정된 부원, 임원진.
+// - 여는 때: 활동 날짜 · 시작 시각(한국 시간)부터. 신청 시작 시각(memberOpenAt)과 무관하다.
+// - 활동 폴더는 활동을 등록할 때 만든다(admin-activities.mjs → ensureActivityFolder). 그때 못 만들었으면 첫 올리기 때 만든다.
+// - 올릴 수 있는 사람: 로그인한 부원 누구나, 임원진(2026-11-25에 "그 활동의 기자단 확정자만"에서 넓혔다).
+//   지우기는 자기가 올린 것만(임원진은 전부) — 창구가 올린 사람 번호로 확인한다.
 // - 올린 수는 활동 항목에 적어 둔다(mediaCount). 목록을 열 때마다 드라이브를 읽지 않는다.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -28,8 +30,13 @@ export const MAX_FILES = 50;
 
 export const kstDate = (now) => new Date(now + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-// 사진 올리기는 활동 날짜부터 열린다
-export const mediaOpen = (activity, now) => Boolean(activity?.activityDate) && kstDate(now) >= activity.activityDate;
+// 사진 올리기는 활동 날짜 · 시작 시각(한국 시간)부터 열린다. 시작 시각이 없거나 이상하면 그날 0시.
+export const mediaOpensAt = (activity) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(activity?.activityDate || ''))) return NaN;
+  const time = /^\d{2}:\d{2}/.test(String(activity.startTime || '')) ? String(activity.startTime).slice(0, 5) : '00:00';
+  return Date.parse(`${activity.activityDate}T${time}:00+09:00`);
+};
+export const mediaOpen = (activity, now) => now >= mediaOpensAt(activity);
 
 // 화면 · 임원진 목록에 주는 사진 상태
 export const mediaSummary = (activity) => ({
@@ -82,14 +89,14 @@ export const GATEWAY_URL = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-
 
 // 올리기 창구 호출. 창구가 거절한 이유(message)는 그대로 화면에 보여 줄 수 있는 문장이다.
 // config: { url, secret } 또는 그것을 돌려주는 함수
-export const createGateway = (config, fetcher = globalThis.fetch) => async (action, payload) => {
+export const createGateway = (config, fetcher = globalThis.fetch, timeoutMs = 25000) => async (action, payload) => {
   const { url, secret } = (typeof config === 'function' ? await config() : config) || {};
   if (!url || !secret) throw new GatewayError('사진 올리기 설정이 아직 안 됐어요. 임원진에게 알려 주세요.');
   const response = await fetcher(url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     body: JSON.stringify({ ...payload, action, secret }),
-    signal: AbortSignal.timeout(25000)
+    signal: AbortSignal.timeout(timeoutMs)
   });
   let data;
   try { data = await response.json(); } catch { data = null; }
@@ -98,6 +105,32 @@ export const createGateway = (config, fetcher = globalThis.fetch) => async (acti
     throw new GatewayError(data?.message || '드라이브에 닿지 못했어요. 잠시 뒤 다시 해 주세요.');
   }
   return data;
+};
+
+// 설정 표에서 올리기 창구 주소 · 비밀값을 읽는다(없으면 null)
+export const loadGatewayConfig = async (client, settingsTable) => {
+  if (!settingsTable) return null;
+  const found = await client.send(new GetCommand({ TableName: settingsTable, Key: { pk: SETTINGS_PK } }));
+  return found.Item ? { url: found.Item.url, secret: found.Item.secret, updatedAt: found.Item.updatedAt } : null;
+};
+
+// 활동 폴더(`YYYY-MM-DD 활동명`)를 아카이브에 만들고 활동에 잇는다. 활동을 등록할 때 부른다.
+// 실패해도 던지지 않는다 — 활동 등록은 그대로 되고, 폴더는 첫 올리기 때 만들어진다. 반환: 폴더 ID 또는 null
+export const ensureActivityFolder = async (client, activitiesTable, activity, callGateway) => {
+  try {
+    const made = await callGateway('ensureFolder', { type: activity.type, date: activity.activityDate, title: activity.name });
+    if (!folderIdFrom(made.folderId)) return null;
+    await client.send(new UpdateCommand({
+      TableName: activitiesTable, Key: { activityId: activity.activityId },
+      UpdateExpression: 'SET driveFolderId = if_not_exists(driveFolderId, :f)',
+      ConditionExpression: 'attribute_exists(activityId)',
+      ExpressionAttributeValues: { ':f': made.folderId }
+    }));
+    return made.folderId;
+  } catch (error) {
+    console.warn(JSON.stringify({ event: 'activity_folder_not_created', activityId: activity.activityId, name: error?.name, message: error?.message }));
+    return null;
+  }
 };
 
 const parseBody = (event) => {
@@ -118,31 +151,8 @@ export const createHandler = (
   now = () => Date.now(),
   settingsTable = process.env.ADMIN_SETTINGS_TABLE
 ) => {
-  const loadConfig = async () => {
-    if (!settingsTable) return null;
-    const found = await client.send(new GetCommand({ TableName: settingsTable, Key: { pk: SETTINGS_PK } }));
-    return found.Item ? { url: found.Item.url, secret: found.Item.secret, updatedAt: found.Item.updatedAt } : null;
-  };
+  const loadConfig = () => loadGatewayConfig(client, settingsTable);
   const callGateway = gateway || createGateway(loadConfig);
-
-  // 이 부원이 이 활동의 확정된 기자단인가
-  const isConfirmedReporter = async (activityId, memberId) => {
-    let key;
-    do {
-      const page = await client.send(new QueryCommand({
-        TableName: applicationsTable,
-        KeyConditionExpression: 'activityId = :a',
-        FilterExpression: 'memberId = :m AND applicantRole = :r AND #s = :c',
-        ExpressionAttributeNames: { '#s': 'status' },
-        ExpressionAttributeValues: { ':a': activityId, ':m': memberId, ':r': 'REPORTER', ':c': 'CONFIRMED' },
-        ProjectionExpression: 'applicationId',
-        ExclusiveStartKey: key
-      }));
-      if ((page.Items || []).length) return true;
-      key = page.LastEvaluatedKey;
-    } while (key);
-    return false;
-  };
 
   // 드라이브 폴더를 다시 읽어 올린 수를 활동에 적는다
   const recount = async (activity) => {
@@ -254,13 +264,10 @@ export const createHandler = (
         return jsonResponse(400, { message: '알 수 없는 요청이에요.' });
       }
 
-      // ---------- 여기부터는 올리는 사람(기자단 확정자 · 임원진)만 ----------
+      // ---------- 여기부터는 올리기 · 보기 · 지우기(로그인한 부원 · 임원진) ----------
       // 거절은 409로 답한다 — 화면(web/src/main.js)이 401 · 403을 '로그인이 끝났다'로 받아 로그아웃시키기 때문
       if (activity.activityStatus === 'CANCELLED') return jsonResponse(409, { message: '취소된 활동이에요.' });
-      if (!mediaOpen(activity, now())) return jsonResponse(409, { message: '사진은 활동 날부터 올릴 수 있어요.' });
-      if (!admin && !(await isConfirmedReporter(activityId, who.memberId))) {
-        return jsonResponse(409, { message: '이 활동의 기자단으로 확정된 부원만 올릴 수 있어요.' });
-      }
+      if (!mediaOpen(activity, now())) return jsonResponse(409, { message: '사진은 활동이 시작한 뒤부터 올릴 수 있어요.' });
 
       if (method === 'POST' && path.endsWith('/media/start')) {
         const checked = checkFiles(body.files);
