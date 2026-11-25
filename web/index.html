@@ -348,7 +348,9 @@
 
             <section id="adminArchivePanel" class="hidden payment-panel">
               <p class="admin-meta">기자단이 올린 활동 사진 · 영상은 구글 드라이브 ‘하이하이 활동 아카이브’에 담겨요. 활동 폴더는 활동을 등록할 때 자동으로 만들어져요. 여기는 드라이브와 잇는 값을 처음 한 번만 넣는 곳이에요.</p>
-              <form id="archiveForm" class="payment-form">
+              <p id="archiveStatus" class="archive-status" role="status"></p>
+              <button class="secondary-button hidden" type="button" id="archiveToggle" aria-controls="archiveForm" aria-expanded="false">연결 값 보기 · 바꾸기</button>
+              <form id="archiveForm" class="payment-form hidden">
                 <label>웹 앱 URL<input id="archiveUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" required /></label>
                 <label>비밀값<input id="archiveSecret" type="password" autocomplete="off" /></label>
                 <p id="archiveMessage" class="form-message" role="status"></p>

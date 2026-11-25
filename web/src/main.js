@@ -1830,16 +1830,31 @@ $('activityMediaWaive').addEventListener('click', (event) => putActivityMedia({ 
 $('activityFolderUrl').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); $('activityFolderLink').click(); } });
 
 // ---------- 설정 → 사진 아카이브: 올리기 창구(Apps Script) 주소 · 비밀값. 처음 한 번만 넣는다 ----------
+// 이어진 뒤에는 입력 칸을 접어 둔다(바꿀 일이 거의 없다). [연결 값 보기 · 바꾸기]로 다시 편다.
+const showArchiveForm = (open) => {
+  $('archiveForm').classList.toggle('hidden', !open);
+  $('archiveToggle').textContent = open ? '입력 칸 숨기기' : '연결 값 보기 · 바꾸기';
+  $('archiveToggle').setAttribute('aria-expanded', String(open));
+};
+const paintArchiveStatus = (data) => {
+  const connected = Boolean(data.url && data.hasSecret);
+  $('archiveStatus').textContent = connected
+    ? `드라이브와 이어져 있어요${data.updatedAt ? ` · 마지막 저장 ${formatDateTime(new Date(data.updatedAt))}` : ''}`
+    : '아직 이어지지 않았어요. 아래 두 칸을 넣고 저장해 주세요.';
+  $('archiveToggle').classList.toggle('hidden', !connected); // 아직 안 이어졌으면 입력 칸을 늘 보여 준다
+  showArchiveForm(!connected);
+};
 const loadArchiveSettings = async () => {
-  $('archiveMessage').textContent = '불러오는 중…';
+  $('archiveStatus').textContent = '불러오는 중…'; $('archiveMessage').textContent = '';
   try {
     const data = await adminRequest('/admin/media/settings');
     $('archiveUrl').value = data.url || '';
     $('archiveSecret').value = '';
     $('archiveSecret').placeholder = data.hasSecret ? '저장돼 있어요(바꿀 때만 적기)' : '';
-    $('archiveMessage').textContent = data.url && data.hasSecret ? `이어져 있어요${data.updatedAt ? ` · 마지막 저장 ${formatDateTime(new Date(data.updatedAt))}` : ''}` : '아직 이어지지 않았어요. 아래 두 칸을 넣고 저장해 주세요.';
-  } catch (error) { $('archiveMessage').textContent = error.message; }
+    paintArchiveStatus(data);
+  } catch (error) { $('archiveStatus').textContent = error.message; }
 };
+$('archiveToggle').addEventListener('click', () => showArchiveForm($('archiveForm').classList.contains('hidden')));
 $('archiveForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = event.submitter;
@@ -1847,7 +1862,8 @@ $('archiveForm').addEventListener('submit', async (event) => {
   try {
     const data = await adminRequest('/admin/media/settings', { method: 'PUT', body: JSON.stringify({ url: $('archiveUrl').value.trim(), secret: $('archiveSecret').value.trim() }) });
     $('archiveSecret').value = ''; $('archiveSecret').placeholder = '저장돼 있어요(바꿀 때만 적기)';
-    $('archiveMessage').textContent = data.message; showToast(data.message);
+    $('archiveMessage').textContent = ''; showToast(data.message);
+    paintArchiveStatus(data); // 저장하면 입력 칸을 접는다
   } catch (error) { $('archiveMessage').textContent = error.message; }
   finally { button.disabled = false; }
 });
