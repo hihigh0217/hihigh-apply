@@ -978,6 +978,8 @@ const upcomingActivities = (type) => state.activities
 const ICON_CAL = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4"/></svg>';
 const ICON_PIN = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17.5s5.5-5 5.5-9.2a5.5 5.5 0 0 0-11 0c0 4.2 5.5 9.2 5.5 9.2z"/><circle cx="10" cy="8.3" r="2"/></svg>';
 const ICON_PPL = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="7" r="3"/><path d="M2.5 16c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6M13.5 4.6a3 3 0 0 1 0 5.4M15.5 11.8c1.1.6 1.8 2 2 4.2"/></svg>';
+// 남은 자리가 적다(빨간 글씨 · '마감 임박'): 정원 10명 이하는 3자리 이하, 그보다 크면 정원의 20% 이하
+const seatsScarce = (left, capacity) => left > 0 && capacity > 0 && (capacity <= 10 ? left <= 3 : left <= capacity * 0.2);
 const activityCardHtml = (activity) => {
   const availability = getRoleAvailability(activity);
   const left = Math.max(0, (availability.capacity || 0) - (availability.count || 0));
@@ -986,7 +988,7 @@ const activityCardHtml = (activity) => {
   const seats = notOpenYet
     ? `${escapeHtml(formatDateTime(availability.openAt))} 신청 시작`
     : availability.hidden ? `신청 인원 비공개 · ${availability.available ? escapeHtml(availability.label) : '마감'}`
-    : left > 0 ? `모집 ${availability.capacity}명 · 잔여 <b>${left}</b>자리` : availability.available ? `모집 ${availability.capacity}명 · 대기 신청 가능` : `모집 ${availability.capacity}명 · 마감`;
+    : left > 0 ? `모집 ${availability.capacity}명 · <span class="${seatsScarce(left, availability.capacity) ? 'seats-low' : ''}">잔여 <b>${left}</b>자리</span>` : availability.available ? `모집 ${availability.capacity}명 · 대기 신청 가능` : `모집 ${availability.capacity}명 · 마감`;
   let action;
   const started = mediaIsOpen(activity); // 활동이 시작했다 — 취소는 뜻이 없고, 기자단은 사진을 올릴 수 있다
   // 기자단 탭: 활동 당일(00시)부터는 [신청] 대신 [사진 올리기]. 시작 시각 전에는 'HH:MM부터' 회색 버튼, 시작하면 눌린다
@@ -1012,11 +1014,13 @@ const activityCardHtml = (activity) => {
   const [, mm, dd] = String(activity.activityDate || '').split('-').map(Number);
   const wd = shortDate(activity.activityDate).match(/\((.)\)/)?.[1] || '';
   const subSeats = notOpenYet ? `${formatDateTime(availability.openAt)} 오픈` : availability.hidden ? (availability.available ? availability.label : '마감') : left > 0 ? `${left}자리 남음` : availability.available ? '대기 신청 가능' : '마감';
-  const sub = [subSeats, `${wd} ${String(activity.startTime || '').slice(0, 5)}`.trim(), activity.place || '장소 추후 공지'].filter(Boolean).join(' · '); // 남은 자리를 먼저(길면 뒤가 잘린다)
+  const scarce = !notOpenYet && !availability.hidden && seatsScarce(left, availability.capacity);
+  const sub = [`${wd} ${String(activity.startTime || '').slice(0, 5)}`.trim(), activity.place || '장소 추후 공지'].filter(Boolean).join(' · ');
+  const subHtml = `<span class="${scarce ? 'seats-low' : ''}">${escapeHtml(subSeats)}</span>${sub ? ` · ${escapeHtml(sub)}` : ''}`; // 남은 자리를 먼저(길면 뒤가 잘린다)
   const dleft = daysUntil(activity.activityDate);
   const badges = [
     dleft >= 0 && dleft <= 7 ? `<span class="act-dday${dleft <= 1 ? ' soon' : ''}">${dleft === 0 ? '오늘' : dleft === 1 ? '내일' : `D-${dleft}`}</span>` : '',
-    !mine && !notOpenYet && !reporterDay && !availability.hidden && left > 0 && left <= 3 ? '<span class="act-hot">마감 임박</span>' : ''
+    !mine && !reporterDay && scarce ? '<span class="act-hot">마감 임박</span>' : ''
   ].join('');
   return `<li class="act-card" data-activity-id="${escapeHtml(activity.activityId)}">
     <div class="act-date m-only" aria-hidden="true"><small>${mm || ''}월</small><b>${String(dd || '').padStart(2, '0')}</b></div>
@@ -1026,7 +1030,7 @@ const activityCardHtml = (activity) => {
       <p class="act-meta">${ICON_CAL}<span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))}</span></p>
       <p class="act-meta">${ICON_PIN}<span>${escapeHtml(activity.place || '장소 추후 공지')}</span></p>
       <p class="act-meta">${ICON_PPL}<span>${seats}</span></p>
-      <p class="act-sub m-only">${escapeHtml(sub)}</p>
+      <p class="act-sub m-only">${subHtml}</p>
     </div>
     <div class="act-action ${mine ? 'has-mine' : ''}">${action}</div>
   </li>`;

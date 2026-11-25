@@ -1029,6 +1029,8 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
 .act-dday { background: #EEF1EA; color: #4F5A52; }
 .act-dday.soon { background: #1D4F3B; color: #fff; }
 .act-hot { background: #FBE7E4; color: #A3484E; }
+/* 남은 자리가 적을 때(seatsScarce): 'N자리 남음' 빨간 글씨 */
+.seats-low, .seats-low b { color: #B3261E; font-weight: 700; }
 
 
 /* 나의 활동: 비어 있거나 적을 때 신청하러 가기 */
