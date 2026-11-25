@@ -64,12 +64,13 @@ export const createMedia = ({ memberRequest, adminRequest, formatDate, onChanged
   const viewerClose = el('button', 'cta-button ghost', '닫기');
   viewerClose.type = 'button';
   viewer.append(viewerImage, viewerClose);
-  card.append(close, el('p', 'eyebrow', 'ACTIVITY PHOTOS'), title, description, message, grid, picker, pick, progress, adminBox, viewer);
+  card.append(close, el('p', 'eyebrow', 'ACTIVITY PHOTOS'), title, description, grid, message, picker, pick, progress, adminBox, viewer);
   dialog.append(card);
   document.body.append(dialog);
 
   const request = (path, options) => (current.admin ? adminRequest : memberRequest)(`${current.admin ? '/admin' : ''}/activities/${encodeURIComponent(current.activity.activityId)}${path}`, options);
-  const say = (text) => { message.textContent = text || ''; message.classList.toggle('hidden', !text); };
+  // 안내는 회색, 오류(isError)는 빨간 칸으로 눈에 띄게
+  const say = (text, isError = false) => { message.textContent = text || ''; message.classList.toggle('hidden', !text); message.classList.toggle('is-error', Boolean(text) && isError); };
 
   const describe = (media) => {
     const counts = media ? mediaCountLabel(media.photos, media.videos) : '';
@@ -146,12 +147,12 @@ export const createMedia = ({ memberRequest, adminRequest, formatDate, onChanged
   const upload = async (picked) => {
     const files = [...picked];
     if (!files.length || current.busy) return;
-    if (files.length > MAX_FILES) { say(`한 번에 ${MAX_FILES}개까지 올릴 수 있어요. 나눠서 올려 주세요.`); return; }
+    if (files.length > MAX_FILES) { say(`한 번에 ${MAX_FILES}개까지 올릴 수 있어요. 나눠서 올려 주세요.`, true); return; }
     const items = files.map((file) => ({ file, mime: typeOf(file) }));
     const wrong = items.find((i) => !Object.values(EXT_TYPE).includes(i.mime));
-    if (wrong) { say(`${wrong.file.name}: 사진(JPG · PNG · HEIC · WEBP)과 영상(MP4 · MOV)만 올릴 수 있어요.`); return; }
+    if (wrong) { say(`${wrong.file.name}: 사진(JPG · PNG · HEIC · WEBP)과 영상(MP4 · MOV)만 올릴 수 있어요.`, true); return; }
     const big = items.find((i) => i.file.size > (isVideo(i.mime) ? MAX_VIDEO : MAX_IMAGE));
-    if (big) { say(`${big.file.name}: ${isVideo(big.mime) ? '영상은 300MB' : '사진은 20MB'}까지 올릴 수 있어요.`); return; }
+    if (big) { say(`${big.file.name}: ${isVideo(big.mime) ? '영상은 300MB' : '사진은 20MB'}까지 올릴 수 있어요.`, true); return; }
 
     current.busy = true;
     pick.disabled = true;
@@ -174,7 +175,12 @@ export const createMedia = ({ memberRequest, adminRequest, formatDate, onChanged
           const item = items[next]; const ticket = started.uploads[next]; next += 1;
           item.tile.querySelector('.media-state').textContent = '올리는 중';
           const ok = ticket?.uploadUrl ? await send(item.file, item.mime, ticket.uploadUrl, item.tile) : false;
-          if (ok) { done += 1; item.tile.remove(); } else { failed.push(item); item.tile.classList.add('failed'); item.tile.querySelector('.media-state').textContent = '실패'; }
+          if (ok) { done += 1; item.tile.remove(); } else {
+            // 실패 이유: 창구가 준 이유(ticket.error), 없으면 드라이브로 보내다 끊긴 것
+            item.reason = ticket?.error || '드라이브로 보내다가 끊겼어요';
+            failed.push(item); item.tile.classList.add('failed'); item.tile.title = `${item.file.name}: ${item.reason}`;
+            item.tile.querySelector('.media-state').textContent = '실패';
+          }
           tick();
         }
       };
@@ -187,12 +193,13 @@ export const createMedia = ({ memberRequest, adminRequest, formatDate, onChanged
       data.files.forEach((file) => grid.insertBefore(tileFor(file), waiting[0] || null));
       if (done > 0) justUploaded.add(current.activity.activityId);
       applyMedia(data.media);
-      progress.textContent = failed.length ? `${failed.length}개를 못 올렸어요. 다시 골라서 올려 주세요.` : `${done}개를 아카이브에 담았어요.`;
+      progress.textContent = failed.length ? '' : `${done}개를 아카이브에 담았어요.`;
+      if (failed.length) say(`${failed.length}개를 못 올렸어요. (${failed[0].reason}) 인터넷 연결을 확인하고 다시 골라서 올려 주세요.`, true);
     } catch (error) {
       items.forEach((item) => item.tile.remove());
       failed = [];
       progress.textContent = '';
-      say(error.message);
+      say(error.message || '올리지 못했어요. 잠시 후 다시 해 주세요.', true);
     } finally {
       current.busy = false;
       pick.disabled = false;

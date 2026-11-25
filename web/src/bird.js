@@ -37,7 +37,7 @@ export const birdStageOf = (count, minStage = 1) => {
 };
 
 const src = (name) => `/bird/${name}.png`;
-const img = (name, cls = '') => `<img src="${src(name)}" alt="" class="${cls}" draggable="false">`;
+const img = (name, cls = '') => `<img src="${src(name)}" alt="" class="${cls}" width="128" height="128" draggable="false">`;
 
 // 이 새 이름(단계별). 부화 전이면 '수수께끼 알'
 export const birdName = (bird, stage = bird?.stage) => (bird?.species && stage >= 2 ? SPECIES[bird.species].stages[stage] : '수수께끼 알');

@@ -12,7 +12,7 @@
   --lime-100: #D9F49A;
   --cream: #F7F7F2;
   --surface: #FFFFFF;
-  --ink-muted: #737873;
+  --ink-muted: #666B66; /* 크림 배경 대비 4.5:1 이상(2026-11-25) */
   --line: #E4E8E2;
   --line-soft: #EEF0EC;
   --red: #ad3f45;
@@ -548,7 +548,7 @@ body.member-app main { width: 100%; max-width: none; }
 .act-meta > span { min-width: 0; }
 .act-meta svg { width: 17px; height: 17px; margin-top: 2px; flex: none; fill: none; stroke: #6E7A71; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .act-meta b { color: var(--green-950); }
-.act-roster { flex: none; padding: 0; border: 0; background: none; color: #8A928C; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.act-roster { flex: none; padding: 0; border: 0; background: none; color: var(--ink-muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .act-action { grid-area: action; display: grid; gap: 8px; padding: 0 4px; }
 .act-action.has-mine { grid-template-columns: auto 1fr; align-items: center; }
 .act-btn { min-height: 48px; padding: 10px 18px; border: 1px solid var(--btn); border-radius: 999px; color: #fff; background: var(--btn); font-size: 15px; font-weight: 800; white-space: nowrap; }
@@ -955,7 +955,7 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
   .act-action, .act-action.has-mine { grid-template-columns: auto; justify-items: center; gap: 4px; padding: 0; }
   .act-btn { min-height: 38px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; font-weight: 600; }
   .act-mine { display: grid; place-items: center; min-height: 38px; padding: 0 12px; border-radius: 10px; background: #E6F0E2; color: #2F6B4A; font-size: 13px; font-weight: 600; }
-  .act-btn.ghost { min-height: 0; padding: 2px 4px; border: 0; background: none; color: #8A928C; font-size: 11.5px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+  .act-btn.ghost { min-height: 0; padding: 2px 4px; border: 0; background: none; color: var(--ink-muted); font-size: 11.5px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
   .apply-filters { margin-bottom: 14px; }
   .apply-filters .segmented button { white-space: nowrap; }
 
@@ -1016,7 +1016,7 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
 .apply-filters .segmented button { padding-block: 0; }
 /* 작은 글씨 링크(신청 현황)는 글자는 그대로, 누르는 영역만 넓게 */
 .act-roster { position: relative; }
-.act-roster::after { content: ''; position: absolute; inset: -12px -6px; }
+.act-roster::after { content: ''; position: absolute; inset: -14px -8px; } /* 누르는 영역 44px 이상 */
 .me-tag { font-size: 12px; }
 /* 왼쪽 메뉴 아래 링크: 조금 더 잘 보이게 */
 .side-link { color: #4F5A52; font-size: 13.5px; font-weight: 500; }
@@ -1069,7 +1069,7 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
   .act-date small, .act-type, .act-roster, .act-btn.ghost, .act-dday, .act-hot { font-size: 12px; }
   .act-dday, .act-hot { padding: 2px 7px; }
   .act-btn.ghost { position: relative; }
-  .act-btn.ghost::after { content: ''; position: absolute; inset: -12px -8px; }
+  .act-btn.ghost::after { content: ''; position: absolute; inset: -14px -10px; }
   .my-rank { margin-bottom: 14px; }
 }
 .my-extras-button { padding-block: 0; }
@@ -1575,3 +1575,21 @@ dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: 
 .help-list li::marker { color: var(--btn); font-weight: 800; }
 .help-foot { margin: 14px 0 0; color: var(--ink-muted); font-size: 13px; text-align: center; }
 @media (max-width: 560px) { .help-dialog > div { padding: 26px 18px 20px; } }
+
+/* 웹 접근성 점검 반영(2026-11-25) */
+/* 그림에 width · height 를 적어 처음 뜰 때 흔들림을 막고, CSS 가 높이를 안 정한 곳은 비율대로 */
+img { height: auto; }
+#main:focus { outline: none; }
+/* 키보드로 옮겨 다닐 때 보이는 테두리: 모든 버튼 · 링크 · 탭에 하나로 */
+:where(button, a, summary, [role="tab"], [tabindex]):focus-visible { outline: 2px solid var(--green-700); outline-offset: 2px; }
+/* 본문 바로가기(키보드에서 Tab 을 처음 누르면 보임) */
+.skip-link { position: absolute; z-index: 100; top: 8px; left: 8px; padding: 10px 14px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; transform: translateY(-160%); }
+.skip-link:focus-visible { transform: none; outline-color: #fff; }
+/* 휴대폰: 손가락으로 누르는 버튼은 44px 이상 */
+@media (max-width: 860px) {
+  .cta-button, .refresh-button, .my-extras-button, .apply-filters .segmented button, .dash-tabs button, .forest-tabs button, .chips button, .deco-sub button, .deco-tabs button { min-height: 44px; }
+  .act-btn:not(.ghost), .act-mine { min-height: 44px; }
+  .app-top-brand.brand-home, #userMenuButton, .more-link { min-height: 44px; }
+}
+/* 사진 창: 오류는 빨간 칸 */
+.media-message.is-error { border-color: #F1C9C4; background: #FDF1EF; color: #A3362E; font-weight: 600; }
