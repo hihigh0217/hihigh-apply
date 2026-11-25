@@ -3,6 +3,7 @@ import { config } from './config.js';
 import { BIRD_STAGES, birdStageOf, birdArt, birdName, speciesName, eggArt, itemArt, boxArt, preloadBird, ITEMS, ITEM, SLOTS, TIERS, EGG_COUNT } from './bird.js';
 import './styles.css';
 import './addon/addon.css';
+import { watchRefreshSpam } from './easter.js';
 import { createMedia, mediaIsOpen, mediaOpensAt, reporterBacklog, mediaCountLabel } from './media.js';
 
 // 임원진 로그인: 공통 비밀번호 + 이름. 서버가 준 토큰을 이 기기에 보관한다(7일).
@@ -2387,6 +2388,7 @@ elements.newPasswordForm.addEventListener('submit', submitNewPassword);
 elements.cancelNewPasswordButton.addEventListener('click', cancelNewPassword);
 elements.newActivityButton.addEventListener('click', () => openActivityForm());
 elements.refreshActivitiesButton.addEventListener('click', loadActivities);
+watchRefreshSpam(elements.refreshActivitiesButton); // 이스터에그: 연타하면 화난 새 "그만."
 elements.adminOpenButton.addEventListener('click', openAdminView);
 elements.backToMemberButton.addEventListener('click', closeAdminView);
 $('adminLoginBackButton')?.addEventListener('click', closeAdminView);

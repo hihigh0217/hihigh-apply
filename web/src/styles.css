@@ -1598,3 +1598,13 @@ img { height: auto; }
 }
 /* 사진 창: 오류는 빨간 칸 */
 .media-message.is-error { border-color: #F1C9C4; background: #FDF1EF; color: #A3362E; font-weight: 600; }
+
+/* 이스터에그: [새로고침] 연타 → 화난 초록 새 "그만." (src/easter.js) */
+.easter-stop { position: fixed; z-index: 200; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(247, 247, 242, .72); backdrop-filter: blur(2px); cursor: pointer; transition: opacity .35s ease; }
+.easter-stop.out { opacity: 0; }
+.easter-stop-card { display: grid; justify-items: center; gap: 4px; animation: easter-pop .5s cubic-bezier(.2, 1.7, .4, 1) both; }
+.easter-stop img { width: min(82vw, 440px); height: auto; user-select: none; -webkit-user-drag: none; animation: easter-shake .32s .45s ease-in-out 2; }
+.easter-stop p { margin: 0; color: var(--ink); font-size: clamp(40px, 11vw, 64px); font-weight: 900; letter-spacing: -.02em; animation: easter-shake .32s .45s ease-in-out 2; }
+@keyframes easter-pop { 0% { transform: translateY(40px) scale(.3); opacity: 0; } 60% { transform: translateY(-6px) scale(1.06); opacity: 1; } 100% { transform: none; } }
+@keyframes easter-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-7px) rotate(-2deg); } 75% { transform: translateX(7px) rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { .easter-stop-card, .easter-stop img, .easter-stop p { animation: none; } }

@@ -6,6 +6,7 @@
 // - 벌칙: 부서지는(50m~) · 움직이는(80m~) · 한 번만 밟히는 구름(150m~) · 얼음(밀림, 250m~) · 끈끈이(낮게 튐, 250m~) · 벌(닿으면 끝, 위에서 밟으면 처치, 300m~) · 가시(밟으면 끝, 400m~)
 // - 길이 막히지 않게: 끈끈이 · 가시 · 부서지는 발판은 항상 '추가' 발판이고, 길이 되는 발판은 언제나 점프로 닿는 거리에 있다.
 // - 공정하게: 가로 폭(360)과 위로 보이는 거리(400)는 모든 기기에서 같다. 120Hz 고정 계산.
+// - 이스터에그: 가끔(150~400m마다 30%) 화난 초록 새가 배경을 휙 가로질러 날아간다. 닿아도 아무 일 없음(점수 · 판정과 무관).
 const STEP = 1 / 120;
 const W = 360; const ABOVE = 400; const VIEW = 640;
 const G = 1500; const BOUNCE = 760; const SPRING = 1200; const TRAMP = 1550; const STICKY = 470; const MOVE = 270;
@@ -13,6 +14,8 @@ const CANNON = { vy: 1300, time: 1.1 }; // 대포: 약 140m 쭉
 export const METER = 10;
 const rand = (a, b) => a + Math.random() * (b - a);
 // 어려움 정도(0~0.8): 500m까지는 빠르게 오르고, 그 뒤로는 아주 천천히(1,250m에서 최대 0.8) — 500m 넘어서 너무 빡세지 않게
+const CAMEO = new Image(); CAMEO.src = '/easter/angry-bird.webp'; // 467×344
+const CAMEO_W = 150; const CAMEO_H = 110; const CAMEO_TIME = 2.6;
 const hard = (h) => (h < 5000 ? h / 9000 : Math.min(0.8, 5000 / 9000 + (h - 5000) / 30000));
 
 export const createGame = (canvas, { onOver, best = 0 } = {}) => {
@@ -47,7 +50,7 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
   const fill = () => { while (s.topY < s.camTop + 120) { const [a, b] = gapAt(s.topY); s.topY += rand(a, b); addPlatform(s.topY); } };
 
   const reset = () => {
-    s = { t: 0, x: W / 2, y: 30, vx: 0, vy: BOUNCE, face: 1, plats: [{ x: W / 2, y: 20, w: 90, kind: 'normal' }], bees: [], topY: 20, camTop: ABOVE + 30, maxH: 0, squish: 0, dead: 0, cannon: 0, push: 0, flip: 0 };
+    s = { t: 0, x: W / 2, y: 30, vx: 0, vy: BOUNCE, face: 1, plats: [{ x: W / 2, y: 20, w: 90, kind: 'normal' }], bees: [], topY: 20, camTop: ABOVE + 30, maxH: 0, squish: 0, dead: 0, cannon: 0, push: 0, flip: 0, cameo: null, nextCameo: rand(1500, 4000) };
     fill();
   };
   const score = () => Math.floor(s.maxH / METER);
@@ -98,6 +101,12 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     }
     s.squish = Math.max(0, s.squish - dt * 6);
     s.maxH = Math.max(s.maxH, s.y - 30);
+    // 화난 새 카메오: 높이 기준으로 가끔, 화면 기준으로 가로질러 날아간다
+    if (s.cameo) { s.cameo.t += dt; if (s.cameo.t > CAMEO_TIME) s.cameo = null; }
+    else if (s.maxH > s.nextCameo) {
+      if (Math.random() < 0.3) s.cameo = { t: 0, dir: Math.random() < 0.5 ? 1 : -1, y: rand(0.22, 0.5) };
+      s.nextCameo = s.maxH + rand(1500, 4000);
+    }
     s.camTop = Math.max(s.camTop, s.y + ABOVE);
     fill();
     const bottom = s.camTop - VIEW;
@@ -128,6 +137,13 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     // 높이 표시줄(100m마다)
     ctx.strokeStyle = 'rgba(30,42,34,.12)'; ctx.lineWidth = 1; ctx.font = '600 10px Pretendard Variable, Pretendard, sans-serif'; ctx.fillStyle = 'rgba(30,42,34,.35)'; ctx.textAlign = 'left';
     for (let m = Math.ceil((s.camTop - viewH) / 1000) * 1000; m < s.camTop; m += 1000) { if (m <= 0) continue; const y = toY(m + 30); ctx.beginPath(); ctx.setLineDash([4, 6]); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); ctx.setLineDash([]); ctx.fillText(`${m / METER}m`, 6, y - 4); }
+    // 화난 새(배경 장식): 발판보다 뒤에 그린다
+    if (s.cameo && CAMEO.complete && CAMEO.naturalWidth) {
+      const f = s.cameo.t / CAMEO_TIME; const span = W + CAMEO_W * 2;
+      const cx = s.cameo.dir > 0 ? -CAMEO_W + f * span : W + CAMEO_W - f * span;
+      const cy = viewH * s.cameo.y + Math.sin(s.cameo.t * 9) * 6;
+      ctx.drawImage(CAMEO, cx - CAMEO_W / 2, cy - CAMEO_H / 2, CAMEO_W, CAMEO_H);
+    }
     for (const p of s.plats) {
       const x = p.x - p.w / 2; const y = toY(p.y);
       if (p.kind === 'break') { ctx.globalAlpha = p.broken ? 0.5 : 1; ctx.fillStyle = '#C9A57A'; rr(x, y, p.w / 2 - 2, 10, 4); rr(x + p.w / 2 + 2, y + (p.broken ? 4 : 0), p.w / 2 - 2, 10, 4); ctx.globalAlpha = 1; continue; }
