@@ -10,6 +10,7 @@
 // - 올릴 수 있는 사람: 로그인한 부원 누구나, 임원진(2026-11-25에 "그 활동의 기자단 확정자만"에서 넓혔다).
 //   지우기는 자기가 올린 것만(임원진은 전부) — 창구가 올린 사람 번호로 확인한다.
 // - 올린 수는 활동 항목에 적어 둔다(mediaCount). 목록을 열 때마다 드라이브를 읽지 않는다.
+// - 처음 올린 때도 적어 둔다(mediaFirstAt). 화면은 그때부터 30일 동안 기자단 목록에 남겨 더 올릴 수 있게 한다.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 
@@ -178,7 +179,8 @@ export const createHandler = (
     const counts = countMedia(files);
     await client.send(new UpdateCommand({
       TableName: activitiesTable, Key: { activityId: activity.activityId },
-      UpdateExpression: 'SET mediaCount = :n, mediaPhotoCount = :p, mediaVideoCount = :v, mediaUpdatedAt = :t',
+      // 올린 것이 있으면 처음 올린 때를 한 번만 적는다(다시 세어도 바뀌지 않는다)
+      UpdateExpression: `SET mediaCount = :n, mediaPhotoCount = :p, mediaVideoCount = :v, mediaUpdatedAt = :t${counts.total > 0 ? ', mediaFirstAt = if_not_exists(mediaFirstAt, :t)' : ''}`,
       ConditionExpression: 'attribute_exists(activityId)',
       ExpressionAttributeValues: { ':n': counts.total, ':p': counts.photos, ':v': counts.videos, ':t': new Date(now()).toISOString() }
     }));

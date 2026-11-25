@@ -622,7 +622,7 @@ const myItemHtml = (item) => {
   const [label, tone] = MY_STATE[item.state] || MY_STATE.UNKNOWN;
   return `<li class="my-item ${tone === 'muted' ? 'is-muted' : ''}">
     <div class="my-item-main"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(formatMyDate(item.activityDate, item.startTime))} · ${escapeHtml(item.place || '')}</span></div>
-    <div class="my-item-tags"><span class="my-type">${escapeHtml(typeLabel(item.type))}${item.role === 'REPORTER' ? ' · 기자단' : ''}</span><span class="my-state ${tone}">${label}</span>${item.role === 'REPORTER' && ['PARTICIPATED', 'UPCOMING'].includes(item.state) && mediaIsOpen(item) ? `<button class="mini-button" type="button" data-my-media="${escapeHtml(item.activityId)}">사진 올리기</button>` : ''}</div>
+    <div class="my-item-tags"><span class="my-type">${escapeHtml(typeLabel(item.type))}${item.role === 'REPORTER' ? ' · 기자단' : ''}</span><span class="my-state ${tone}">${label}</span>${item.role === 'REPORTER' && ['PARTICIPATED', 'UPCOMING'].includes(item.state) && mediaIsOpen(item) ? `<button class="mini-button" type="button" data-my-media="${escapeHtml(item.activityId)}">${publicActivityById(item.activityId)?.mediaCount > 0 ? '사진 더 올리기' : '사진 올리기'}</button>` : ''}</div>
   </li>`;
 };
 const renderMyActivities = () => {
@@ -875,6 +875,7 @@ const applyMediaChange = (activityId, m) => {
   [pub, adm].forEach((a) => {
     if (!a) return;
     if (m.mediaCount !== undefined) a.mediaCount = m.mediaCount;
+    if (a.mediaCount > 0 && !a.mediaFirstAt) a.mediaFirstAt = new Date().toISOString(); // 서버도 같은 때를 적는다 — 새로 고치기 전에도 30일 남기기가 맞게
     if (m.mediaWaived !== undefined) a.mediaWaived = m.mediaWaived;
   });
   if (adm && m.photos !== undefined) { adm.mediaPhotoCount = m.photos; adm.mediaVideoCount = m.videos; }
@@ -1000,7 +1001,7 @@ const activityCardHtml = (activity) => {
     action = `<button class="act-btn" type="button" data-apply="${escapeHtml(activity.activityId)}" ${availability.available ? '' : 'disabled'}>${label}</button>`;
   }
   // 활동이 시작하면 기자단 탭에서 [사진 올리기](내 활동이 아니어도 올릴 수 있다)
-  if (started && state.selectedRole === 'REPORTER') action += `<button class="act-btn media" type="button" data-media="${escapeHtml(activity.activityId)}">사진 올리기</button>`;
+  if (started && state.selectedRole === 'REPORTER') action += `<button class="act-btn media" type="button" data-media="${escapeHtml(activity.activityId)}">${activity.mediaCount > 0 ? '사진 더 올리기' : '사진 올리기'}</button>`;
   const type = typeLabel(activity.type);
   // 폰 전용: 왼쪽 날짜 칸 + 한 줄 요약
   const [, mm, dd] = String(activity.activityDate || '').split('-').map(Number);
@@ -1049,7 +1050,7 @@ const mediaWaitCardHtml = (activity) => {
 const renderActivities = () => {
   const list = upcomingActivities(state.selectedType);
   const waiting = state.selectedRole === 'REPORTER'
-    ? reporterBacklog(state.activities, todayKst(), media.justUploaded).filter((a) => state.selectedType === 'ALL' || typeLabel(a.type) === typeLabel(state.selectedType))
+    ? reporterBacklog(state.activities, todayKst()).filter((a) => state.selectedType === 'ALL' || typeLabel(a.type) === typeLabel(state.selectedType))
     : [];
   elements.activityStatus.classList.toggle('hidden', list.length + waiting.length > 0);
   elements.activityStatus.textContent = state.selectedType === 'ALL' ? '지금 모집 중인 활동이 없어요. 새 활동이 열리면 여기에 보여요.' : `지금 모집 중인 ${typeLabel(state.selectedType)} 활동이 없어요.`;
