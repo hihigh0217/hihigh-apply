@@ -262,7 +262,7 @@
                 <section class="admin-menu-group"><h2>신청</h2><button class="active" type="button" data-admin-tab="applications">신청자 관리</button></section>
                 <section class="admin-menu-group"><h2>활동</h2><button type="button" data-admin-tab="activities">활동 관리</button></section>
                 <section class="admin-menu-group"><h2>부원</h2><button type="button" data-admin-tab="members">명단</button><button type="button" data-admin-tab="monthly">활동 횟수 · MVP</button></section>
-                <section class="admin-menu-group"><h2>설정</h2><button type="button" data-admin-tab="payment">회비 계좌</button><button type="button" data-admin-tab="season">기수 리셋</button><button type="button" id="adminChangePasswordButton">비밀번호 변경</button></section>
+                <section class="admin-menu-group"><h2>설정</h2><button type="button" data-admin-tab="payment">회비 계좌</button><button type="button" data-admin-tab="archive">사진 아카이브</button><button type="button" data-admin-tab="season">기수 리셋</button><button type="button" id="adminChangePasswordButton">비밀번호 변경</button></section>
               </nav>
               <div class="admin-side-foot m-only"><button type="button" data-admin-proxy="backToMemberButton">부원 화면 보기</button><button type="button" data-admin-proxy="adminLogoutButton">로그아웃</button></div>
             </aside>
@@ -347,6 +347,18 @@
                 <div class="payment-actions"><button class="primary-button" type="submit">저장하기</button><button class="secondary-button" type="button" id="paymentClearButton">계좌 지우기</button></div>
               </form>
               <datalist id="paymentBanks"></datalist>
+            </section>
+
+            <section id="adminArchivePanel" class="hidden payment-panel">
+              <p class="admin-meta">기자단이 올린 활동 사진 · 영상은 구글 드라이브 ‘하이하이 활동 아카이브’에 담겨요. 활동 폴더는 활동을 등록할 때 자동으로 만들어져요. 여기는 드라이브와 잇는 값을 처음 한 번만 넣는 곳이에요.</p>
+              <p id="archiveStatus" class="archive-status" role="status"></p>
+              <button class="secondary-button hidden" type="button" id="archiveToggle" aria-controls="archiveForm" aria-expanded="false">연결 값 보기 · 바꾸기</button>
+              <form id="archiveForm" class="payment-form hidden">
+                <label>웹 앱 URL<input id="archiveUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" required /></label>
+                <label>비밀값<input id="archiveSecret" type="password" autocomplete="off" /></label>
+                <p id="archiveMessage" class="form-message" role="status"></p>
+                <div class="payment-actions"><button class="primary-button" type="submit">저장하기</button></div>
+              </form>
             </section>
 
             <section id="adminSeasonPanel" class="hidden season-panel">
@@ -560,6 +572,15 @@
             <label class="check"><input id="activityHideNames" type="checkbox" /> 신청자 이름 비공개</label>
             <label class="check"><input id="activityHideCount" type="checkbox" /> 신청 인원 수 비공개</label>
             <p>일반 부원·기자단 화면에 적용됩니다. 인원 수 비공개 시 정원·잔여석·게이지와 명단도 숨깁니다. 운영진은 전체 현황을 확인할 수 있습니다.</p>
+          </fieldset>
+          <fieldset class="blind-box activity-media">
+            <legend>활동 사진</legend>
+            <p id="activityMediaHelp"></p>
+            <div id="activityMediaControls">
+              <label>드라이브 폴더 주소<input id="activityFolderUrl" type="url" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off" /></label>
+              <div class="activity-media-row"><button class="mini-button" type="button" id="activityFolderLink">폴더 잇기</button><a class="mini-button" id="activityFolderOpen" target="_blank" rel="noopener">드라이브에서 열기</a><button class="mini-button" type="button" id="activityMediaWaive">사진 없이 내리기</button></div>
+              <p id="activityMediaNote" class="activity-media-note" role="status"></p>
+            </div>
           </fieldset>
           <p class="form-help">활동을 삭제하는 대신 비공개로 전환하면 기존 신청 기록을 안전하게 보존할 수 있습니다.</p>
           <p id="activityFormMessage" class="form-message" role="alert"></p>

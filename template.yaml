@@ -1326,9 +1326,12 @@ Resources:
       CodeUri: hello-world/
       Handler: admin-activities.lambdaHandler
       Description: Lists, creates, and updates activities for authenticated club admins
+      # 새 활동을 등록할 때 아카이브 폴더를 만든다(올리기 창구를 8초까지 기다린다)
+      Timeout: 15
       Environment:
         Variables:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
+          ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
       Policies:
         - Statement:
             - Effect: Allow
@@ -1345,6 +1348,9 @@ Resources:
                 - dynamodb:UpdateItem
                 - dynamodb:DeleteItem
               Resource: !GetAtt ApplicationsTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:GetItem]
+              Resource: !GetAtt AdminSettingsTable.Arn
       Events:
         ListAdminActivities:
           Type: Api

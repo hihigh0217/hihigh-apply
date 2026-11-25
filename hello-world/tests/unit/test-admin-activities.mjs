@@ -88,6 +88,20 @@ describe('admin activities API', () => {
     assert.match(JSON.parse(bad.body).message, /회비/);
   });
 
+  it('새 활동을 등록하면 아카이브 폴더를 만들어 잇고, 못 만들어도 등록은 된다', async () => {
+    const client = { send: async () => ({}) };
+    const make = (ensureFolder) => createAdminActivitiesHandler(client, 'club-activities-dev', () => new Date('2026-07-22T01:00:00.000Z'), () => 'ABC123', 'club-applications-dev', ensureFolder);
+    const seen = [];
+    const linked = await make(async (activity) => { seen.push(activity.name); return 'FOLDER_ID_12345'; })(event('POST', validActivity));
+    assert.equal(linked.statusCode, 201);
+    assert.deepEqual(seen, ['환경정화 봉사']);
+    assert.equal(JSON.parse(linked.body).activity.driveFolderId, 'FOLDER_ID_12345');
+
+    const failed = await make(async () => { throw new Error('창구 꺼짐'); })(event('POST', validActivity));
+    assert.equal(failed.statusCode, 201);
+    assert.equal(JSON.parse(failed.body).activity.driveFolderId, null);
+  });
+
   it('creates an activity with empty counters and audit metadata', async () => {
     let command;
     const client = { send: async (value) => { command = value; return {}; } };

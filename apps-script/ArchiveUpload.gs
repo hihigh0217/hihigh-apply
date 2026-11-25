@@ -4,6 +4,7 @@
  * 신청 사이트 서버(hello-world/media.mjs)만 부른다. 드라이브를 읽고 쓰는 일은 모두 여기서, 공용 계정 이름으로 한다.
  *  - startUploads: 활동 폴더를 찾거나 만들고, 파일마다 드라이브 "이어 올리기 주소"를 만들어 준다.
  *                  파일 내용은 이 스크립트를 지나가지 않는다 — 브라우저가 그 주소로 구글에 바로 보낸다.
+ *  - ensureFolder: 활동을 등록할 때 활동 폴더를 미리 만든다(이미 있으면 그 폴더).
  *  - listFiles:    활동 폴더 안 파일 목록(올린 수 세기 · 미리 보기)
  *  - trashFile:    파일 하나를 휴지통으로(올린 본인 것 또는 임원진)
  *  - checkFolder:  임원진이 붙여 넣은 폴더가 아카이브 부서 폴더 바로 아래인지 확인
@@ -13,7 +14,7 @@
  *  1. script.google.com → 새 프로젝트 → 이 파일 내용을 붙여 넣는다.
  *  2. 함수 archiveSetup 을 [실행] → 권한 허용 → 실행 기록에 나온 비밀값을 적어 둔다.
  *  3. 배포 → 새 배포 → 유형 "웹 앱" → 실행 계정 "나" · 액세스 "모든 사용자" → 웹 앱 URL 을 적어 둔다.
- *  4. 웹 앱 URL · 비밀값을 신청 사이트 배포 값(ArchiveGatewayUrl · ArchiveGatewaySecret)에 넣는다.
+ *  4. 웹 앱 URL · 비밀값을 신청 사이트 임원진 화면 → 설정 → 사진 아카이브에 한 번 넣는다.
  * 코드를 고친 뒤에는: 배포 → 배포 관리 → 수정(연필) → 버전 "새 버전" → 배포 (URL · 비밀값이 그대로다).
  * 비밀값이 맞지 않는 요청은 아무것도 하지 않는다. 쓰기는 아래 부서 폴더 3개 바로 아래의 활동 폴더 안으로만 한다.
  */
@@ -71,6 +72,7 @@ function doPost(e) {
   try {
     switch (req.action) {
       case 'startUploads': return archiveReply_(archiveStartUploads_(req));
+      case 'ensureFolder': return archiveReply_(archiveEnsureFolder_(req));
       case 'listFiles': return archiveReply_(archiveListFiles_(req));
       case 'trashFile': return archiveReply_(archiveTrashFile_(req));
       case 'checkFolder': return archiveReply_(archiveCheckFolder_(req));
@@ -137,6 +139,13 @@ function archiveStartUploads_(req) {
     else u.uploadUrl = uploadUrl;
   });
   return { ok: true, folderId: folder.getId(), folderUrl: folder.getUrl(), uploads: uploads };
+}
+
+/** 요청: { type, date, title } → 응답: { ok, folderId, folderUrl } — 종류에 맞는 부서 폴더 아래에 `YYYY-MM-DD 활동명` */
+function archiveEnsureFolder_(req) {
+  const folder = archiveFindOrCreateFolder_(req);
+  if (!folder) return { ok: false, code: 'BAD_REQUEST', message: '활동 종류 · 날짜 · 이름을 확인해 주세요.' };
+  return { ok: true, folderId: folder.getId(), folderUrl: folder.getUrl() };
 }
 
 /** 요청: { folderId } → 응답: { ok, files: [{ id, name, mimeType, size, createdTime, thumbnailLink, uploader }] } */
