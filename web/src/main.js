@@ -890,7 +890,9 @@ let mediaOpenTimer = 0;
 const scheduleMediaOpen = () => {
   window.clearTimeout(mediaOpenTimer);
   const now = Date.now();
-  const next = Math.min(...state.activities.map(mediaOpensAt).filter((t) => t > now));
+  // 다음으로 화면이 바뀌는 때: 활동 당일 00시(기자단 [신청] → 회색 [사진 올리기]) 또는 시작 시각(눌리게)
+  const dayStart = (a) => Date.parse(`${a.activityDate}T00:00:00+09:00`);
+  const next = Math.min(...state.activities.flatMap((a) => [dayStart(a), mediaOpensAt(a)]).filter((t) => t > now));
   if (Number.isFinite(next) && next - now < 24 * 3600 * 1000) mediaOpenTimer = window.setTimeout(() => renderActivities(), next - now + 500);
 };
 // 오늘(한국 시간)부터 활동 날짜까지 며칠 남았는지
@@ -987,17 +989,24 @@ const activityCardHtml = (activity) => {
     : left > 0 ? `모집 ${availability.capacity}명 · 잔여 <b>${left}</b>자리` : availability.available ? `모집 ${availability.capacity}명 · 대기 신청 가능` : `모집 ${availability.capacity}명 · 마감`;
   let action;
   const started = mediaIsOpen(activity); // 활동이 시작했다 — 취소는 뜻이 없고, 기자단은 사진을 올릴 수 있다
+  // 기자단 탭: 활동 당일(00시)부터는 [신청] 대신 [사진 올리기]. 시작 시각 전에는 'HH:MM부터' 회색 버튼, 시작하면 눌린다
+  const reporterDay = state.selectedRole === 'REPORTER' && activity.activityDate <= todayKst();
+  const opensAt = String(activity.startTime || '').slice(0, 5);
+  const mediaButton = started
+    ? `<button class="act-btn media" type="button" data-media="${escapeHtml(activity.activityId)}">사진 올리기</button>`
+    : `<button class="act-btn media waiting" type="button" disabled>사진 올리기${opensAt ? `<small>${escapeHtml(opensAt)}부터</small>` : ''}</button>`;
   if (mine) {
     const waiting = mine.state === 'WAITLISTED';
     action = `<span class="act-mine ${waiting ? 'wait' : ''}">${waiting ? (mine.waitlistNo ? `대기 ${mine.waitlistNo}번` : '대기 중') : '신청 완료'}${mine.role === 'REPORTER' ? ' · 기자단' : ''}</span>
       ${!waiting && Number(activity.fee) > 0 ? `<button class="act-btn pay" type="button" data-pay="${escapeHtml(activity.activityId)}">회비 안내</button>` : ''}
       ${started ? '' : `<button class="act-btn ghost" type="button" data-cancel="${escapeHtml(activity.activityId)}" data-cancel-role="${escapeHtml(mine.role || 'MEMBER')}">${waiting ? '대기 취소' : '신청 취소'}</button>`}`;
+    if (reporterDay) action += mediaButton;
+  } else if (reporterDay) {
+    action = mediaButton; // 내 활동이 아니어도 올릴 수 있다
   } else {
     const label = availability.action === '신청하기' ? '<span class="d-only">활동 </span>신청<span class="d-only">하기</span>' : escapeHtml(availability.action);
     action = `<button class="act-btn" type="button" data-apply="${escapeHtml(activity.activityId)}" ${availability.available ? '' : 'disabled'}>${label}</button>`;
   }
-  // 활동이 시작하면 기자단 탭에서 [사진 올리기](내 활동이 아니어도 올릴 수 있다)
-  if (started && state.selectedRole === 'REPORTER') action += `<button class="act-btn media" type="button" data-media="${escapeHtml(activity.activityId)}">사진 올리기</button>`;
   const type = typeLabel(activity.type);
   // 폰 전용: 왼쪽 날짜 칸 + 한 줄 요약
   const [, mm, dd] = String(activity.activityDate || '').split('-').map(Number);
@@ -1007,7 +1016,7 @@ const activityCardHtml = (activity) => {
   const dleft = daysUntil(activity.activityDate);
   const badges = [
     dleft >= 0 && dleft <= 7 ? `<span class="act-dday${dleft <= 1 ? ' soon' : ''}">${dleft === 0 ? '오늘' : dleft === 1 ? '내일' : `D-${dleft}`}</span>` : '',
-    !mine && !notOpenYet && !availability.hidden && left > 0 && left <= 3 ? '<span class="act-hot">마감 임박</span>' : ''
+    !mine && !notOpenYet && !reporterDay && !availability.hidden && left > 0 && left <= 3 ? '<span class="act-hot">마감 임박</span>' : ''
   ].join('');
   return `<li class="act-card">
     <div class="act-date m-only" aria-hidden="true"><small>${mm || ''}월</small><b>${String(dd || '').padStart(2, '0')}</b></div>

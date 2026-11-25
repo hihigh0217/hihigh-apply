@@ -551,7 +551,7 @@ body.member-app main { width: 100%; max-width: none; }
 .act-roster { flex: none; padding: 0; border: 0; background: none; color: var(--ink-muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .act-action { grid-area: action; display: grid; gap: 8px; padding: 0 4px; }
 .act-action.has-mine { grid-template-columns: auto 1fr; align-items: center; }
-.act-btn { min-height: 48px; padding: 10px 18px; border: 1px solid var(--btn); border-radius: 999px; color: #fff; background: var(--btn); font-size: 15px; font-weight: 800; white-space: nowrap; }
+.act-btn { min-height: 42px; padding: 8px 18px; border: 1px solid var(--btn); border-radius: 999px; color: #fff; background: var(--btn); font-size: 15px; font-weight: 800; white-space: nowrap; }
 .act-btn:hover:not(:disabled) { background: var(--btn-dark); }
 .act-btn:disabled { border-color: #E2E5DE; color: #8F978F; background: #F1F3EE; opacity: 1; }
 .act-btn.ghost { color: var(--ink); background: #fff; border-color: #D6DBD2; }
@@ -1520,6 +1520,10 @@ dialog.game-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: 
 
 /* ---------- 활동 사진 · 영상 올리기 (SCR-S05, media.js) ---------- */
 .act-btn.media { grid-column: 1 / -1; }
+.act-btn.media:disabled { cursor: default; font-weight: 700; }
+/* 당일 · 시작 전: 버튼 폭은 [사진 올리기]와 같게, 시각은 아래 작은 줄 */
+.act-btn.media.waiting { display: inline-grid; place-content: center; gap: 1px; padding-block: 5px; line-height: 1.15; }
+.act-btn.media.waiting small { font-size: 11px; font-weight: 600; }
 .media-wait .act-mine { text-align: center; }
 .act-card.media-wait { border-color: #E3EBD9; background: #FBFCF8; }
 .act-dday.media-tag { background: var(--butter); color: var(--amber); }
@@ -1586,7 +1590,7 @@ img { height: auto; }
 /* 휴대폰: 손가락으로 누르는 버튼은 44px 이상 */
 @media (max-width: 860px) {
   .cta-button, .refresh-button, .my-extras-button, .apply-filters .segmented button, .dash-tabs button, .forest-tabs button, .chips button, .deco-sub button, .deco-tabs button { min-height: 44px; }
-  .act-btn:not(.ghost), .act-mine { min-height: 44px; }
+  .act-btn:not(.ghost), .act-mine { min-height: 40px; } /* 피드백: 조금 얇게(44 → 40, 2026-11-25) */
   .app-top-brand.brand-home, #userMenuButton, .more-link { min-height: 44px; }
 }
 /* 사진 창: 오류는 빨간 칸 */
