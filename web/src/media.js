@@ -27,9 +27,14 @@ export const mediaOpensAt = (activity) => {
 };
 export const mediaIsOpen = (activity, now = Date.now()) => now >= mediaOpensAt(activity);
 
-// 기자단 목록에 날짜가 지나도 남는 활동: 올린 것이 없고 임원진이 내리지 않은 것(+ 방금 올린 것은 이번에 화면을 닫을 때까지)
-export const reporterBacklog = (activities, today, justUploaded = new Set()) => activities
-  .filter((a) => a.activityDate < today && a.mediaWaived !== true && (!(a.mediaCount > 0) || justUploaded.has(a.activityId)))
+// 기자단 목록에 날짜가 지나도 남는 활동(임원진이 내리지 않은 것):
+// - 올린 것이 없으면 올릴 때까지 남는다.
+// - 올린 뒤에도 처음 올린 때부터 30일 동안 남는다(더 올릴 수 있게). 그 뒤 화면에서 내려간다.
+//   처음 올린 때(mediaFirstAt)를 모르는 옛 기록은 활동 날짜부터 센다.
+export const MEDIA_KEEP_DAYS = 30;
+const keepUntil = (a) => (Date.parse(a.mediaFirstAt) || Date.parse(`${a.activityDate}T00:00:00+09:00`)) + MEDIA_KEEP_DAYS * 86400000;
+export const reporterBacklog = (activities, today, now = Date.now()) => activities
+  .filter((a) => a.activityDate < today && a.mediaWaived !== true && (!(a.mediaCount > 0) || now < keepUntil(a)))
   .sort((a, b) => `${a.activityDate}${a.startTime}`.localeCompare(`${b.activityDate}${b.startTime}`));
 
 export const mediaCountLabel = (photos, videos) => [photos ? `사진 ${photos}` : '', videos ? `영상 ${videos}` : ''].filter(Boolean).join(' · ');
@@ -43,7 +48,6 @@ const el = (tag, className, text) => {
 
 export const createMedia = ({ memberRequest, adminRequest, formatDate, onChanged }) => {
   let current = null; // { activity, admin, busy }
-  const justUploaded = new Set();
 
   // ---------- 창 뼈대 ----------
   const dialog = el('dialog', 'roster-dialog media-dialog');
@@ -197,7 +201,6 @@ export const createMedia = ({ memberRequest, adminRequest, formatDate, onChanged
       [...grid.querySelectorAll('.media-tile:not(.uploading)')].forEach((node) => node.remove());
       const waiting = [...grid.children];
       data.files.forEach((file) => grid.insertBefore(tileFor(file), waiting[0] || null));
-      if (done > 0) justUploaded.add(current.activity.activityId);
       applyMedia(data.media);
       progress.textContent = failed.length ? '' : `${done}개를 아카이브에 담았어요.`;
       if (failed.length) say(`${failed.length}개를 못 올렸어요. (${failed[0].reason}) 인터넷 연결을 확인하고 다시 골라서 올려 주세요.`, true);
@@ -239,5 +242,5 @@ export const createMedia = ({ memberRequest, adminRequest, formatDate, onChanged
     if (openNow) load(); else say('사진은 활동이 시작한 뒤부터 올릴 수 있어요.');
   };
 
-  return { open, justUploaded };
+  return { open };
 };

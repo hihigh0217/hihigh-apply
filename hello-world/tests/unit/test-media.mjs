@@ -182,6 +182,15 @@ describe('올린 뒤 · 목록 · 지우기', () => {
     assert.equal(client.updates[0].ExpressionAttributeValues[':n'], 2);
   });
 
+  it('처음 올린 때를 한 번만 적는다(올린 것이 없으면 적지 않는다)', async () => {
+    const withFiles = fakeClient({ item: { ...activity, driveFolderId: 'FOLDER_ID_12345' } });
+    await handler(withFiles, fakeGateway({ listFiles: { files: [{ id: 'f1', name: 'a.jpg', mimeType: 'image/jpeg' }] } }))(memberEvent('GET', '/activities/{activityId}/media'));
+    assert.match(withFiles.updates[0].UpdateExpression, /mediaFirstAt = if_not_exists\(mediaFirstAt, :t\)/);
+    const empty = fakeClient({ item: { ...activity, driveFolderId: 'FOLDER_ID_12345' } });
+    await handler(empty, fakeGateway({ listFiles: { files: [] } }))(memberEvent('GET', '/activities/{activityId}/media'));
+    assert.doesNotMatch(empty.updates[0].UpdateExpression, /mediaFirstAt/);
+  });
+
   it('폴더가 아직 없으면 0개', async () => {
     const gateway = fakeGateway();
     const result = await handler(fakeClient(), gateway)(memberEvent('GET', '/activities/{activityId}/media'));

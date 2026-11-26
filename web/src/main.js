@@ -624,7 +624,7 @@ const myItemHtml = (item) => {
   const [label, tone] = MY_STATE[item.state] || MY_STATE.UNKNOWN;
   return `<li class="my-item ${tone === 'muted' ? 'is-muted' : ''}">
     <div class="my-item-main"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(formatMyDate(item.activityDate, item.startTime))} · ${escapeHtml(item.place || '')}</span></div>
-    <div class="my-item-tags"><span class="my-type">${escapeHtml(typeLabel(item.type))}${item.role === 'REPORTER' ? ' · 기자단' : ''}</span><span class="my-state ${tone}">${label}</span>${item.role === 'REPORTER' && ['PARTICIPATED', 'UPCOMING'].includes(item.state) && mediaIsOpen(item) ? `<button class="mini-button" type="button" data-my-media="${escapeHtml(item.activityId)}">사진 올리기</button>` : ''}</div>
+    <div class="my-item-tags"><span class="my-type">${escapeHtml(typeLabel(item.type))}${item.role === 'REPORTER' ? ' · 기자단' : ''}</span><span class="my-state ${tone}">${label}</span>${item.role === 'REPORTER' && ['PARTICIPATED', 'UPCOMING'].includes(item.state) && mediaIsOpen(item) ? `<button class="mini-button" type="button" data-my-media="${escapeHtml(item.activityId)}">${publicActivityById(item.activityId)?.mediaCount > 0 ? '사진 더 올리기' : '사진 올리기'}</button>` : ''}</div>
   </li>`;
 };
 const renderMyActivities = () => {
@@ -877,6 +877,7 @@ const applyMediaChange = (activityId, m) => {
   [pub, adm].forEach((a) => {
     if (!a) return;
     if (m.mediaCount !== undefined) a.mediaCount = m.mediaCount;
+    if (a.mediaCount > 0 && !a.mediaFirstAt) a.mediaFirstAt = new Date().toISOString(); // 서버도 같은 때를 적는다 — 새로 고치기 전에도 30일 남기기가 맞게
     if (m.mediaWaived !== undefined) a.mediaWaived = m.mediaWaived;
   });
   if (adm && m.photos !== undefined) { adm.mediaPhotoCount = m.photos; adm.mediaVideoCount = m.videos; }
@@ -1000,7 +1001,7 @@ const activityCardHtml = (activity) => {
   const reporterDay = state.selectedRole === 'REPORTER' && activity.activityDate <= todayKst();
   const opensAt = String(activity.startTime || '').slice(0, 5);
   const mediaButton = started
-    ? `<button class="act-btn media" type="button" data-media="${escapeHtml(activity.activityId)}">사진 올리기</button>`
+    ? `<button class="act-btn media" type="button" data-media="${escapeHtml(activity.activityId)}">${activity.mediaCount > 0 ? '사진 더 올리기' : '사진 올리기'}</button>`
     : `<button class="act-btn media waiting" type="button" disabled>사진 올리기${opensAt ? `<small>${escapeHtml(opensAt)}부터</small>` : ''}</button>`;
   if (mine) {
     const waiting = mine.state === 'WAITLISTED';
@@ -1064,7 +1065,7 @@ const mediaWaitCardHtml = (activity) => {
 const renderActivities = () => {
   const list = upcomingActivities(state.selectedType);
   const waiting = state.selectedRole === 'REPORTER'
-    ? reporterBacklog(state.activities, todayKst(), media.justUploaded).filter((a) => matchesType(state.selectedType, a.type))
+    ? reporterBacklog(state.activities, todayKst()).filter((a) => matchesType(state.selectedType, a.type))
     : [];
   elements.activityStatus.classList.toggle('hidden', list.length + waiting.length > 0);
   elements.activityStatus.textContent = state.selectedType === 'ALL' ? '지금 모집 중인 활동이 없어요. 새 활동이 열리면 여기에 보여요.' : `지금 모집 중인 ${filterLabel(state.selectedType)} 활동이 없어요.`;
@@ -1854,7 +1855,7 @@ const showArchiveForm = (open) => {
 const paintArchiveStatus = (data) => {
   const connected = Boolean(data.url && data.hasSecret);
   $('archiveStatus').textContent = connected
-    ? `드라이브와 이어져 있어요${data.updatedAt ? ` · 마지막 저장 ${formatDateTime(new Date(data.updatedAt))}` : ''}`
+    ? `드라이브와 이어져 있어요${data.season ? ` · 지금은 ${data.season}기 폴더에 담아요` : ''}${data.updatedAt ? ` · 마지막 저장 ${formatDateTime(new Date(data.updatedAt))}` : ''}`
     : '아직 이어지지 않았어요. 아래 두 칸을 넣고 저장해 주세요.';
   $('archiveToggle').classList.toggle('hidden', !connected); // 아직 안 이어졌으면 입력 칸을 늘 보여 준다
   showArchiveForm(!connected);
@@ -2174,6 +2175,7 @@ const loadSeasonPreview = async () => {
     seasonState.preview = p;
     $('seasonCountActivities').textContent = p.activities; $('seasonCountApplications').textContent = p.applications;
     $('seasonCountAdjustments').textContent = p.adjustments; $('seasonCountKeep').textContent = p.keepActivities;
+    $('seasonNow').textContent = p.season ? `현재는 ${p.season}기입니다. 리셋하면 ${p.nextSeason}기로 넘어가고, 활동 사진은 아카이브의 ${p.nextSeason}기 폴더에 담겨요.` : '';
     $('seasonMessage').textContent = `${p.today} 기준이에요. 먼저 [백업 받기]를 눌러 주세요.`;
   } catch (error) { $('seasonMessage').textContent = error.message; }
 };
@@ -2202,10 +2204,10 @@ const backupSeason = async () => {
 };
 const resetSeason = async () => {
   const p = seasonState.preview;
-  if (!window.confirm(`지난 활동 ${p?.activities ?? '?'}개와 신청 기록 ${p?.applications ?? '?'}건, 보정 ${p?.adjustments ?? '?'}건을 지울까요?\n모든 부원 나무가 씨앗부터 다시 시작해요. 되돌릴 수 없어요.`)) return;
+  if (!window.confirm(`${p?.season ? `현재는 ${p.season}기입니다. ${p.nextSeason}기로 가는 거 맞나요?\n\n` : ''}지난 활동 ${p?.activities ?? '?'}개와 신청 기록 ${p?.applications ?? '?'}건, 보정 ${p?.adjustments ?? '?'}건을 지울까요?\n모든 부원 나무가 씨앗부터 다시 시작해요. 되돌릴 수 없어요.`)) return;
   const button = $('seasonResetButton'); button.disabled = true; button.textContent = '지우는 중…';
   try {
-    const r = await adminRequest('/admin/season/reset', { method: 'POST', body: JSON.stringify({ confirm: $('seasonConfirmInput').value.trim(), backupConfirmed: seasonState.backupDone }) });
+    const r = await adminRequest('/admin/season/reset', { method: 'POST', body: JSON.stringify({ confirm: $('seasonConfirmInput').value.trim(), backupConfirmed: seasonState.backupDone, ...(p?.season ? { fromSeason: p.season } : {}) }) });
     showToast(r.message);
     await Promise.all([loadAdminActivities(), loadAdminApplications(), loadActivities()]);
     await loadSeasonPreview();
