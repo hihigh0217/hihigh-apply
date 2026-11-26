@@ -82,6 +82,10 @@ const elements = Object.fromEntries(ids.map((id) => [id, document.getElementById
 const typeTone = (type) => ({ 버킷: 'bucket', 행사: 'event' })[typeLabel(type)] || '';
 const roleLabel = (role) => role === 'REPORTER' ? '기자단' : '일반 부원';
 const typeLabel = (type) => ({ VOLUNTEER: '봉사', BUCKET: '버킷', EVENT: '행사', 봉사: '봉사', 버킷: '버킷', 행사: '행사' })[type] || type || '활동';
+// 활동 종류 필터: 전체 · 봉사 · 버킷 · 행사(행사는 몇 개 없어서 버킷과 한 버튼, 2026-11-26)
+const typeGroup = (type) => (typeLabel(type) === '봉사' ? 'VOLUNTEER' : 'BUCKET_EVENT');
+const matchesType = (filter, type) => filter === 'ALL' || typeGroup(type) === filter;
+const filterLabel = (filter) => ({ VOLUNTEER: '봉사', BUCKET_EVENT: '버킷 · 행사' })[filter] || '';
 const statusLabel = (status) => ({ CONFIRMED: '확정', WAITLISTED: '대기', CANCELLED: '취소', REPLACEMENT_NEEDED: '대타 필요', ACTIVITY_CANCELLED: '활동 취소' })[status] || status || '-';
 const attendanceLabel = (status) => status === 'ABSENT' ? '불참' : '참여';
 const recruitmentLabel = (status) => status === 'CLOSED' ? '모집 마감' : '모집 중';
@@ -974,7 +978,7 @@ document.addEventListener('click', (event) => {
 
 const upcomingActivities = (type) => state.activities
   .filter((a) => a.activityDate >= todayKst())
-  .filter((a) => type === 'ALL' || typeLabel(a.type) === typeLabel(type))
+  .filter((a) => matchesType(type, a.type))
   .sort((a, b) => `${a.activityDate}${a.startTime}`.localeCompare(`${b.activityDate}${b.startTime}`));
 const ICON_CAL = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4"/></svg>';
 const ICON_PIN = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17.5s5.5-5 5.5-9.2a5.5 5.5 0 0 0-11 0c0 4.2 5.5 9.2 5.5 9.2z"/><circle cx="10" cy="8.3" r="2"/></svg>';
@@ -1060,10 +1064,10 @@ const mediaWaitCardHtml = (activity) => {
 const renderActivities = () => {
   const list = upcomingActivities(state.selectedType);
   const waiting = state.selectedRole === 'REPORTER'
-    ? reporterBacklog(state.activities, todayKst(), media.justUploaded).filter((a) => state.selectedType === 'ALL' || typeLabel(a.type) === typeLabel(state.selectedType))
+    ? reporterBacklog(state.activities, todayKst(), media.justUploaded).filter((a) => matchesType(state.selectedType, a.type))
     : [];
   elements.activityStatus.classList.toggle('hidden', list.length + waiting.length > 0);
-  elements.activityStatus.textContent = state.selectedType === 'ALL' ? '지금 모집 중인 활동이 없어요. 새 활동이 열리면 여기에 보여요.' : `지금 모집 중인 ${typeLabel(state.selectedType)} 활동이 없어요.`;
+  elements.activityStatus.textContent = state.selectedType === 'ALL' ? '지금 모집 중인 활동이 없어요. 새 활동이 열리면 여기에 보여요.' : `지금 모집 중인 ${filterLabel(state.selectedType)} 활동이 없어요.`;
   elements.activityList.innerHTML = waiting.map(mediaWaitCardHtml).join('') + list.map(activityCardHtml).join('');
   scheduleMediaOpen();
   // 홈: 가까운 3개만
