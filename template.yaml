@@ -1270,6 +1270,12 @@ Resources:
             Method: put
             Auth:
               Authorizer: ClubAdminAuthorizer
+        # 소개 사이트(하이하이 웹) 인사이트가 읽는 기수별 합계 — 숫자만, 인증 없음
+        PublicSeasonStats:
+          Type: Api
+          Properties:
+            Path: /stats/seasons
+            Method: get
 
   GetAdminMonthlyStatsFunction:
     Type: AWS::Serverless::Function

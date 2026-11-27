@@ -8,6 +8,8 @@
 // - 기수별 신청 추이: 리셋 직전에 이번 기수 신청 건수(지울 지난 활동의 신청 중 취소 · 대타 필요 빼고)를 설정 표 SEASON_STATS 에 저장한다.
 //   GET /admin/season/stats → { season, current(지금 남은 신청 중 취소 빼고 — 진행 중인 기수), history: [{ season, total, source }] }
 //   PUT /admin/season/stats { season, total } → 시스템 전 기수 숫자를 손으로 넣거나 고친다(total: null 이면 지움). 지금 기수보다 앞만.
+//   GET /stats/seasons (공개, 인증 없음) → { season, current, history: [{ season, total }] } — 하이하이 웹(소개 사이트) 인사이트가 서버에서 읽는다.
+//     기수별 합계 숫자만(이름 · 활동별 숫자 없음). 입력값이 없어 고칠 수 없다.
 //   한 신청은 그 활동이 지워지는 기수에 한 번만 센다(리셋 때 남는 앞으로의 활동 신청은 다음 기수 몫).
 // - { dryRun: true } 면 지울 개수와 지금 기수(season) · 다음 기수(nextSeason)만 돌려준다. 실제로 지우려면 { confirm: '리셋', backupConfirmed: true } (화면에서 엑셀 백업을 먼저 받아야 버튼이 눌린다).
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
@@ -81,6 +83,20 @@ export const createHandler = (
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
   gateway = null // 올리기 창구 호출(새 기수 폴더 만들기). tables.settings 가 없으면 기수를 다루지 않는다
 ) => async (event) => {
+  // ---------- 공개 합계(소개 사이트용) ----------
+  if (String(event?.resource || event?.path || '').endsWith('/stats/seasons') && event.httpMethod === 'GET') {
+    if (!tables.settings) return jsonResponse(500, { message: '서버 설정 오류가 발생했습니다.' });
+    try {
+      const [season, totals, applications] = await Promise.all([
+        loadSeason(client, tables.settings), loadSeasonStats(client, tables.settings),
+        scanAll(client, tables.applications, '#s', { '#s': 'status' })
+      ]);
+      return jsonResponse(200, { season, current: applications.filter(countable).length, history: statsHistory(totals).map(({ season: s, total }) => ({ season: s, total })) });
+    } catch (error) {
+      console.error('public season stats failed', error);
+      return jsonResponse(500, { message: '추이를 불러오지 못했어요.' });
+    }
+  }
   const adminName = event?.requestContext?.authorizer?.adminName;
   if (!adminName) return jsonResponse(401, { message: '임원진 로그인이 필요해요.' });
   let body = {};

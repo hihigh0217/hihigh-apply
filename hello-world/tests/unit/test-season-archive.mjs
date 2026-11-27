@@ -138,3 +138,17 @@ test('추이: 지난 기수 숫자를 손으로 넣고 고치고 지우기 — �
   r = JSON.parse((await h(statsEv('PUT', { season: 11, total: null }))).body);
   assert.deepEqual(r.history, []);
 });
+
+test('추이: 공개 GET /stats/seasons 는 로그인 없이 기수별 합계 숫자만(누가 · 언제 고쳤는지는 빼고), PUT 은 못 한다', async () => {
+  const db = fakeDb(); const h = createResetHandler(db, tbl, () => NOW, async () => {});
+  await h(statsEv('PUT', { season: 11, total: 518 }));
+  const pub = (method) => h({ httpMethod: method, resource: '/stats/seasons', body: method === 'PUT' ? JSON.stringify({ season: 10, total: 1 }) : null, requestContext: {} });
+  const r = await pub('GET');
+  assert.equal(r.statusCode, 200);
+  const body = JSON.parse(r.body);
+  assert.deepEqual(Object.keys(body).sort(), ['current', 'history', 'season']);
+  assert.deepEqual(body.history, [{ season: 11, total: 518 }]);
+  assert.equal(body.current, db.tables.apps.filter((a) => !['CANCELLED', 'REPLACEMENT_NEEDED'].includes(a.status)).length);
+  assert.equal((await pub('PUT')).statusCode, 401);
+  assert.equal(db.settings[SEASON_STATS_PK].totals[10], undefined);
+});
