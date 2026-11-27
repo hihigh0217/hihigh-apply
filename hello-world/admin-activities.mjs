@@ -10,6 +10,10 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import { newestActivityFirst } from './activity-order.mjs';
 import { normalizeFee } from './payment.mjs';
+import { createGateway, ensureActivityFolder, loadGatewayConfig } from './media.mjs';
+
+// 활동 종류: 봉사 · 버킷 · 행사(FN-S10)
+export const ACTIVITY_TYPES = ['VOLUNTEER', 'BUCKET', 'EVENT'];
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -69,8 +73,8 @@ const parseBody = (event) => {
   if (value.name.length < 2 || value.name.length > 80) {
     return { error: '활동명은 2자 이상 80자 이하로 입력해 주세요.' };
   }
-  if (!['VOLUNTEER', 'BUCKET'].includes(value.type)) {
-    return { error: '활동 유형은 봉사 또는 버킷이어야 합니다.' };
+  if (!ACTIVITY_TYPES.includes(value.type)) {
+    return { error: '활동 유형은 봉사, 버킷, 행사 중 하나여야 합니다.' };
   }
   if (!isRealDate(value.activityDate)) {
     return { error: '올바른 활동 날짜를 입력해 주세요.' };
@@ -127,6 +131,11 @@ const adminActivity = (activity) => ({
   confirmedCount: activity.confirmedCount || 0,
   reporterCount: activity.reporterCount || 0,
   memberWaitlistCount: activity.memberWaitlistCount || 0,
+  driveFolderId: activity.driveFolderId || null,
+  mediaCount: activity.mediaCount || 0,
+  mediaPhotoCount: activity.mediaPhotoCount || 0,
+  mediaVideoCount: activity.mediaVideoCount || 0,
+  mediaWaived: activity.mediaWaived === true,
   createdAt: activity.createdAt,
   updatedAt: activity.updatedAt
 });
@@ -220,7 +229,8 @@ export const createAdminActivitiesHandler = (
   tableName = process.env.ACTIVITIES_TABLE,
   now = () => new Date(),
   randomFactory = () => randomBytes(3).toString('hex').toUpperCase(),
-  applicationsTable = process.env.APPLICATIONS_TABLE
+  applicationsTable = process.env.APPLICATIONS_TABLE,
+  ensureFolder = null // (activity) => 폴더 ID 또는 null. 새 활동의 아카이브 폴더를 만든다(FN-S11)
 ) => async (event) => {
   if (!tableName) {
     console.error('ACTIVITIES_TABLE environment variable is missing');
@@ -351,9 +361,11 @@ export const createAdminActivitiesHandler = (
         ConditionExpression: 'attribute_not_exists(activityId)'
       }));
       console.info('Admin activity created', { adminEmail, activityId });
+      // 아카이브에 활동 폴더를 만들어 잇는다. 못 만들어도 등록은 끝난 것이다(첫 올리기 때 다시 만든다).
+      const driveFolderId = ensureFolder ? await ensureFolder(item).catch(() => null) : null;
       return jsonResponse(201, {
         message: '활동이 등록되었습니다.',
-        activity: adminActivity(item)
+        activity: adminActivity(driveFolderId ? { ...item, driveFolderId } : item)
       });
     } catch (error) {
       if (error?.name === 'ConditionalCheckFailedException') {
@@ -506,4 +518,9 @@ export const createAdminActivitiesHandler = (
   }
 };
 
-export const lambdaHandler = createAdminActivitiesHandler();
+// 폴더 만들기는 8초까지만 기다린다(이 함수의 제한 시간 15초 안에서 답하려고)
+const folderGateway = createGateway(() => loadGatewayConfig(dynamo, process.env.ADMIN_SETTINGS_TABLE), globalThis.fetch, 8000);
+export const lambdaHandler = createAdminActivitiesHandler(
+  undefined, undefined, undefined, undefined, undefined,
+  (activity) => ensureActivityFolder(dynamo, process.env.ACTIVITIES_TABLE, activity, folderGateway)
+);

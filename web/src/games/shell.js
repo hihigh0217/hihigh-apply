@@ -30,7 +30,8 @@ const rankHtml = (data) => {
   return rows.length ? `<ol class="game-rank">${rows.join('')}</ol><p class="game-sub">${data.players}명 참여 · ${shortDay(data.period.start)} ~ ${shortDay(data.period.end)}</p>` : '<p class="game-sub">아직 기록이 없어요.</p>';
 };
 
-export const openGames = async ({ get, post }, pick = null) => {
+// onBox(kind): 'found' = 판 끝에 깃털 상자를 주움(상자 수만 갱신), 'open' = [지금 열기]를 누름(게임 창은 여기서 닫는다)
+export const openGames = async ({ get, post, onBox }, pick = null) => {
   if (!dialog) build();
   if (!dialog.open) { dialog.showModal(); document.documentElement.classList.add('game-open'); }
   const overlay = $q('.game-overlay'); const panel = $q('.game-panel');
@@ -55,17 +56,27 @@ export const openGames = async ({ get, post }, pick = null) => {
     // 테스트 사이트에서만: 게임 고르기
     const picker = data.picker ? `<div class="game-picker" role="group" aria-label="게임 고르기">${data.games.map((g) => `<button type="button" data-pick="${esc(g.id)}" class="${g.id === data.game.id ? 'on' : ''}">${esc(g.name)}</button>`).join('')}</div><p class="game-sub">테스트용 게임 고르기 · 운영에선 기간마다 자동으로 바뀌어요</p>` : '';
     show('ready', `<p class="game-kicker">SECRET GAME</p><h2>${esc(data.game.name)}</h2><p class="game-tap">화면을 누르면 시작</p>${picker}`);
-    panel.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); if (b.dataset.pick !== data.game.id) openGames({ get, post }, b.dataset.pick); }));
+    panel.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); if (b.dataset.pick !== data.game.id) openGames({ get, post, onBox }, b.dataset.pick); }));
   };
   const game = mod.createGame($q('.game-canvas'), {
     best: data.me?.best || 0,
     onOver: async (score) => {
       readyAt = Date.now() + 700;
-      show('over', `<p class="game-kicker">GAME OVER</p><p class="game-score">${score}<small>${esc(data.game.unit)}</small></p><p class="game-badge" hidden></p><div class="game-rank-wrap"><p class="game-sub">기록 저장 중…</p></div><button class="game-again" type="button">다시 하기</button>`);
+      show('over', `<p class="game-kicker">GAME OVER</p><p class="game-score">${score}<small>${esc(data.game.unit)}</small></p><p class="game-badge" hidden></p><div class="game-drop" hidden></div><div class="game-rank-wrap"><p class="game-sub">기록 저장 중…</p></div><button class="game-again" type="button">다시 하기</button>`);
       const wrap = panel.querySelector('.game-rank-wrap'); const badge = panel.querySelector('.game-badge');
       panel.querySelector('.game-again').addEventListener('click', (e) => { e.stopPropagation(); readyAt = 0; start(); });
       if (runId) {
-        try { const r = await post('/games/score', { runId, score, game: data.game.id }); game.setBest(r.best); if (r.newBest) { badge.hidden = false; badge.textContent = '내 최고 기록!'; } }
+        try {
+          const r = await post('/games/score', { runId, score, game: data.game.id }); game.setBest(r.best);
+          if (r.newBest) { badge.hidden = false; badge.textContent = '내 최고 기록!'; }
+          if (r.box) {
+            const drop = panel.querySelector('.game-drop');
+            drop.hidden = false;
+            drop.innerHTML = '<img src="/bird/box.png" alt="" class="game-drop-box"><b>깃털 상자를 주웠어요!</b><button type="button" class="game-drop-open">지금 열기</button>';
+            drop.querySelector('.game-drop-open').addEventListener('click', (e) => { e.stopPropagation(); dialog.close(); onBox?.('open'); });
+            onBox?.('found');
+          }
+        }
         catch (error) { badge.hidden = false; badge.textContent = error.message; }
         runId = null;
       } else { badge.hidden = false; badge.textContent = '인터넷 연결이 없어 기록은 저장되지 않았어요.'; }
@@ -73,6 +84,6 @@ export const openGames = async ({ get, post }, pick = null) => {
     }
   });
   current = { game };
-  overlay.onclick = (e) => { if (overlay.dataset.mode === 'ready' || (overlay.dataset.mode === 'over' && !e.target.closest('.game-rank-wrap'))) start(); };
+  overlay.onclick = (e) => { if (overlay.dataset.mode === 'ready' || (overlay.dataset.mode === 'over' && !e.target.closest('.game-rank-wrap, .game-drop'))) start(); };
   showReady();
 };

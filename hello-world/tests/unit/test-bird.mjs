@@ -1,7 +1,7 @@
 // 내 새: 단계 · 상자 · 뽑기 · 꾸미기 · 조각 교환(bird.mjs) + /me/bird/* 핸들러 + 랭킹 노출 + 운영진 상자 주기
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boxesAvailable, exchange, forestBird, ITEMS, newBird, openBox, PITY, publicBird, setEquip, SPECIES, stageOf, syncBird } from '../../bird.mjs';
+import { boxesAvailable, collectedAll, forestBird, ITEMS, newBird, openBox, PITY, publicBird, setEquip, SPECIES, stageOf, syncBird } from '../../bird.mjs';
 import { createHandler } from '../../my-activities.mjs';
 import { buildForest } from '../../forest.mjs';
 import { createHandler as createMemberHandler } from '../../member-auth.mjs';
@@ -29,7 +29,7 @@ test('상자 수 = 가입 선물 1 + 참여 횟수 + 운영진 선물 − 연 �
   assert.equal(boxesAvailable(null, 5), 0);
 });
 
-test('상자 열기: 확률 구간대로 등급, 중복이면 깃털 조각, 없으면 409', () => {
+test('상자 열기: 확률 구간대로 등급, 이미 가진 건 안 나옴, 없으면 409', () => {
   let b = newBird(0, () => 0);
   // 0.1 → 일반(70% 안), 다음 0 → 그 등급 첫 아이템
   let r = openBox(b, 0, 0, seq(0.1, 0));
@@ -37,10 +37,11 @@ test('상자 열기: 확률 구간대로 등급, 중복이면 깃털 조각, 없
   assert.equal(r.result.itemId, ITEMS.find((i) => i.tier === 0).id);
   assert.equal(r.bird.opened, 1);
   assert.throws(() => openBox(r.bird, 0, 0, seq(0.1, 0)), /열 수 있는 상자가 없어요/);
-  r = openBox(r.bird, 1, 0, seq(0.1, 0)); // 같은 아이템 → 조각
-  assert.equal(r.result.duplicate, true);
-  assert.equal(r.bird.shards, 1);
-  assert.equal(r.bird.items.length, 1);
+  const first = r.result.itemId;
+  r = openBox(r.bird, 1, 0, seq(0.1, 0)); // 같은 자리를 뽑아도 남은 일반 아이템 중에서
+  assert.notEqual(r.result.itemId, first);
+  assert.equal(r.bird.items.length, 2);
+  assert.equal(r.bird.shards, undefined);
   assert.equal(openBox(b, 0, 0, seq(0.8, 0)).result.tier, 1); // 70~95 희귀
   assert.equal(openBox(b, 0, 0, seq(0.97, 0)).result.tier, 2); // 95~ 전설
 });
@@ -62,14 +63,19 @@ test('꾸미기: 부화 전 409, 가진 것 · 맞는 칸만', () => {
   assert.deepEqual(setEquip(b, 1, { head: 'sprout', bg: 'sky', face: '' }).equip, { head: 'sprout', bg: 'sky' });
 });
 
-test('깃털 조각 5개 → 없는 일반 아이템', () => {
-  const b = { ...newBird(0, () => 0), items: ['sprout'], shards: 5 };
-  assert.throws(() => exchange(b, 'crown'), /일반 아이템만/);
-  assert.throws(() => exchange(b, 'sprout'), /이미 가진/);
-  assert.throws(() => exchange({ ...b, shards: 4 }, 'sky'), /5개/);
-  const n = exchange(b, 'sky');
-  assert.deepEqual(n.items, ['sprout', 'sky']);
-  assert.equal(n.shards, 0);
+test('그 등급을 다 모았으면 남은 등급에서, 다 모으면 상자를 열 수 없다', () => {
+  const commons = ITEMS.filter((i) => i.tier === 0).map((i) => i.id);
+  const b = { ...newBird(0, () => 0), items: commons };
+  const r = openBox(b, 20, 0, seq(0.1, 0.1, 0));
+  assert.ok(r.result.tier >= 1);
+  assert.ok(!commons.includes(r.result.itemId));
+  let all = newBird(0, () => 0);
+  for (let i = 0; i < ITEMS.length; i += 1) all = openBox(all, 30, 0, seq(Math.random(), Math.random(), Math.random())).bird;
+  assert.equal(new Set(all.items).size, ITEMS.length);
+  assert.equal(collectedAll(all), true);
+  assert.throws(() => openBox(all, 30, 0), /모두 모았어요/);
+  assert.equal(publicBird(all, 30).boxes, 0);
+  assert.equal(publicBird(all, 30).complete, true);
 });
 
 test('부화 전에는 무슨 새인지 화면 · 랭킹에 보내지 않는다', () => {

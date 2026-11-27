@@ -1,8 +1,10 @@
 import { initGateScene } from './gate-scene.js';
 import { config } from './config.js';
-import { BIRD_STAGES, birdStageOf, birdArt, birdName, speciesName, eggArt, itemArt, boxArt, preloadBird, ITEMS, ITEM, SLOTS, TIERS, EGG_COUNT, SHARD_COST } from './bird.js';
+import { BIRD_STAGES, birdStageOf, birdArt, birdName, speciesName, eggArt, itemArt, boxArt, preloadBird, ITEMS, ITEM, SLOTS, TIERS, EGG_COUNT } from './bird.js';
 import './styles.css';
 import './addon/addon.css';
+import { watchRefreshSpam } from './easter.js';
+import { createMedia, mediaIsOpen, mediaOpensAt, reporterBacklog, mediaCountLabel } from './media.js';
 
 // 임원진 로그인: 공통 비밀번호 + 이름. 서버가 준 토큰을 이 기기에 보관한다(7일).
 const ADMIN_TOKEN_KEY = 'hihighAdminToken';
@@ -76,8 +78,14 @@ const ids = [
 ];
 const elements = Object.fromEntries(ids.map((id) => [id, document.getElementById(id)]));
 
+// 종류 뱃지 색: 봉사(기본) · 버킷 · 행사
+const typeTone = (type) => ({ 버킷: 'bucket', 행사: 'event' })[typeLabel(type)] || '';
 const roleLabel = (role) => role === 'REPORTER' ? '기자단' : '일반 부원';
-const typeLabel = (type) => ({ VOLUNTEER: '봉사', BUCKET: '버킷', 봉사: '봉사', 버킷: '버킷' })[type] || type || '활동';
+const typeLabel = (type) => ({ VOLUNTEER: '봉사', BUCKET: '버킷', EVENT: '행사', 봉사: '봉사', 버킷: '버킷', 행사: '행사' })[type] || type || '활동';
+// 활동 종류 필터: 전체 · 봉사 · 버킷 · 행사(행사는 몇 개 없어서 버킷과 한 버튼, 2026-11-26)
+const typeGroup = (type) => (typeLabel(type) === '봉사' ? 'VOLUNTEER' : 'BUCKET_EVENT');
+const matchesType = (filter, type) => filter === 'ALL' || typeGroup(type) === filter;
+const filterLabel = (filter) => ({ VOLUNTEER: '봉사', BUCKET_EVENT: '버킷 · 행사' })[filter] || '';
 const statusLabel = (status) => ({ CONFIRMED: '확정', WAITLISTED: '대기', CANCELLED: '취소', REPLACEMENT_NEEDED: '대타 필요', ACTIVITY_CANCELLED: '활동 취소' })[status] || status || '-';
 const attendanceLabel = (status) => status === 'ABSENT' ? '불참' : '참여';
 const recruitmentLabel = (status) => status === 'CLOSED' ? '모집 마감' : '모집 중';
@@ -245,7 +253,7 @@ const treeSummaryHtml = (count, { big = false, grow = false } = {}) => {
       <ol class="bs-steps${grow ? ' grow' : ''}" style="--f:${f.toFixed(3)}" aria-label="성장 단계 ${t.index + 1}/${BIRD_STAGES.length}"><span class="bs-fill" aria-hidden="true"></span>${BIRD_STAGES.map((st) => `<li class="${st.stage <= t.stage ? 'done' : ''}${st.stage === t.stage ? ' cur' : ''}">${escapeHtml(st.name)}</li>`).join('')}</ol>
       <div class="bs-foot">
         <p class="bs-next">${t.next ? `${escapeHtml(t.next.name)}까지 <b>${t.remain}회</b> 남았어요` : '다 자랐어요! 이제 마음껏 꾸며 봐요'}</p>
-        ${boxes && !big ? `<span class="bs-box"><img src="/bird/box.png" alt="" draggable="false"><span>깃털 상자 <b>${boxes}</b>개</span></span>` : ''}
+        ${boxes && !big ? `<span class="bs-box"><img src="/bird/box.png" alt="" width="128" height="128" draggable="false"><span>깃털 상자 <b>${boxes}</b>개</span></span>` : ''}
       </div>
     </div>
   </div>`;
@@ -257,7 +265,7 @@ const renderTrees = (count, { grow = false } = {}) => {
   const b = dash.bird;
   // 나의 활동 카드: 글은 줄이고 버튼 두 개만(상자 수는 버튼 안 숫자로)
   const actions = b ? `<div class="bird-actions">
-      <button class="cta-button bird-box-button" type="button" data-box-open ${b.boxes ? '' : 'disabled'}><img src="/bird/box.png" alt="" draggable="false">${b.boxes ? `상자 열기<span class="btn-count">${b.boxes}</span>` : '상자 없음'}</button>
+      <button class="cta-button bird-box-button" type="button" data-box-open ${b.boxes ? '' : 'disabled'}><img src="/bird/box.png" alt="" width="128" height="128" draggable="false">${b.boxes ? `상자 열기<span class="btn-count">${b.boxes}</span>` : '상자 없음'}</button>
       <button class="cta-button ghost" type="button" data-deco-open>꾸미기</button>
     </div>` : '';
   $('dashTree').innerHTML = `<h2 class="tree-card-title sr-only">${escapeHtml(name)}님의 새</h2>${treeSummaryHtml(count, { big: true, grow })}${actions}<button class="my-extras-button m-only" type="button" data-my-extras aria-expanded="${dash.extrasOpen ? 'true' : 'false'}">${dash.extrasOpen ? '접기' : '성장 단계 보기'}</button>`;
@@ -518,12 +526,12 @@ const renderBoxReveal = () => {
   $('boxSheet').innerHTML = `<div class="reveal ${TIER_CLASS[result.tier]}">
     <span class="tier-badge ${TIER_CLASS[result.tier]}">${TIERS[result.tier]} · ${SLOTS.find(([k]) => k === item.slot)[1]}</span>
     <div class="big-bird pop-in">${art}</div>
-    <h2 id="boxTitle">${escapeHtml(item.name)}${result.duplicate ? '가 또 나왔어요' : '를 얻었어요!'}</h2>
-    <p class="bird-sub">${result.duplicate ? `이미 있는 아이템이라 깃털 조각 1개로 바꿨어요. (조각 ${bird.shards}/${SHARD_COST})` : hatched ? `${escapeHtml(birdName(bird))}에게 바로 입혀 봤어요.` : '알이 깨어나면 입힐 수 있어요.'}</p>
+    <h2 id="boxTitle">${escapeHtml(item.name)}를 얻었어요!</h2>
+    <p class="bird-sub">${hatched ? `${escapeHtml(birdName(bird))}에게 바로 입혀 봤어요.` : '알이 깨어나면 입힐 수 있어요.'}</p>
     ${bird.boxes ? `<p class="box-left">남은 깃털 상자 ${bird.boxes}개</p>` : ''}
     <div class="bird-btns">
       ${bird.boxes ? '<button class="cta-button ghost" type="button" data-box-next>다음 상자 열기</button>' : '<button class="cta-button ghost" type="button" data-bird-close>나중에</button>'}
-      ${hatched && !result.duplicate ? `<button class="cta-button" type="button" data-wear="${item.id}">바로 입기</button>` : `<button class="cta-button" type="button" data-bird-close>좋아요</button>`}
+      ${hatched ? `<button class="cta-button" type="button" data-wear="${item.id}">바로 입기</button>` : `<button class="cta-button" type="button" data-bird-close>좋아요</button>`}
     </div></div>`;
   renderTrees(dash.count); renderTree(dash.count);
   writeSeen({ ...readSeen(), boxes: bird.boxes });
@@ -545,51 +553,48 @@ $('boxDialog').addEventListener('click', async (e) => {
 });
 $('boxDialog').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-box-tap]')) { e.preventDefault(); tapBox(); } });
 
-// 4) 꾸미기: 왼쪽(폰은 위) 큰 새, 오른쪽 칸별 아이템. 누르면 바로 입혀 보고 [저장하기]
-const decoState = { slot: 'head', equip: {}, swap: false };
+// 4) 꾸미기: 왼쪽(폰은 위) 큰 새, 오른쪽 [옷장 · 배경]. 옷장 안은 머리 · 얼굴 · 몸. 가진 아이템만 보여 준다(전체 개수는 비밀)
+const WEAR_SLOTS = SLOTS.filter(([k]) => k !== 'bg');
+const decoState = { cat: 'wear', slot: 'head', equip: {} };
 const renderDeco = () => {
   const b = dash.bird;
   const hatched = b.stage >= 2;
   const owned = new Set(b.items || []);
-  const list = ITEMS.filter((i) => i.slot === decoState.slot);
-  const commonsLeft = ITEMS.filter((i) => i.tier === 0 && !owned.has(i.id));
+  const slot = decoState.cat === 'bg' ? 'bg' : decoState.slot;
+  const list = ITEMS.filter((i) => i.slot === slot && owned.has(i.id));
+  const tab = (key, label, attr, on) => `<button type="button" role="tab" class="${on ? 'on' : ''}" aria-selected="${on}" ${attr}="${key}">${label}</button>`;
+  const empty = slot === 'bg' ? '아직 배경이 없어요. 깃털 상자에서 나와요.' : `아직 ${SLOTS.find(([k]) => k === slot)[1]} 아이템이 없어요. 깃털 상자에서 나와요.`;
   $('decoSheet').innerHTML = `<button class="dialog-close" type="button" data-bird-close aria-label="닫기">×</button>
     <div class="deco-grid">
       <div class="deco-stage"><div class="big-bird">${hatched ? birdArt({ ...b, equip: decoState.equip }) : birdArt(b)}</div><b>${escapeHtml(birdName(b))}</b></div>
       <div class="deco-side">
         <h2 id="decoTitle">${escapeHtml(birdName(b))} 꾸미기</h2>
         ${hatched ? '' : '<p class="bird-sub">알이 깨어나면 입힐 수 있어요. 지금은 모은 아이템만 볼 수 있어요.</p>'}
-        <div class="deco-tabs" role="tablist">${SLOTS.map(([k, n]) => `<button type="button" role="tab" class="${decoState.slot === k ? 'on' : ''}" aria-selected="${decoState.slot === k}" data-deco-slot="${k}">${n}</button>`).join('')}</div>
-        <div class="deco-items">${list.map((i) => owned.has(i.id)
-    ? `<button type="button" class="deco-item ${decoState.equip[i.slot] === i.id ? 'on' : ''} ${TIER_CLASS[i.tier]}" data-deco-item="${i.id}" ${hatched ? '' : 'disabled'} aria-pressed="${decoState.equip[i.slot] === i.id}">${hatched ? birdArt({ ...b, equip: {} }, { preview: i.id }) : itemArt(i.id)}<span>${escapeHtml(i.name)}</span></button>`
-    : `<span class="deco-item locked"><span class="q">?</span><span>${TIERS[i.tier]}</span></span>`).join('')}</div>
-        <div class="deco-box"><span>깃털 상자 <b>${b.boxes}</b>개 · 조각 <b>${b.shards}</b>/${SHARD_COST}</span>${b.boxes ? '<button class="mini-button" type="button" data-deco-box>상자 열기</button>' : ''}${b.shards >= SHARD_COST && commonsLeft.length ? '<button class="mini-button" type="button" data-deco-swap>조각 교환</button>' : ''}</div>
-        ${decoState.swap ? `<div class="deco-swap"><p>조각 ${SHARD_COST}개로 받을 일반 아이템을 골라 주세요</p>${commonsLeft.map((i) => `<button type="button" class="mini-button" data-swap-item="${i.id}">${escapeHtml(i.name)}</button>`).join('')}</div>` : ''}
-        <p class="deco-note">일반 70% · 희귀 25% · 전설 5% · 10번 안에 희귀 이상이 없으면 10번째는 희귀 이상</p>
+        <div class="deco-tabs" role="tablist">${tab('wear', '옷장', 'data-deco-cat', decoState.cat === 'wear')}${tab('bg', '배경', 'data-deco-cat', decoState.cat === 'bg')}</div>
+        ${decoState.cat === 'wear' ? `<div class="deco-sub" role="tablist">${WEAR_SLOTS.map(([k, n]) => tab(k, n, 'data-deco-slot', decoState.slot === k)).join('')}</div>` : ''}
+        <div class="deco-items">${list.length ? list.map((i) => `<button type="button" class="deco-item ${decoState.equip[i.slot] === i.id ? 'on' : ''} ${TIER_CLASS[i.tier]}" data-deco-item="${i.id}" ${hatched ? '' : 'disabled'} aria-pressed="${decoState.equip[i.slot] === i.id}">${hatched ? birdArt({ ...b, equip: {} }, { preview: i.id }) : itemArt(i.id)}<span>${escapeHtml(i.name)}</span></button>`).join('') : `<p class="deco-empty">${empty}</p>`}</div>
+        <div class="deco-box">${b.complete ? '<span>아이템을 모두 모았어요!</span>' : `<span>깃털 상자 <b>${b.boxes}</b>개</span>${b.boxes ? '<button class="mini-button" type="button" data-deco-box>상자 열기</button>' : ''}`}</div>
+        <p class="deco-note">상자에서는 아직 없는 아이템만 나와요.</p>
         <div class="bird-btns"><button class="cta-button ghost" type="button" data-bird-close>닫기</button><button class="cta-button" type="button" data-deco-save ${hatched ? '' : 'disabled'}>저장하기</button></div>
       </div>
     </div>`;
 };
 const openDeco = () => {
   if (!dash.bird) { openEggPicker(); return; }
-  decoState.equip = { ...(dash.bird.equip || {}) }; decoState.swap = false;
+  decoState.equip = { ...(dash.bird.equip || {}) };
   renderDeco();
   if (!$('decoDialog').open) $('decoDialog').showModal();
 };
 $('decoDialog').addEventListener('click', async (e) => {
   const t = e.target;
   if (t.closest('[data-bird-close]')) { $('decoDialog').close(); return; }
+  const cat = t.closest('[data-deco-cat]');
+  if (cat) { decoState.cat = cat.dataset.decoCat; renderDeco(); return; }
   const slot = t.closest('[data-deco-slot]');
   if (slot) { decoState.slot = slot.dataset.decoSlot; renderDeco(); return; }
   const it = t.closest('[data-deco-item]');
   if (it) { const id = it.dataset.decoItem; const s = ITEM[id].slot; decoState.equip[s] = decoState.equip[s] === id ? null : id; renderDeco(); return; }
   if (t.closest('[data-deco-box]')) { $('decoDialog').close(); openBoxDialog(); return; }
-  if (t.closest('[data-deco-swap]')) { decoState.swap = !decoState.swap; renderDeco(); return; }
-  const sw = t.closest('[data-swap-item]');
-  if (sw) {
-    try { const data = await memberRequest('/me/bird/exchange', { method: 'POST', body: JSON.stringify({ itemId: sw.dataset.swapItem }) }); dash.bird = data.bird; decoState.swap = false; decoState.slot = ITEM[sw.dataset.swapItem].slot; renderDeco(); renderTrees(dash.count); showToast(`${ITEM[sw.dataset.swapItem].name}로 바꿨어요.`); } catch (error) { showToast(error.message); }
-    return;
-  }
   const save = t.closest('[data-deco-save]');
   if (save) {
     save.disabled = true;
@@ -619,7 +624,7 @@ const myItemHtml = (item) => {
   const [label, tone] = MY_STATE[item.state] || MY_STATE.UNKNOWN;
   return `<li class="my-item ${tone === 'muted' ? 'is-muted' : ''}">
     <div class="my-item-main"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(formatMyDate(item.activityDate, item.startTime))} · ${escapeHtml(item.place || '')}</span></div>
-    <div class="my-item-tags"><span class="my-type">${escapeHtml(typeLabel(item.type))}${item.role === 'REPORTER' ? ' · 기자단' : ''}</span><span class="my-state ${tone}">${label}</span></div>
+    <div class="my-item-tags"><span class="my-type">${escapeHtml(typeLabel(item.type))}${item.role === 'REPORTER' ? ' · 기자단' : ''}</span><span class="my-state ${tone}">${label}</span>${item.role === 'REPORTER' && ['PARTICIPATED', 'UPCOMING'].includes(item.state) && mediaIsOpen(item) ? `<button class="mini-button" type="button" data-my-media="${escapeHtml(item.activityId)}">${publicActivityById(item.activityId)?.mediaCount > 0 ? '사진 더 올리기' : '사진 올리기'}</button>` : ''}</div>
   </li>`;
 };
 const renderMyActivities = () => {
@@ -660,7 +665,7 @@ const openMyActivities = async () => {
     elements.myActivitiesSummary.innerHTML = `
       <article class="my-total"><span>지금까지 참여</span><strong>${s.participated || 0}<small>회</small></strong></article>
       <article><span>이번 달</span><strong>${s.thisMonth || 0}<small>회</small></strong></article>
-      <article><span>봉사 · 버킷</span><strong>${s.volunteer || 0}<small> · </small>${s.bucket || 0}</strong></article>
+      <article><span>봉사 · 버킷 · 행사</span><strong>${s.volunteer || 0}<small> · </small>${s.bucket || 0}<small> · </small>${s.event || 0}</strong></article>
       <article><span>참여 예정</span><strong>${s.upcoming || 0}<small>개</small></strong></article>`;
     const items = data.items || [];
     if (!items.length) {
@@ -865,6 +870,37 @@ const myApplicationFor = (activityId) => {
   return mine && (mine.state === 'UPCOMING' || mine.state === 'WAITLISTED') ? mine : null;
 };
 const todayKst = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+// ---------- 사진 올리기(FN-S12 · S13 · S14) — 창과 올리기는 media.js ----------
+const applyMediaChange = (activityId, m) => {
+  const pub = state.activities.find((a) => a.activityId === activityId);
+  const adm = state.adminActivities.find((a) => a.activityId === activityId);
+  [pub, adm].forEach((a) => {
+    if (!a) return;
+    if (m.mediaCount !== undefined) a.mediaCount = m.mediaCount;
+    if (a.mediaCount > 0 && !a.mediaFirstAt) a.mediaFirstAt = new Date().toISOString(); // 서버도 같은 때를 적는다 — 새로 고치기 전에도 30일 남기기가 맞게
+    if (m.mediaWaived !== undefined) a.mediaWaived = m.mediaWaived;
+  });
+  if (adm && m.photos !== undefined) { adm.mediaPhotoCount = m.photos; adm.mediaVideoCount = m.videos; }
+  if (adm && m.driveFolderId !== undefined) adm.driveFolderId = m.driveFolderId;
+  renderActivities();
+  if (adm) renderAdminActivities();
+};
+const media = createMedia({
+  memberRequest: (path, options) => memberRequest(path, options),
+  adminRequest: (path, options) => adminRequest(path, options),
+  formatDate: (date) => formatDate(date),
+  onChanged: applyMediaChange
+});
+// 활동 시작 시각이 되면 목록을 다시 그린다([사진 올리기]가 생기고 [신청 취소]가 사라진다)
+let mediaOpenTimer = 0;
+const scheduleMediaOpen = () => {
+  window.clearTimeout(mediaOpenTimer);
+  const now = Date.now();
+  // 다음으로 화면이 바뀌는 때: 활동 당일 00시(기자단 [신청] → 회색 [사진 올리기]) 또는 시작 시각(눌리게)
+  const dayStart = (a) => Date.parse(`${a.activityDate}T00:00:00+09:00`);
+  const next = Math.min(...state.activities.flatMap((a) => [dayStart(a), mediaOpensAt(a)]).filter((t) => t > now));
+  if (Number.isFinite(next) && next - now < 24 * 3600 * 1000) mediaOpenTimer = window.setTimeout(() => renderActivities(), next - now + 500);
+};
 // 오늘(한국 시간)부터 활동 날짜까지 며칠 남았는지
 const daysUntil = (date) => {
   const [y, m, d] = String(date || '').split('-').map(Number);
@@ -924,7 +960,7 @@ const goToActivity = (activityId) => {
   setActiveFilter(elements.typeFilters, 'ALL', 'type');
   renderActivities();
   setView('apply');
-  const card = document.querySelector(`#activityList [data-roster="${CSS.escape(activityId)}"]`)?.closest('.act-card');
+  const card = document.querySelector(`#activityList .act-card[data-activity-id="${CSS.escape(activityId)}"]`);
   if (!card) return;
   setTimeout(() => { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 1800); }, 50);
 };
@@ -943,11 +979,13 @@ document.addEventListener('click', (event) => {
 
 const upcomingActivities = (type) => state.activities
   .filter((a) => a.activityDate >= todayKst())
-  .filter((a) => type === 'ALL' || typeLabel(a.type) === typeLabel(type))
+  .filter((a) => matchesType(type, a.type))
   .sort((a, b) => `${a.activityDate}${a.startTime}`.localeCompare(`${b.activityDate}${b.startTime}`));
 const ICON_CAL = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4"/></svg>';
 const ICON_PIN = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17.5s5.5-5 5.5-9.2a5.5 5.5 0 0 0-11 0c0 4.2 5.5 9.2 5.5 9.2z"/><circle cx="10" cy="8.3" r="2"/></svg>';
 const ICON_PPL = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="7" r="3"/><path d="M2.5 16c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6M13.5 4.6a3 3 0 0 1 0 5.4M15.5 11.8c1.1.6 1.8 2 2 4.2"/></svg>';
+// 남은 자리가 적다(빨간 글씨 · '마감 임박'): 정원 10명 이하는 3자리 이하, 그보다 크면 정원의 20% 이하
+const seatsScarce = (left, capacity) => left > 0 && capacity > 0 && (capacity <= 10 ? left <= 3 : left <= capacity * 0.2);
 const activityCardHtml = (activity) => {
   const availability = getRoleAvailability(activity);
   const left = Math.max(0, (availability.capacity || 0) - (availability.count || 0));
@@ -956,13 +994,23 @@ const activityCardHtml = (activity) => {
   const seats = notOpenYet
     ? `${escapeHtml(formatDateTime(availability.openAt))} 신청 시작`
     : availability.hidden ? `신청 인원 비공개 · ${availability.available ? escapeHtml(availability.label) : '마감'}`
-    : left > 0 ? `모집 ${availability.capacity}명 · 잔여 <b>${left}</b>자리` : availability.available ? `모집 ${availability.capacity}명 · 대기 신청 가능` : `모집 ${availability.capacity}명 · 마감`;
+    : left > 0 ? `모집 ${availability.capacity}명 · <span class="${seatsScarce(left, availability.capacity) ? 'seats-low' : ''}">잔여 <b>${left}</b>자리</span>` : availability.available ? `모집 ${availability.capacity}명 · 대기 신청 가능` : `모집 ${availability.capacity}명 · 마감`;
   let action;
+  const started = mediaIsOpen(activity); // 활동이 시작했다 — 취소는 뜻이 없고, 기자단은 사진을 올릴 수 있다
+  // 기자단 탭: 활동 당일(00시)부터는 [신청] 대신 [사진 올리기]. 시작 시각 전에는 'HH:MM부터' 회색 버튼, 시작하면 눌린다
+  const reporterDay = state.selectedRole === 'REPORTER' && activity.activityDate <= todayKst();
+  const opensAt = String(activity.startTime || '').slice(0, 5);
+  const mediaButton = started
+    ? `<button class="act-btn media" type="button" data-media="${escapeHtml(activity.activityId)}">${activity.mediaCount > 0 ? '사진 더 올리기' : '사진 올리기'}</button>`
+    : `<button class="act-btn media waiting" type="button" disabled>사진 올리기${opensAt ? `<small>${escapeHtml(opensAt)}부터</small>` : ''}</button>`;
   if (mine) {
     const waiting = mine.state === 'WAITLISTED';
     action = `<span class="act-mine ${waiting ? 'wait' : ''}">${waiting ? (mine.waitlistNo ? `대기 ${mine.waitlistNo}번` : '대기 중') : '신청 완료'}${mine.role === 'REPORTER' ? ' · 기자단' : ''}</span>
       ${!waiting && Number(activity.fee) > 0 ? `<button class="act-btn pay" type="button" data-pay="${escapeHtml(activity.activityId)}">회비 안내</button>` : ''}
-      <button class="act-btn ghost" type="button" data-cancel="${escapeHtml(activity.activityId)}" data-cancel-role="${escapeHtml(mine.role || 'MEMBER')}">${waiting ? '대기 취소' : '신청 취소'}</button>`;
+      ${started ? '' : `<button class="act-btn ghost" type="button" data-cancel="${escapeHtml(activity.activityId)}" data-cancel-role="${escapeHtml(mine.role || 'MEMBER')}">${waiting ? '대기 취소' : '신청 취소'}</button>`}`;
+    if (reporterDay) action += mediaButton;
+  } else if (reporterDay) {
+    action = mediaButton; // 내 활동이 아니어도 올릴 수 있다
   } else {
     const label = availability.action === '신청하기' ? '<span class="d-only">활동 </span>신청<span class="d-only">하기</span>' : escapeHtml(availability.action);
     action = `<button class="act-btn" type="button" data-apply="${escapeHtml(activity.activityId)}" ${availability.available ? '' : 'disabled'}>${label}</button>`;
@@ -972,30 +1020,57 @@ const activityCardHtml = (activity) => {
   const [, mm, dd] = String(activity.activityDate || '').split('-').map(Number);
   const wd = shortDate(activity.activityDate).match(/\((.)\)/)?.[1] || '';
   const subSeats = notOpenYet ? `${formatDateTime(availability.openAt)} 오픈` : availability.hidden ? (availability.available ? availability.label : '마감') : left > 0 ? `${left}자리 남음` : availability.available ? '대기 신청 가능' : '마감';
-  const sub = [subSeats, `${wd} ${String(activity.startTime || '').slice(0, 5)}`.trim(), activity.place || '장소 추후 공지'].filter(Boolean).join(' · '); // 남은 자리를 먼저(길면 뒤가 잘린다)
+  const scarce = !notOpenYet && !availability.hidden && seatsScarce(left, availability.capacity);
+  const sub = [`${wd} ${String(activity.startTime || '').slice(0, 5)}`.trim(), activity.place || '장소 추후 공지'].filter(Boolean).join(' · ');
+  const subHtml = `<span class="${scarce ? 'seats-low' : ''}">${escapeHtml(subSeats)}</span>${sub ? ` · ${escapeHtml(sub)}` : ''}`; // 남은 자리를 먼저(길면 뒤가 잘린다)
   const dleft = daysUntil(activity.activityDate);
   const badges = [
     dleft >= 0 && dleft <= 7 ? `<span class="act-dday${dleft <= 1 ? ' soon' : ''}">${dleft === 0 ? '오늘' : dleft === 1 ? '내일' : `D-${dleft}`}</span>` : '',
-    !mine && !notOpenYet && !availability.hidden && left > 0 && left <= 3 ? '<span class="act-hot">마감 임박</span>' : ''
+    !mine && !reporterDay && scarce ? '<span class="act-hot">마감 임박</span>' : ''
   ].join('');
-  return `<li class="act-card">
+  return `<li class="act-card" data-activity-id="${escapeHtml(activity.activityId)}">
     <div class="act-date m-only" aria-hidden="true"><small>${mm || ''}월</small><b>${String(dd || '').padStart(2, '0')}</b></div>
     <div class="act-info">
-      <div class="act-top"><span class="act-type ${type === '버킷' ? 'bucket' : ''}">${escapeHtml(type)}활동</span>${badges}<span class="act-links">${activity.hideCount ? '' : `<button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button>`}</span></div>
+      <div class="act-top"><span class="act-type ${typeTone(type)}">${escapeHtml(type === '행사' ? type : `${type}활동`)}</span>${badges}<span class="act-links">${activity.hideCount || activity.hideNames ? '' : `<button class="act-roster" type="button" data-roster="${escapeHtml(activity.activityId)}">신청 현황</button>`}</span></div>
       <h3>${escapeHtml(activity.name)}</h3>
       <p class="act-meta">${ICON_CAL}<span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))}</span></p>
       <p class="act-meta">${ICON_PIN}<span>${escapeHtml(activity.place || '장소 추후 공지')}</span></p>
       <p class="act-meta">${ICON_PPL}<span>${seats}</span></p>
-      <p class="act-sub m-only">${escapeHtml(sub)}</p>
+      <p class="act-sub m-only">${subHtml}</p>
     </div>
     <div class="act-action ${mine ? 'has-mine' : ''}">${action}</div>
   </li>`;
 };
+// 기자단 목록: 날짜가 지났어도 사진이 아직 없는 활동(임원진이 내릴 때까지 남는다)
+const ICON_CAM = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.5h3l1.2-2h5.6l1.2 2h3v9H3z"/><circle cx="10" cy="10.8" r="2.8"/></svg>';
+const mediaWaitCardHtml = (activity) => {
+  const type = typeLabel(activity.type);
+  const [, mm, dd] = String(activity.activityDate || '').split('-').map(Number);
+  const uploaded = activity.mediaCount > 0;
+  const status = uploaded ? `${activity.mediaCount}개 올렸어요` : '사진을 기다리고 있어요';
+  const action = `<button class="act-btn" type="button" data-media="${escapeHtml(activity.activityId)}">${uploaded ? '사진 더 올리기' : '사진 올리기'}</button>`;
+  return `<li class="act-card media-wait">
+    <div class="act-date m-only" aria-hidden="true"><small>${mm || ''}월</small><b>${String(dd || '').padStart(2, '0')}</b></div>
+    <div class="act-info">
+      <div class="act-top"><span class="act-type ${typeTone(type)}">${escapeHtml(type === '행사' ? type : `${type}활동`)}</span><span class="act-dday media-tag${uploaded ? ' done' : ''}">${uploaded ? '사진 올림' : '사진 대기'}</span></div>
+      <h3>${escapeHtml(activity.name)}</h3>
+      <p class="act-meta">${ICON_CAL}<span>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(String(activity.startTime || '').slice(0, 5))}</span></p>
+      <p class="act-meta">${ICON_PIN}<span>${escapeHtml(activity.place || '')}</span></p>
+      <p class="act-meta">${ICON_CAM}<span>${status}</span></p>
+      <p class="act-sub m-only">${escapeHtml([status, activity.place].filter(Boolean).join(' · '))}</p>
+    </div>
+    <div class="act-action">${action}</div>
+  </li>`;
+};
 const renderActivities = () => {
   const list = upcomingActivities(state.selectedType);
-  elements.activityStatus.classList.toggle('hidden', list.length > 0);
-  elements.activityStatus.textContent = state.selectedType === 'ALL' ? '지금 모집 중인 활동이 없어요. 새 활동이 열리면 여기에 보여요.' : `지금 모집 중인 ${typeLabel(state.selectedType)} 활동이 없어요.`;
-  elements.activityList.innerHTML = list.map(activityCardHtml).join('');
+  const waiting = state.selectedRole === 'REPORTER'
+    ? reporterBacklog(state.activities, todayKst()).filter((a) => matchesType(state.selectedType, a.type))
+    : [];
+  elements.activityStatus.classList.toggle('hidden', list.length + waiting.length > 0);
+  elements.activityStatus.textContent = state.selectedType === 'ALL' ? '지금 모집 중인 활동이 없어요. 새 활동이 열리면 여기에 보여요.' : `지금 모집 중인 ${filterLabel(state.selectedType)} 활동이 없어요.`;
+  elements.activityList.innerHTML = waiting.map(mediaWaitCardHtml).join('') + list.map(activityCardHtml).join('');
+  scheduleMediaOpen();
   // 홈: 가까운 3개만
   const home = upcomingActivities(dash.homeType).slice(0, 3);
   const homeStatus = $('homeActivityStatus');
@@ -1628,6 +1703,12 @@ const submitReplacement = async (event) => {
   }
 };
 
+// 임원진 목록의 사진 상태 한 줄(활동이 시작한 뒤부터 보인다)
+const adminMediaLine = (activity) => {
+  if (activity.activityStatus === 'CANCELLED' || !mediaIsOpen(activity)) return '';
+  if (activity.mediaCount > 0) return `<p class="aa-media has">${escapeHtml(mediaCountLabel(activity.mediaPhotoCount, activity.mediaVideoCount) || `파일 ${activity.mediaCount}`)}</p>`;
+  return `<p class="aa-media${activity.mediaWaived ? '' : ' none'}">${activity.mediaWaived ? '사진 없이 내림' : '사진 아직 없음'}</p>`;
+};
 const renderAdminActivities = () => {
   elements.adminActivitiesMessage.textContent = state.adminActivities.length ? `활동 ${state.adminActivities.length}개` : '등록된 활동이 없어요. [새 활동 등록]으로 시작해 주세요.';
   // 한 줄 목록: 이름 · 날짜 · 장소 | 신청 현황(일반 · 기자단) | 작은 작업 버튼(위험한 것만 붉은색)
@@ -1636,13 +1717,15 @@ const renderAdminActivities = () => {
     const count = (label, n, cap, status) => `<span class="aa-count"><em>${label}</em><b>${n || 0}<small>/${cap}</small></b><i>${escapeHtml(recruitmentLabel(status))}</i></span>`;
     return `<article class="admin-activity-card ${cancelled ? 'cancelled' : ''}">
     <div class="admin-activity-main">
-      <div class="admin-activity-badges"><span class="type-badge ${activity.type === 'BUCKET' ? 'bucket' : ''}">${escapeHtml(typeLabel(activity.type))}</span><span class="manage-pill ${activity.publicStatus === 'PUBLIC' ? 'public' : 'private'}">${activity.publicStatus === 'PUBLIC' ? '공개' : '비공개'}</span>${cancelled ? '<span class="manage-pill cancelled">활동 취소</span>' : ''}${activity.hideNames ? '<span class="manage-pill blind">이름 비공개</span>' : ''}${activity.hideCount ? '<span class="manage-pill blind">인원 비공개</span>' : ''}</div>
+      <div class="admin-activity-badges"><span class="type-badge ${typeTone(activity.type)}">${escapeHtml(typeLabel(activity.type))}</span><span class="manage-pill ${activity.publicStatus === 'PUBLIC' ? 'public' : 'private'}">${activity.publicStatus === 'PUBLIC' ? '공개' : '비공개'}</span>${cancelled ? '<span class="manage-pill cancelled">활동 취소</span>' : ''}${activity.hideNames ? '<span class="manage-pill blind">이름 비공개</span>' : ''}${activity.hideCount ? '<span class="manage-pill blind">인원 비공개</span>' : ''}</div>
       <h3>${escapeHtml(activity.name)}</h3>
       <p>${escapeHtml(formatDate(activity.activityDate))} ${escapeHtml(activity.startTime)} · ${escapeHtml(activity.place)}</p>
+      ${adminMediaLine(activity)}
     </div>
     <div class="admin-activity-counts">${count('일반', activity.confirmedCount, activity.memberCapacity, activity.memberRecruitmentStatus)}${count('기자단', activity.reporterCount, activity.reporterCapacity, activity.reporterRecruitmentStatus)}</div>
     <div class="admin-activity-actions">
       <button class="mini-button" type="button" data-edit-activity="${escapeHtml(activity.activityId)}">수정</button>
+      <button class="mini-button" type="button" data-media-admin="${escapeHtml(activity.activityId)}">사진</button>
       <button class="mini-button ${cancelled ? '' : 'danger'}" type="button" data-cancel-activity="${escapeHtml(activity.activityId)}">${cancelled ? '취소 해제' : '활동 취소'}</button>
       <button class="mini-button danger" type="button" data-delete-activity="${escapeHtml(activity.activityId)}">삭제</button>
     </div>
@@ -1726,8 +1809,80 @@ const openActivityForm = (activity = null) => {
   elements.activityReporterRecruitmentStatus.value = activity?.reporterRecruitmentStatus || 'OPEN';
   $('activityHideNames').checked = activity?.hideNames === true;
   $('activityHideCount').checked = activity?.hideCount === true;
+  paintActivityMedia(activity);
   elements.activityDialog.showModal(); elements.activityName.focus();
 };
+
+// ---------- 활동 수정 창의 [활동 사진] 칸: 폴더 잇기 · 드라이브에서 열기 · 사진 없이 내리기 (FN-S11 · S14) ----------
+// 새 활동은 등록할 때 폴더가 만들어지므로 안내만 보인다. 여기 버튼은 [저장하기]와 따로, 누르는 즉시 반영된다.
+const paintActivityMedia = (activity) => {
+  $('activityMediaControls').classList.toggle('hidden', !activity);
+  $('activityMediaNote').textContent = '';
+  $('activityMediaHelp').textContent = !activity
+    ? '등록하면 활동 아카이브에 ‘날짜 활동명’ 폴더가 자동으로 만들어져요.'
+    : activity.driveFolderId ? '아카이브 폴더와 이어져 있어요. 다른 폴더로 바꾸려면 주소를 붙여 넣고 [폴더 잇기]를 눌러 주세요.'
+    : '아직 폴더가 없어요. 첫 사진을 올릴 때 자동으로 만들어져요. 이미 만든 폴더가 있으면 주소를 붙여 넣어 주세요.';
+  if (!activity) return;
+  $('activityFolderUrl').value = activity.driveFolderId ? `https://drive.google.com/drive/folders/${activity.driveFolderId}` : '';
+  const openLink = $('activityFolderOpen');
+  openLink.classList.toggle('hidden', !activity.driveFolderId);
+  if (activity.driveFolderId) openLink.href = `https://drive.google.com/drive/folders/${encodeURIComponent(activity.driveFolderId)}`; else openLink.removeAttribute('href');
+  $('activityMediaWaive').textContent = activity.mediaWaived ? '기자단 목록에 다시 올리기' : '사진 없이 내리기';
+};
+const putActivityMedia = async (body, button) => {
+  const activity = adminActivityById(state.editingActivityId);
+  if (!activity) return;
+  button.disabled = true; $('activityMediaNote').textContent = '처리하는 중이에요…';
+  try {
+    const data = await adminRequest(`/admin/activities/${encodeURIComponent(activity.activityId)}/media`, { method: 'PUT', body: JSON.stringify(body) });
+    applyMediaChange(activity.activityId, data.media);
+    paintActivityMedia(adminActivityById(activity.activityId));
+    $('activityMediaNote').textContent = data.message;
+  } catch (error) { $('activityMediaNote').textContent = error.message; }
+  finally { button.disabled = false; }
+};
+$('activityFolderLink').addEventListener('click', (event) => putActivityMedia({ action: 'link', folderUrl: $('activityFolderUrl').value.trim() }, event.currentTarget));
+$('activityMediaWaive').addEventListener('click', (event) => putActivityMedia({ action: 'waive', waived: adminActivityById(state.editingActivityId)?.mediaWaived !== true }, event.currentTarget));
+$('activityFolderUrl').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); $('activityFolderLink').click(); } });
+
+// ---------- 설정 → 사진 아카이브: 올리기 창구(Apps Script) 주소 · 비밀값. 처음 한 번만 넣는다 ----------
+// 이어진 뒤에는 입력 칸을 접어 둔다(바꿀 일이 거의 없다). [연결 값 보기 · 바꾸기]로 다시 편다.
+const showArchiveForm = (open) => {
+  $('archiveForm').classList.toggle('hidden', !open);
+  $('archiveToggle').textContent = open ? '입력 칸 숨기기' : '연결 값 보기 · 바꾸기';
+  $('archiveToggle').setAttribute('aria-expanded', String(open));
+};
+const paintArchiveStatus = (data) => {
+  const connected = Boolean(data.url && data.hasSecret);
+  $('archiveStatus').textContent = connected
+    ? `드라이브와 이어져 있어요${data.season ? ` · 지금은 ${data.season}기 폴더에 담아요` : ''}${data.updatedAt ? ` · 마지막 저장 ${formatDateTime(new Date(data.updatedAt))}` : ''}`
+    : '아직 이어지지 않았어요. 아래 두 칸을 넣고 저장해 주세요.';
+  $('archiveToggle').classList.toggle('hidden', !connected); // 아직 안 이어졌으면 입력 칸을 늘 보여 준다
+  showArchiveForm(!connected);
+};
+const loadArchiveSettings = async () => {
+  $('archiveStatus').textContent = '불러오는 중…'; $('archiveMessage').textContent = '';
+  try {
+    const data = await adminRequest('/admin/media/settings');
+    $('archiveUrl').value = data.url || '';
+    $('archiveSecret').value = '';
+    $('archiveSecret').placeholder = data.hasSecret ? '저장돼 있어요(바꿀 때만 적기)' : '';
+    paintArchiveStatus(data);
+  } catch (error) { $('archiveStatus').textContent = error.message; }
+};
+$('archiveToggle').addEventListener('click', () => showArchiveForm($('archiveForm').classList.contains('hidden')));
+$('archiveForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true; $('archiveMessage').textContent = '저장 중…';
+  try {
+    const data = await adminRequest('/admin/media/settings', { method: 'PUT', body: JSON.stringify({ url: $('archiveUrl').value.trim(), secret: $('archiveSecret').value.trim() }) });
+    $('archiveSecret').value = ''; $('archiveSecret').placeholder = '저장돼 있어요(바꿀 때만 적기)';
+    $('archiveMessage').textContent = ''; showToast(data.message);
+    paintArchiveStatus(data); // 저장하면 입력 칸을 접는다
+  } catch (error) { $('archiveMessage').textContent = error.message; }
+  finally { button.disabled = false; }
+});
 
 const submitActivity = async (event) => {
   event.preventDefault();
@@ -1991,7 +2146,7 @@ const submitMembersUpload = async (event) => {
   finally { button.disabled = membersState.rows.length === 0; if (!membersState.rows.length) button.textContent = '올리기'; }
 };
 
-const ADMIN_TITLES = { applications: '신청자 관리', activities: '활동 관리', members: '명단', monthly: '활동 횟수 · MVP', payment: '회비 계좌', season: '기수 리셋' };
+const ADMIN_TITLES = { applications: '신청자 관리', activities: '활동 관리', members: '명단', monthly: '활동 횟수 · MVP', payment: '회비 계좌', archive: '사진 아카이브', season: '기수 리셋', trend: '기수별 추이' };
 const setAdminTitle = (title) => { const h = $('adminPageTitle'); if (h) h.textContent = title; document.title = `${title} · HI-HIGH 임원진`; };
 // 임원진 메뉴 열고 닫기(폰)
 const setAdminMenu = (open) => {
@@ -2020,6 +2175,7 @@ const loadSeasonPreview = async () => {
     seasonState.preview = p;
     $('seasonCountActivities').textContent = p.activities; $('seasonCountApplications').textContent = p.applications;
     $('seasonCountAdjustments').textContent = p.adjustments; $('seasonCountKeep').textContent = p.keepActivities;
+    $('seasonNow').textContent = p.season ? `현재는 ${p.season}기입니다. 리셋하면 ${p.nextSeason}기로 넘어가고, 활동 사진은 아카이브의 ${p.nextSeason}기 폴더에 담겨요.` : '';
     $('seasonMessage').textContent = `${p.today} 기준이에요. 먼저 [백업 받기]를 눌러 주세요.`;
   } catch (error) { $('seasonMessage').textContent = error.message; }
 };
@@ -2048,10 +2204,10 @@ const backupSeason = async () => {
 };
 const resetSeason = async () => {
   const p = seasonState.preview;
-  if (!window.confirm(`지난 활동 ${p?.activities ?? '?'}개와 신청 기록 ${p?.applications ?? '?'}건, 보정 ${p?.adjustments ?? '?'}건을 지울까요?\n모든 부원 나무가 씨앗부터 다시 시작해요. 되돌릴 수 없어요.`)) return;
+  if (!window.confirm(`${p?.season ? `현재는 ${p.season}기입니다. ${p.nextSeason}기로 가는 거 맞나요?\n\n` : ''}지난 활동 ${p?.activities ?? '?'}개와 신청 기록 ${p?.applications ?? '?'}건, 보정 ${p?.adjustments ?? '?'}건을 지울까요?\n모든 부원 나무가 씨앗부터 다시 시작해요. 되돌릴 수 없어요.`)) return;
   const button = $('seasonResetButton'); button.disabled = true; button.textContent = '지우는 중…';
   try {
-    const r = await adminRequest('/admin/season/reset', { method: 'POST', body: JSON.stringify({ confirm: $('seasonConfirmInput').value.trim(), backupConfirmed: seasonState.backupDone }) });
+    const r = await adminRequest('/admin/season/reset', { method: 'POST', body: JSON.stringify({ confirm: $('seasonConfirmInput').value.trim(), backupConfirmed: seasonState.backupDone, ...(p?.season ? { fromSeason: p.season } : {}) }) });
     showToast(r.message);
     await Promise.all([loadAdminActivities(), loadAdminApplications(), loadActivities()]);
     await loadSeasonPreview();
@@ -2097,6 +2253,52 @@ $('paymentClearButton').addEventListener('click', (event) => {
   savePaymentAccount({ bank: '', accountNo: '', holder: '' }, event.currentTarget);
 });
 
+
+// ---------- 기수별 신청 추이 (임원진) ----------
+// 막대 하나 = 한 기수의 신청 건수. 지난 기수는 리셋 때 저장한 값, 이번 기수(진하게)는 지금까지 쌓인 값.
+const renderSeasonTrend = (data) => {
+  trendData = data;
+  const rows = [...(data.history || []).filter((r) => r.season < data.season), { season: data.season, total: data.current, live: true }].slice(-8);
+  const prev = rows.length > 1 ? rows[rows.length - 2] : null;
+  const pct = prev && prev.total > 0 ? Math.round((data.current / prev.total) * 100) : null;
+  $('trendSummary').innerHTML = `<b>${data.season}기 진행 중 ${data.current.toLocaleString('ko-KR')}건</b>${prev ? ` · ${prev.season}기 ${prev.total.toLocaleString('ko-KR')}건${pct !== null ? `의 ${pct}%` : ''}` : ' · 지난 기수 숫자가 아직 없어요'}`;
+  // 그래프 폭 = 실제 칸 폭(글자가 폰에서 작아지지 않게 viewBox 를 화면 px 와 같게)
+  const W = Math.max(280, Math.round($('trendChart').clientWidth || 640)); const H = W < 480 ? 220 : 260; const top = 30; const bottom = 34; const side = 12;
+  const max = Math.max(1, ...rows.map((r) => r.total));
+  const slot = (W - side * 2) / rows.length;
+  const bw = Math.min(64, slot * 0.56);
+  const y = (v) => top + (H - top - bottom) * (1 - v / max);
+  const bars = rows.map((r, i) => {
+    const cx = side + slot * i + slot / 2; const yy = y(r.total); const h = Math.max(2, H - bottom - yy);
+    const label = `${r.season}기 ${r.total.toLocaleString('ko-KR')}건${r.live ? ' (진행 중)' : ''}`;
+    return `<g class="${r.live ? 'live' : ''}"><title>${escapeHtml(label)}</title>
+      <path d="M${cx - bw / 2},${H - bottom} v${-(h - 4)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${h - 4} z" class="trend-bar" />
+      <text x="${cx}" y="${yy - 8}" class="trend-value">${r.total.toLocaleString('ko-KR')}</text>
+      <text x="${cx}" y="${H - bottom + 20}" class="trend-label">${r.season}기${r.live ? ' · 진행 중' : ''}</text></g>`;
+  }).join('');
+  $('trendChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="기수별 신청 건수 막대그래프" preserveAspectRatio="xMidYMid meet">
+    <line x1="${side}" x2="${W - side}" y1="${H - bottom}" y2="${H - bottom}" class="trend-axis" />${bars}</svg>`;
+  $('trendTable').textContent = rows.map((r) => `${r.season}기 ${r.total}건${r.live ? '(진행 중)' : ''}`).join(', ');
+  $('trendSeason').max = String(data.season - 1);
+  if (!$('trendSeason').value) $('trendSeason').value = String(Math.max(1, data.season - 1));
+};
+let trendData = null;
+window.addEventListener('resize', () => { if (trendData && !$('adminTrendPanel').classList.contains('hidden')) renderSeasonTrend(trendData); });
+const loadSeasonTrend = async () => {
+  $('trendMessage').textContent = '불러오는 중이에요.';
+  try { renderSeasonTrend(await adminRequest('/admin/season/stats')); $('trendMessage').textContent = ''; }
+  catch (error) { $('trendMessage').textContent = error.message; }
+};
+$('trendForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const raw = $('trendTotal').value.trim();
+  const button = event.submitter; if (button) button.disabled = true;
+  try {
+    const data = await adminRequest('/admin/season/stats', { method: 'PUT', body: JSON.stringify({ season: Number($('trendSeason').value), total: raw === '' ? null : Number(raw) }) });
+    renderSeasonTrend(data); $('trendTotal').value = ''; $('trendMessage').textContent = data.message || '저장했어요.';
+  } catch (error) { $('trendMessage').textContent = error.message; }
+  finally { if (button) button.disabled = false; }
+});
 const switchAdminTab = (tab) => {
   setAdminTitle(ADMIN_TITLES[tab] || '임원진 관리');
   setAdminMenu(false);
@@ -2108,7 +2310,11 @@ const switchAdminTab = (tab) => {
   elements.adminMembersPanel.classList.toggle('hidden', tab !== 'members');
   $('adminSeasonPanel').classList.toggle('hidden', tab !== 'season');
   $('adminPaymentPanel').classList.toggle('hidden', tab !== 'payment');
+  $('adminArchivePanel').classList.toggle('hidden', tab !== 'archive');
+  $('adminTrendPanel').classList.toggle('hidden', tab !== 'trend');
+  if (tab === 'trend') loadSeasonTrend();
   if (tab === 'payment') loadPaymentAccount();
+  if (tab === 'archive') loadArchiveSettings();
   if (tab === 'season') loadSeasonPreview();
   if (tab === 'monthly') loadMonthlyStats();
   if (tab === 'members') loadMembers();
@@ -2117,6 +2323,8 @@ const switchAdminTab = (tab) => {
 elements.roleFilters.addEventListener('click', (event) => { const role = event.target.closest('[data-role]')?.dataset.role; if (role) { state.selectedRole = role; setActiveFilter(elements.roleFilters, role, 'role'); renderActivities(); } });
 elements.typeFilters.addEventListener('click', (event) => { const type = event.target.closest('[data-type]')?.dataset.type; if (type) { state.selectedType = type; setActiveFilter(elements.typeFilters, type, 'type'); renderActivities(); } });
 const onActivityClick = (event) => {
+  const mediaId = event.target.closest('[data-media]')?.dataset.media;
+  if (mediaId) { const a = publicActivityById(mediaId); if (a) media.open(a); return; }
   const payId = event.target.closest('[data-pay]')?.dataset.pay;
   if (payId) { const a = publicActivityById(payId); if (a) openPayment(a); return; }
   const applyId = event.target.closest('[data-apply]')?.dataset.apply;
@@ -2132,6 +2340,11 @@ const onActivityClick = (event) => {
   if (cancelId) openCancellation(cancelId);
 };
 elements.activityList.addEventListener('click', onActivityClick);
+elements.myActivitiesList.addEventListener('click', (event) => {
+  const id = event.target.closest('[data-my-media]')?.dataset.myMedia;
+  const item = id && dash.items.find((i) => i.activityId === id);
+  if (item) media.open(item);
+});
 $('homeActivityList').addEventListener('click', onActivityClick);
 $('homeTypeFilters').addEventListener('click', (event) => { const t = event.target.closest('[data-type]')?.dataset.type; if (t) { dash.homeType = t; setActiveFilter($('homeTypeFilters'), t, 'type'); renderActivities(); } });
 elements.memberView.addEventListener('click', (event) => {
@@ -2150,7 +2363,15 @@ let lastArtTap = 0;
 const openSecretGames = async () => {
   try {
     const { openGames } = await import('./games/shell.js');
-    openGames({ get: (path) => memberRequest(path), post: (path, body) => memberRequest(path, { method: 'POST', body: JSON.stringify(body) }) });
+    openGames({
+      get: (path) => memberRequest(path),
+      post: (path, body) => memberRequest(path, { method: 'POST', body: JSON.stringify(body) }),
+      // 게임 중 주운 깃털 상자: 상자 수만 바로 올리고, [지금 열기]면 상자 창으로
+      onBox: (kind) => {
+        if (dash.bird && kind === 'found') { dash.bird = { ...dash.bird, boxes: (dash.bird.boxes || 0) + 1 }; renderTrees(dash.count); renderTree(dash.count); }
+        if (kind === 'open') openBoxDialog();
+      }
+    });
   } catch { showToast('게임을 불러오지 못했어요. 잠시 후 다시 해 주세요.'); }
 };
 $('dashTree').addEventListener('click', (event) => {
@@ -2181,6 +2402,8 @@ $('homeForestArt').innerHTML = `<svg class="podium-art" viewBox="0 0 240 132" ro
 </svg>`;
 renderStageGuides();
 elements.adminActivitiesList.addEventListener('click', (event) => {
+  const mediaAdminId = event.target.closest('[data-media-admin]')?.dataset.mediaAdmin;
+  if (mediaAdminId) { const a = adminActivityById(mediaAdminId); if (a) media.open(a, { admin: true }); return; }
   const editId = event.target.closest('[data-edit-activity]')?.dataset.editActivity;
   const cancelId = event.target.closest('[data-cancel-activity]')?.dataset.cancelActivity;
   const deleteId = event.target.closest('[data-delete-activity]')?.dataset.deleteActivity;
@@ -2219,6 +2442,7 @@ elements.newPasswordForm.addEventListener('submit', submitNewPassword);
 elements.cancelNewPasswordButton.addEventListener('click', cancelNewPassword);
 elements.newActivityButton.addEventListener('click', () => openActivityForm());
 elements.refreshActivitiesButton.addEventListener('click', loadActivities);
+watchRefreshSpam(elements.refreshActivitiesButton); // 이스터에그: 연타하면 화난 새 "그만."
 elements.adminOpenButton.addEventListener('click', openAdminView);
 elements.backToMemberButton.addEventListener('click', closeAdminView);
 $('adminLoginBackButton')?.addEventListener('click', closeAdminView);
@@ -2328,6 +2552,12 @@ const open1365Dialog = ({ memberId = null, name = '', current = '' } = {}) => {
   $('id1365Dialog').showModal();
   setTimeout(() => $('id1365Input').focus(), 50);
 };
+// 도움말
+document.addEventListener('click', (event) => {
+  if (!event.target.closest?.('[data-open-help]')) return;
+  setMenu(false); setUserMenu(false);
+  $('helpDialog').showModal();
+});
 document.addEventListener('click', (event) => {
   if (!event.target.closest?.('[data-open-1365]')) return;
   setMenu(false); setUserMenu(false);

@@ -29,7 +29,7 @@
     <div id="app">
       <header class="site-header">
         <button class="brand" id="homeButton" type="button" aria-label="활동 신청 홈">
-          <span class="brand-mark" aria-hidden="true"><img src="/hihigh-hand-logo.png" alt="" /></span>
+          <span class="brand-mark" aria-hidden="true"><img src="/hihigh-hand-logo.png" width="144" height="144" alt="" /></span>
           <span><strong>HI-HIGH</strong><small>활동 신청</small></span>
         </button>
         <div class="header-actions">
@@ -37,12 +37,13 @@
         </div>
       </header>
 
-      <main>
+      <a class="skip-link" href="#main">본문 바로가기</a>
+      <main id="main" tabindex="-1">
         <section id="memberGate" class="member-gate hidden" aria-labelledby="memberGateTitle">
           <div class="gate-split">
             <div class="gate-left" id="gateArt">
               <div class="gate-brand" role="img" aria-label="HI-HIGH">
-                <img class="gate-brand-hand" src="/hihigh-hand-gate.png" alt="" />
+                <img class="gate-brand-hand" src="/hihigh-hand-gate.png" width="433" height="640" alt="" />
                 <span class="gate-word" aria-hidden="true">HI-HIGH</span>
               </div>
               <div class="gate-scene" id="gateScene" aria-hidden="true"></div>
@@ -75,7 +76,7 @@
         <section id="memberView" class="member-app hidden">
           <div class="app-shell">
             <aside class="app-side" id="appSide" aria-label="메뉴">
-              <button class="side-brand brand-home" type="button" data-go="home" aria-label="홈으로"><img src="/hihigh-hand-gate.png" alt="" /><span class="brand-word" aria-label="HI-HIGH"><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">-</span><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">G</span><span aria-hidden="true">H</span></span></button>
+              <button class="side-brand brand-home" type="button" data-go="home" aria-label="홈으로"><img src="/hihigh-hand-gate.png" width="433" height="640" alt="" /><span class="brand-word" aria-label="HI-HIGH"><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">-</span><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">G</span><span aria-hidden="true">H</span></span></button>
               <nav class="side-nav" id="appNav">
                 <button type="button" data-view="home" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/><path d="M10 19v-5h4v5"/></svg><span>홈</span></button>
                 <button type="button" data-view="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>캘린더</span></button>
@@ -84,6 +85,7 @@
                 <button type="button" data-view="forest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.5 4M17 6h2.5a2.5 2.5 0 0 1-2.5 4"/></svg><span>하이하이 랭킹</span></button>
               </nav>
               <div class="side-foot">
+                <button type="button" class="side-link" data-open-help>도움말</button>
                 <button type="button" class="side-link side-push" id="pushSettingsButton" hidden>알림 설정</button>
                 <button type="button" class="side-link" data-open-1365>1365 아이디</button>
                 <button type="button" class="side-link" data-proxy="installAppButton">앱 설치</button>
@@ -97,10 +99,11 @@
             <div class="app-main">
               <div class="app-top">
                 <button class="menu-button" id="appMenuButton" type="button" aria-label="메뉴 열기" aria-controls="appSide" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-                <button class="app-top-brand brand-home" type="button" data-go="home" aria-label="홈으로"><img src="/hihigh-hand-gate.png" alt="" /><span class="brand-word" aria-label="HI-HIGH"><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">-</span><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">G</span><span aria-hidden="true">H</span></span></button>
+                <button class="app-top-brand brand-home" type="button" data-go="home" aria-label="홈으로"><img src="/hihigh-hand-gate.png" width="433" height="640" alt="" /><span class="brand-word" aria-label="HI-HIGH"><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">-</span><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">G</span><span aria-hidden="true">H</span></span></button>
                 <div class="app-user"><button class="user-menu-button" id="userMenuButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="userMenu"><span id="memberWho"></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3"/></svg></button><span id="memberTreeChip" class="tree-chip hidden"></span><button class="user-logout" id="memberLogoutButton" type="button">로그아웃</button></div>
                 <!-- 폰: 이름을 누르면 나오는 메뉴 -->
                 <div class="user-menu" id="userMenu" role="menu" hidden>
+                  <button type="button" role="menuitem" data-open-help>도움말</button>
                   <button type="button" role="menuitem" data-proxy="pushSettingsButton" data-mirror="pushSettingsButton">알림 설정</button>
                   <button type="button" role="menuitem" data-open-1365>1365 아이디</button>
                   <button type="button" role="menuitem" data-proxy="installAppButton" data-mirror="installAppButton">앱 설치</button>
@@ -148,7 +151,7 @@
                 </div>
                 <div class="sec-head">
                   <h2><span class="d-only">모집 중인 활동</span><span class="m-only">다가오는 활동</span></h2>
-                  <div class="chips" id="homeTypeFilters" role="group" aria-label="활동 유형"><button class="active" type="button" data-type="ALL">전체</button><button type="button" data-type="VOLUNTEER">봉사활동</button><button type="button" data-type="BUCKET">버킷활동</button></div>
+                  <div class="chips" id="homeTypeFilters" role="group" aria-label="활동 유형"><button class="active" type="button" data-type="ALL">전체</button><button type="button" data-type="VOLUNTEER">봉사</button><button type="button" data-type="BUCKET_EVENT">버킷 · 행사</button></div>
                   <button class="more-link" type="button" data-go="apply">전체 보기</button>
                 </div>
                 <p class="view-empty hidden" id="homeActivityStatus"></p>
@@ -174,7 +177,7 @@
                   <button class="refresh-button" id="refreshActivitiesButton" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16.2 3.2v3.4h-3.4"/></svg>새로고침</button>
                 </div>
                 <div class="apply-filters">
-                  <div class="chips" id="typeFilters" role="group" aria-label="활동 유형"><button class="active" type="button" data-type="ALL">전체</button><button type="button" data-type="VOLUNTEER">봉사활동</button><button type="button" data-type="BUCKET">버킷활동</button></div>
+                  <div class="chips" id="typeFilters" role="group" aria-label="활동 유형"><button class="active" type="button" data-type="ALL">전체</button><button type="button" data-type="VOLUNTEER">봉사</button><button type="button" data-type="BUCKET_EVENT">버킷 · 행사</button></div>
                   <div class="segmented small" id="roleFilters" role="group" aria-label="신청 구분"><button class="active" type="button" data-role="MEMBER">일반 부원</button><button type="button" data-role="REPORTER">기자단</button></div>
                 </div>
                 <p id="activityStatus" class="view-empty" role="status">활동을 불러오는 중이에요.</p>
@@ -235,7 +238,7 @@
           <!-- 임원진 로그인: 부원 로그인 화면과 같은 글꼴 · 입력창 · 버튼 -->
           <section id="adminLoginPanel" class="admin-gate" aria-labelledby="adminLoginTitle">
             <div class="admin-gate-panel">
-              <div class="admin-gate-brand" role="img" aria-label="HI-HIGH"><img src="/hihigh-hand-gate.png" alt="" /><span aria-hidden="true">HI-HIGH</span></div>
+              <div class="admin-gate-brand" role="img" aria-label="HI-HIGH"><img src="/hihigh-hand-gate.png" width="433" height="640" alt="" /><span aria-hidden="true">HI-HIGH</span></div>
               <p class="gate-eyebrow">ADMIN LOGIN</p>
               <h2 id="adminLoginTitle">임원진 로그인</h2>
               <p class="admin-gate-lead">임원진 공통 비밀번호와 내 이름을 적어 주세요. 이름은 누가 무엇을 바꿨는지 기록하는 데 써요.</p>
@@ -254,12 +257,12 @@
           <!-- 임원진 관리: 부원 화면과 같은 왼쪽 메뉴 + 오른쪽 본문 -->
           <section id="adminDashboard" class="app-shell admin-shell hidden">
             <aside class="app-side admin-side" id="adminSide" aria-label="임원진 메뉴">
-              <div class="side-brand"><img src="/hihigh-hand-gate.png" alt="" /><span class="brand-word" aria-label="HI-HIGH"><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">-</span><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">G</span><span aria-hidden="true">H</span></span></div>
+              <div class="side-brand"><img src="/hihigh-hand-gate.png" width="433" height="640" alt="" /><span class="brand-word" aria-label="HI-HIGH"><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">-</span><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">G</span><span aria-hidden="true">H</span></span></div>
               <nav class="admin-tabs admin-menu" aria-label="임원진 메뉴">
                 <section class="admin-menu-group"><h2>신청</h2><button class="active" type="button" data-admin-tab="applications">신청자 관리</button></section>
                 <section class="admin-menu-group"><h2>활동</h2><button type="button" data-admin-tab="activities">활동 관리</button></section>
-                <section class="admin-menu-group"><h2>부원</h2><button type="button" data-admin-tab="members">명단</button><button type="button" data-admin-tab="monthly">활동 횟수 · MVP</button></section>
-                <section class="admin-menu-group"><h2>설정</h2><button type="button" data-admin-tab="payment">회비 계좌</button><button type="button" data-admin-tab="season">기수 리셋</button><button type="button" id="adminChangePasswordButton">비밀번호 변경</button></section>
+                <section class="admin-menu-group"><h2>부원</h2><button type="button" data-admin-tab="members">명단</button><button type="button" data-admin-tab="monthly">활동 횟수 · MVP</button><button type="button" data-admin-tab="trend">기수별 추이</button></section>
+                <section class="admin-menu-group"><h2>설정</h2><button type="button" data-admin-tab="payment">회비 계좌</button><button type="button" data-admin-tab="archive">사진 아카이브</button><button type="button" data-admin-tab="season">기수 리셋</button><button type="button" id="adminChangePasswordButton">비밀번호 변경</button></section>
               </nav>
               <div class="admin-side-foot m-only"><button type="button" data-admin-proxy="backToMemberButton">부원 화면 보기</button><button type="button" data-admin-proxy="adminLogoutButton">로그아웃</button></div>
             </aside>
@@ -268,7 +271,7 @@
             <div class="app-main admin-main">
               <div class="app-top admin-top">
                 <button class="menu-button admin-menu-pill" id="adminMenuButton" type="button" aria-controls="adminSide" aria-expanded="false">메뉴</button>
-                <span class="app-top-brand"><img src="/hihigh-hand-gate.png" alt="" /><span class="brand-word" aria-label="HI-HIGH"><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">-</span><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">G</span><span aria-hidden="true">H</span></span></span>
+                <span class="app-top-brand"><img src="/hihigh-hand-gate.png" width="433" height="640" alt="" /><span class="brand-word" aria-label="HI-HIGH"><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">-</span><span aria-hidden="true">H</span><span aria-hidden="true">I</span><span aria-hidden="true">G</span><span aria-hidden="true">H</span></span></span>
                 <div class="app-user admin-user">
                   <span class="admin-user-name"><span id="adminSignedInName"></span>님</span>
                   <button class="user-logout admin-member-view" id="backToMemberButton" type="button">부원 화면 보기</button>
@@ -346,8 +349,37 @@
               <datalist id="paymentBanks"></datalist>
             </section>
 
+            <!-- 기수별 신청 추이: 지난 기수는 리셋 때 저장한 숫자, 이번 기수는 지금까지 쌓인 숫자 -->
+            <section id="adminTrendPanel" class="hidden trend-panel">
+              <p class="admin-meta">기수마다 활동 신청이 몇 건이었는지 비교해요. 취소한 신청은 빼고 세요. 이번 기수 막대는 신청이 들어올 때마다 자라고, 기수 리셋을 하면 그 숫자 그대로 저장돼요.</p>
+              <p id="trendSummary" class="trend-summary" aria-live="polite"></p>
+              <figure class="trend-chart"><div id="trendChart"></div><figcaption id="trendTable" class="sr-only"></figcaption></figure>
+              <p id="trendMessage" class="admin-meta" role="status"></p>
+              <details class="trend-manual">
+                <summary>지난 기수 숫자 직접 넣기</summary>
+                <p class="admin-note">이 기능을 쓰기 전 기수(예: 11기)는 숫자가 없어요. 알고 있는 신청 건수를 넣으면 그래프에 같이 보여요. 비우고 저장하면 지워요.</p>
+                <form id="trendForm" class="monthly-filters">
+                  <label>기수<input id="trendSeason" type="number" min="1" step="1" required /></label>
+                  <label>신청 건수<input id="trendTotal" type="number" min="0" max="100000" step="1" placeholder="비우면 지움" /></label>
+                  <button class="primary-button" type="submit">저장</button>
+                </form>
+              </details>
+            </section>
+            <section id="adminArchivePanel" class="hidden payment-panel">
+              <p class="admin-meta">기자단이 올린 활동 사진 · 영상은 구글 드라이브 ‘하이하이 활동 아카이브’에 담겨요. 활동 폴더는 활동을 등록할 때 자동으로 만들어져요. 여기는 드라이브와 잇는 값을 처음 한 번만 넣는 곳이에요.</p>
+              <p id="archiveStatus" class="archive-status" role="status"></p>
+              <button class="secondary-button hidden" type="button" id="archiveToggle" aria-controls="archiveForm" aria-expanded="false">연결 값 보기 · 바꾸기</button>
+              <form id="archiveForm" class="payment-form hidden">
+                <label>웹 앱 URL<input id="archiveUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" required /></label>
+                <label>비밀값<input id="archiveSecret" type="password" autocomplete="off" /></label>
+                <p id="archiveMessage" class="form-message" role="status"></p>
+                <div class="payment-actions"><button class="primary-button" type="submit">저장하기</button></div>
+              </form>
+            </section>
+
             <section id="adminSeasonPanel" class="hidden season-panel">
               <p class="admin-meta">새 기수를 시작할 때 지난 기수 기록을 정리해서 사이트를 가볍게 해요.</p>
+              <p id="seasonNow" class="season-now" role="status"></p>
               <div class="season-grid">
                 <article class="season-box del">
                   <h3>지워지는 것</h3>
@@ -364,6 +396,7 @@
                     <li>오늘 · 앞으로 열릴 활동 <b id="seasonCountKeep">-</b>개와 그 신청</li>
                     <li>부원 명단(명단 정리는 [명단] › 새 기수 명단 맞추기)</li>
                     <li>임원진 비밀번호 · 알림 설정</li>
+                    <li>드라이브에 올린 활동 사진(지난 기수 폴더에 그대로)</li>
                   </ul>
                 </article>
               </div>
@@ -448,6 +481,57 @@
 
       <!-- 1365 아이디 바꾸기(부원: 내 것 / 임원진: 명단에서 고르기) -->
       <dialog id="id1365Dialog" class="form-dialog"><form id="id1365Form"><button class="dialog-close" type="button" data-close-dialog="id1365Dialog" aria-label="닫기">×</button><p class="eyebrow">1365</p><h2 id="id1365Title">1365 아이디</h2><p class="dialog-description" id="id1365Desc">봉사 시간을 1365에 등록할 때 써요.</p><label for="id1365Input">1365 아이디</label><input id="id1365Input" type="text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" required /><p id="id1365Message" class="form-message" role="alert"></p><button class="primary-button full" type="submit">저장하기</button></form></dialog>
+      <!-- 도움말: 신청 사이트 사용법(부원용). 규칙이 바뀌면 여기 문구도 같이 고친다 -->
+      <dialog id="helpDialog" class="roster-dialog help-dialog" aria-labelledby="helpTitle"><div>
+        <button class="dialog-close" type="button" data-close-dialog="helpDialog" aria-label="닫기">×</button>
+        <p class="eyebrow">HELP</p><h2 id="helpTitle">도움말</h2>
+        <p class="dialog-description">궁금한 항목을 눌러 보세요.</p>
+        <div class="help-list">
+          <details name="help" open><summary>신청 방법</summary>
+            <ol>
+              <li>[신청] 탭에서 <b>일반 부원</b>인지 <b>기자단</b>인지 골라요.</li>
+              <li>활동 카드의 <b>[신청하기]</b>를 누르면 끝이에요. 첫 봉사 신청 때만 1365 아이디를 한 번 받아요.</li>
+              <li>자리가 있으면 바로 <b>확정</b>, 정원이 찼으면 <b>대기</b>로 들어가요.</li>
+              <li>신청 시작 전인 활동은 카드에 오픈 시간이 보여요. [알림 설정]을 켜 두면 시작 전에 알려 드려요.</li>
+              <li>못 가게 되면 카드의 <b>[신청 취소]</b>를 눌러 주세요.</li>
+            </ol>
+          </details>
+          <details name="help"><summary>대기</summary>
+            <ul>
+              <li>정원이 다 찬 활동은 <b>대기 신청</b>을 할 수 있어요(일반 부원만).</li>
+              <li>확정된 사람이 취소하면 <b>대기 1번부터 자동으로 확정</b>돼요. 따로 연락하지 않아도 돼요.</li>
+              <li>대기 순서는 신청한 순서예요. 마음이 바뀌면 [대기 취소]를 눌러 주세요.</li>
+              <li>기자단은 대기가 없어요. 정원이 차면 마감이에요.</li>
+            </ul>
+          </details>
+          <details name="help"><summary>대타</summary>
+            <ul>
+              <li>대기자가 없는데 확정된 사람이 취소하면 자리가 비어 <b>대타 필요</b> 상태가 돼요.</li>
+              <li>이때는 취소 전에 한 번 더 물어봐요. 취소했다면 <b>꼭 임원진에게 연락</b>해 주세요.</li>
+              <li>대신 갈 사람을 구했다면 임원진에게 알려 주세요. 임원진이 대타로 등록하면 그 사람이 확정돼요.</li>
+            </ul>
+          </details>
+          <details name="help"><summary>내 새 키우기 (알 · 꾸미기 · 상자)</summary>
+            <ul>
+              <li><b>알 고르기:</b> 처음 로그인하면 알 7개 중 하나를 골라요. 어떤 새가 나올지는 깨어날 때까지 비밀이에요.</li>
+              <li><b>성장:</b> 활동에 참여할수록 자라요. 1번이면 깨어나고(아기), 2번이면 청소년, 4번이면 어른이 돼요.</li>
+              <li><b>참여 기준:</b> 확정된 활동의 시작 시간이 지나면 1번으로 세요. 불참으로 처리되면 빠져요.</li>
+              <li><b>깃털 상자 얻는 법:</b> 알을 고르면 1개, 활동에 참여할 때마다 1개씩 받아요. 임원진이 선물로 주기도 해요.</li>
+              <li><b>상자 열기:</b> 상자를 톡톡 세 번 두드리면 열려요. 이미 가진 아이템은 다시 나오지 않아요.</li>
+              <li><b>꾸미기:</b> [꾸미기]에서 <b>옷장</b>(머리 · 얼굴 · 몸)과 <b>배경</b>을 골라 입혀 보고 [저장하기]를 눌러요. 저장한 모습이 랭킹에도 보여요.</li>
+              <li>새 기수가 시작돼도 새의 단계와 모은 아이템은 그대로예요.</li>
+            </ul>
+          </details>
+          <details name="help"><summary>랭킹</summary>
+            <ul>
+              <li>참여 횟수가 많은 순서예요. 같은 횟수는 같은 순위예요.</li>
+              <li>부원 로그인 이후에 신청한 활동 중 참여를 마친 것만 세요.</li>
+              <li>이름 · 내 새 · 참여 횟수만 보이고 전화번호는 보이지 않아요.</li>
+            </ul>
+          </details>
+        </div>
+        <p class="help-foot">더 궁금한 점은 임원진에게 물어봐 주세요.</p>
+      </div></dialog>
       <dialog id="applicationDialog" class="form-dialog"><form id="applicationForm"><button class="dialog-close" type="button" data-close-dialog="applicationDialog" aria-label="닫기">×</button><p class="eyebrow">APPLICATION</p><h2 id="applicationDialogTitle">활동 신청</h2><p id="applicationDialogDescription" class="dialog-description"></p><p class="member-apply-who" id="applicationWho"></p><div class="id1365-field" id="id1365Field" hidden><label for="applyId1365">1365 아이디</label><input id="applyId1365" type="text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" /><small>첫 봉사 신청이라 한 번만 받아요. 봉사 시간 등록에만 써요. 아직 없으면 아무거나 적고, 가입한 뒤 [1365 아이디]에서 바꿔 주세요.</small></div><p id="applicationFormMessage" class="form-message" role="alert"></p><button class="primary-button full" type="submit">신청하기</button></form></dialog>
 
       <dialog id="cancelDialog" class="form-dialog"><form id="cancelForm"><button class="dialog-close" type="button" data-close-dialog="cancelDialog" aria-label="닫기">×</button><p class="eyebrow">CANCELLATION</p><h2>신청 취소</h2><p id="cancelDialogDescription" class="dialog-description"></p><p class="member-apply-who" id="cancelWho"></p><p id="cancelFormMessage" class="form-message" role="alert"></p><button class="danger-button full" type="submit">취소 내역 확인</button></form></dialog>
@@ -489,7 +573,7 @@
           <p class="eyebrow">ACTIVITY</p><h2 id="activityDialogTitle">새 활동 등록</h2><p class="dialog-description">저장하면 활동 목록과 신청 페이지에 바로 반영됩니다.</p>
           <div class="activity-form-grid">
             <label class="span-2">활동명<input id="activityName" type="text" minlength="2" maxlength="80" required /></label>
-            <label>활동 유형<select id="activityType" required><option value="VOLUNTEER">봉사</option><option value="BUCKET">버킷</option></select></label>
+            <label>활동 유형<select id="activityType" required><option value="VOLUNTEER">봉사</option><option value="BUCKET">버킷</option><option value="EVENT">행사</option></select></label>
             <label>활동 날짜<input id="activityDate" type="date" required /></label>
             <label>시작 시간<span class="time-pick" data-time-for="activityStartTime"><select data-h aria-label="시작 시"></select><b aria-hidden="true">:</b><select data-m aria-label="시작 분"></select></span><input id="activityStartTime" type="hidden" /></label>
             <label>장소<input id="activityPlace" type="text" maxlength="100" required /></label>
@@ -506,6 +590,15 @@
             <label class="check"><input id="activityHideNames" type="checkbox" /> 신청자 이름 비공개</label>
             <label class="check"><input id="activityHideCount" type="checkbox" /> 신청 인원 수 비공개</label>
             <p>일반 부원·기자단 화면에 적용됩니다. 인원 수 비공개 시 정원·잔여석·게이지와 명단도 숨깁니다. 운영진은 전체 현황을 확인할 수 있습니다.</p>
+          </fieldset>
+          <fieldset class="blind-box activity-media">
+            <legend>활동 사진</legend>
+            <p id="activityMediaHelp"></p>
+            <div id="activityMediaControls">
+              <label>드라이브 폴더 주소<input id="activityFolderUrl" type="url" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off" /></label>
+              <div class="activity-media-row"><button class="mini-button" type="button" id="activityFolderLink">폴더 잇기</button><a class="mini-button" id="activityFolderOpen" target="_blank" rel="noopener">드라이브에서 열기</a><button class="mini-button" type="button" id="activityMediaWaive">사진 없이 내리기</button></div>
+              <p id="activityMediaNote" class="activity-media-note" role="status"></p>
+            </div>
           </fieldset>
           <p class="form-help">활동을 삭제하는 대신 비공개로 전환하면 기존 신청 기록을 안전하게 보존할 수 있습니다.</p>
           <p id="activityFormMessage" class="form-message" role="alert"></p>

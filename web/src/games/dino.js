@@ -11,6 +11,9 @@ export const SPEED = { start: 245, max: 465, accel: 3.4 }; // 초당 가속 — 
 export const METER = 19.5;
 
 const rand = (a, b) => a + Math.random() * (b - a);
+// 날아오는 새 = 화난 초록 새(public/easter/angry-bird.webp, 467×344). 판정 상자(30×18)는 그대로, 그림만 조금 크게 가운데 맞춤
+const ANGRY = new Image(); ANGRY.src = '/easter/angry-bird.webp';
+const ANGRY_W = 40; const ANGRY_H = ANGRY_W * 344 / 467;
 
 export const createGame = (canvas, { onOver, best = 0 } = {}) => {
   const ctx = canvas.getContext('2d');
@@ -99,7 +102,11 @@ export const createGame = (canvas, { onOver, best = 0 } = {}) => {
     ctx.beginPath(); ctx.moveTo(x + 9, y + 31); ctx.lineTo(x + 9 + leg, s.y + 1); ctx.moveTo(x + 21, y + 31); ctx.lineTo(x + 21 - leg, s.y + 1); ctx.stroke();
   };
   const drawObs = (o) => {
-    if (o.k.startsWith('bird')) {
+    if (o.k.startsWith('bird') && ANGRY.complete && ANGRY.naturalWidth) {
+      ctx.drawImage(ANGRY, o.x + o.w / 2 - ANGRY_W / 2, o.y + o.h / 2 - ANGRY_H / 2, ANGRY_W, ANGRY_H);
+      return;
+    }
+    if (o.k.startsWith('bird')) { // 그림을 아직 못 받았을 때
       const flap = Math.sin(s.t * 18) * 5;
       ctx.fillStyle = '#7A6FD8'; ctx.beginPath(); ctx.ellipse(o.x + 15, o.y + 10, 13, 8, 0, 0, 7); ctx.fill();
       ctx.beginPath(); ctx.moveTo(o.x + 10, o.y + 8); ctx.lineTo(o.x + 18, o.y - 2 + flap); ctx.lineTo(o.x + 22, o.y + 8); ctx.fill();

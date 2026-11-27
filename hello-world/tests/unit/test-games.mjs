@@ -31,7 +31,7 @@ const fakeTable = () => {
   return { rows, send: async (cmd) => {
     const n = cmd.constructor.name; const i = cmd.input;
     const k = i.Key && `${i.Key.board}|${i.Key.memberId}`;
-    if (n === 'GetCommand') return { Item: rows.get(k) };
+    if (n === 'GetCommand') return { Item: rows.get(k) && { ...rows.get(k) } }; // 실제 DynamoDB처럼 복사본
     if (n === 'QueryCommand') return { Items: [...rows.values()].filter((r) => r.board === i.ExpressionAttributeValues[':b']) };
     if (n === 'UpdateCommand') {
       const cur = rows.get(k) || { ...i.Key };
@@ -83,4 +83,51 @@ test('게임 고르기: 테스트 사이트(picker)에서만 ?game= 이 먹고, 
   const live = JSON.parse((await createHandler(db, 'scores', () => t, false)({ ...ev('GET', '/games/current'), queryStringParameters: { game: 'stairs' } })).body);
   assert.equal(live.game.id, 'dino');
   assert.equal(live.picker, undefined);
+});
+
+// 게임 중 깃털 상자 줍기
+import { dropBox, DROP_DAILY_MAX } from '../../games.mjs';
+import { ITEMS } from '../../bird.mjs';
+const memberDb = (item) => ({ item, send: async function (cmd) {
+  const i = cmd.input; const it = this.item;
+  if (cmd.constructor.name === 'GetCommand') return { Item: it };
+  const fail = () => { const e = new Error('cond'); e.name = 'ConditionalCheckFailedException'; throw e; };
+  if (!it) fail();
+  const d = i.ExpressionAttributeValues[':d'];
+  if (i.ConditionExpression.includes('birdGameDrops < :max')) {
+    if (!(it.birdGameDay === d && it.birdGameDrops < i.ExpressionAttributeValues[':max'])) fail();
+    it.birdGameDrops += 1;
+  } else {
+    if (it.birdGameDay === d) fail();
+    it.birdGameDay = d; it.birdGameDrops = 1;
+  }
+  it.birdGifts = (it.birdGifts || 0) + 1;
+  return {};
+} });
+
+test(`게임 상자: 하루 ${DROP_DAILY_MAX}개까지, 다음 날 다시, 알 없거나 다 모으면 없음`, async () => {
+  const t = Date.UTC(2026, 10, 24, 3);
+  const db = memberDb({ memberId: 'm', bird: { items: [] } });
+  for (let i = 0; i < DROP_DAILY_MAX; i += 1) assert.equal(await dropBox(db, 'members', 'm', t), true);
+  assert.equal(await dropBox(db, 'members', 'm', t), false);
+  assert.equal(db.item.birdGifts, DROP_DAILY_MAX);
+  assert.equal(await dropBox(db, 'members', 'm', t + 86400000), true);
+  assert.equal(db.item.birdGameDrops, 1);
+  assert.equal(await dropBox(memberDb({ memberId: 'm' }), 'members', 'm', t), false);
+  assert.equal(await dropBox(memberDb({ memberId: 'm', bird: { items: ITEMS.map((x) => x.id) } }), 'members', 'm', t), false);
+});
+
+test('게임 상자: 20초 넘은 판 · 1% 안에서만 응답에 box', async () => {
+  const t0 = Date.UTC(2026, 10, 24, 3);
+  const run = async (elapsed, roll) => {
+    let t = t0; const db = fakeTable(); const mem = memberDb({ memberId: 'm1', bird: { items: [] } });
+    const client = { send: (cmd) => (cmd.input.TableName === 'members' ? mem.send(cmd) : db.send(cmd)) };
+    const h = createHandler(client, 'scores', () => t, false, 'members', () => roll);
+    const { runId } = JSON.parse((await h(ev('POST', '/games/start', {}))).body);
+    t += elapsed;
+    return JSON.parse((await h(ev('POST', '/games/score', { runId, score: 1 }))).body);
+  };
+  assert.equal((await run(25000, 0.005)).box, true);
+  assert.equal((await run(25000, 0.5)).box, undefined);
+  assert.equal((await run(10000, 0.005)).box, undefined);
 });

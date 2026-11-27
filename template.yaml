@@ -521,12 +521,17 @@ Resources:
       Environment:
         Variables:
           GAME_SCORES_TABLE: !Ref GameScoresTable
+          MEMBERS_TABLE: !Ref MembersTable
           ENV_NAME: !Ref EnvName
       Policies:
         - Statement:
             - Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:Query]
               Resource: !GetAtt GameScoresTable.Arn
+            # 게임 중 깃털 상자 줍기: 내 새 확인 · birdGifts +1
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !GetAtt MembersTable.Arn
       Events:
         GameCurrent:
           Type: Api
@@ -777,13 +782,6 @@ Resources:
           Type: Api
           Properties:
             Path: /me/bird/equip
-            Method: post
-            Auth:
-              Authorizer: MemberAuthorizer
-        BirdExchange:
-          Type: Api
-          Properties:
-            Path: /me/bird/exchange
             Method: post
             Auth:
               Authorizer: MemberAuthorizer
@@ -1118,6 +1116,112 @@ Resources:
         Project: VolunteerClub
         Environment: !Ref EnvName
 
+  # 활동 사진 · 영상 올리기: 드라이브 올리기 주소를 Apps Script 창구에서 받아 브라우저에 넘긴다(파일은 서버를 지나가지 않는다)
+  ActivityMediaFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: media.lambdaHandler
+      Description: Activity photo and video upload to the Drive archive (upload URLs via Apps Script gateway)
+      Timeout: 30
+      Environment:
+        Variables:
+          ACTIVITIES_TABLE: !Ref ActivitiesTableName
+          APPLICATIONS_TABLE: !Ref ApplicationsTable
+          ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+            - Effect: Allow
+              Action: [dynamodb:Query]
+              Resource: !GetAtt ApplicationsTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt AdminSettingsTable.Arn
+      Events:
+        MediaStart:
+          Type: Api
+          Properties:
+            Path: /activities/{activityId}/media/start
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        MediaDone:
+          Type: Api
+          Properties:
+            Path: /activities/{activityId}/media/done
+            Method: post
+            Auth:
+              Authorizer: MemberAuthorizer
+        MediaList:
+          Type: Api
+          Properties:
+            Path: /activities/{activityId}/media
+            Method: get
+            Auth:
+              Authorizer: MemberAuthorizer
+        MediaDelete:
+          Type: Api
+          Properties:
+            Path: /activities/{activityId}/media/{fileId}
+            Method: delete
+            Auth:
+              Authorizer: MemberAuthorizer
+        AdminMediaStart:
+          Type: Api
+          Properties:
+            Path: /admin/activities/{activityId}/media/start
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminMediaDone:
+          Type: Api
+          Properties:
+            Path: /admin/activities/{activityId}/media/done
+            Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminMediaList:
+          Type: Api
+          Properties:
+            Path: /admin/activities/{activityId}/media
+            Method: get
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminMediaDelete:
+          Type: Api
+          Properties:
+            Path: /admin/activities/{activityId}/media/{fileId}
+            Method: delete
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminMediaUpdate:
+          Type: Api
+          Properties:
+            Path: /admin/activities/{activityId}/media
+            Method: put
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminMediaSettingsGet:
+          Type: Api
+          Properties:
+            Path: /admin/media/settings
+            Method: get
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminMediaSettingsPut:
+          Type: Api
+          Properties:
+            Path: /admin/media/settings
+            Method: put
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
+
   # 기수 리셋: 지난 활동 · 그 신청 기록 · 수동 보정을 지운다(엑셀 백업 + 확인 문구가 있어야 실행)
   AdminSeasonResetFunction:
     Type: AWS::Serverless::Function
@@ -1131,6 +1235,7 @@ Resources:
         Variables:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
           ADJUSTMENTS_TABLE: !Ref ActivityAdjustmentsTable
+          ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
       Policies:
         - Statement:
             - Effect: Allow
@@ -1139,6 +1244,10 @@ Resources:
                 - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
                 - !GetAtt ApplicationsTable.Arn
                 - !GetAtt ActivityAdjustmentsTable.Arn
+            # 기수를 올리고(ARCHIVE_SEASON) 새 기수 폴더를 만들 때 올리기 창구 설정을 읽는다 · 기수별 신청 건수(SEASON_STATS)
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt AdminSettingsTable.Arn
       Events:
         AdminSeasonReset:
           Type: Api
@@ -1147,6 +1256,26 @@ Resources:
             Method: post
             Auth:
               Authorizer: ClubAdminAuthorizer
+        AdminSeasonStats:
+          Type: Api
+          Properties:
+            Path: /admin/season/stats
+            Method: get
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminSeasonStatsSave:
+          Type: Api
+          Properties:
+            Path: /admin/season/stats
+            Method: put
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        # 소개 사이트(하이하이 웹) 인사이트가 읽는 기수별 합계 — 숫자만, 인증 없음
+        PublicSeasonStats:
+          Type: Api
+          Properties:
+            Path: /stats/seasons
+            Method: get
 
   GetAdminMonthlyStatsFunction:
     Type: AWS::Serverless::Function
@@ -1222,9 +1351,12 @@ Resources:
       CodeUri: hello-world/
       Handler: admin-activities.lambdaHandler
       Description: Lists, creates, and updates activities for authenticated club admins
+      # 새 활동을 등록할 때 아카이브 폴더를 만든다(올리기 창구를 8초까지 기다린다)
+      Timeout: 15
       Environment:
         Variables:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
+          ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
       Policies:
         - Statement:
             - Effect: Allow
@@ -1241,6 +1373,9 @@ Resources:
                 - dynamodb:UpdateItem
                 - dynamodb:DeleteItem
               Resource: !GetAtt ApplicationsTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:GetItem]
+              Resource: !GetAtt AdminSettingsTable.Arn
       Events:
         ListAdminActivities:
           Type: Api
