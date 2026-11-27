@@ -261,7 +261,7 @@
               <nav class="admin-tabs admin-menu" aria-label="임원진 메뉴">
                 <section class="admin-menu-group"><h2>신청</h2><button class="active" type="button" data-admin-tab="applications">신청자 관리</button></section>
                 <section class="admin-menu-group"><h2>활동</h2><button type="button" data-admin-tab="activities">활동 관리</button></section>
-                <section class="admin-menu-group"><h2>부원</h2><button type="button" data-admin-tab="members">명단</button><button type="button" data-admin-tab="monthly">활동 횟수 · MVP</button></section>
+                <section class="admin-menu-group"><h2>부원</h2><button type="button" data-admin-tab="members">명단</button><button type="button" data-admin-tab="monthly">활동 횟수 · MVP</button><button type="button" data-admin-tab="trend">기수별 추이</button></section>
                 <section class="admin-menu-group"><h2>설정</h2><button type="button" data-admin-tab="payment">회비 계좌</button><button type="button" data-admin-tab="archive">사진 아카이브</button><button type="button" data-admin-tab="season">기수 리셋</button><button type="button" id="adminChangePasswordButton">비밀번호 변경</button></section>
               </nav>
               <div class="admin-side-foot m-only"><button type="button" data-admin-proxy="backToMemberButton">부원 화면 보기</button><button type="button" data-admin-proxy="adminLogoutButton">로그아웃</button></div>
@@ -349,6 +349,22 @@
               <datalist id="paymentBanks"></datalist>
             </section>
 
+            <!-- 기수별 신청 추이: 지난 기수는 리셋 때 저장한 숫자, 이번 기수는 지금까지 쌓인 숫자 -->
+            <section id="adminTrendPanel" class="hidden trend-panel">
+              <p class="admin-meta">기수마다 활동 신청이 몇 건이었는지 비교해요. 취소한 신청은 빼고 세요. 이번 기수 막대는 신청이 들어올 때마다 자라고, 기수 리셋을 하면 그 숫자 그대로 저장돼요.</p>
+              <p id="trendSummary" class="trend-summary" aria-live="polite"></p>
+              <figure class="trend-chart"><div id="trendChart"></div><figcaption id="trendTable" class="sr-only"></figcaption></figure>
+              <p id="trendMessage" class="admin-meta" role="status"></p>
+              <details class="trend-manual">
+                <summary>지난 기수 숫자 직접 넣기</summary>
+                <p class="admin-note">이 기능을 쓰기 전 기수(예: 11기)는 숫자가 없어요. 알고 있는 신청 건수를 넣으면 그래프에 같이 보여요. 비우고 저장하면 지워요.</p>
+                <form id="trendForm" class="monthly-filters">
+                  <label>기수<input id="trendSeason" type="number" min="1" step="1" required /></label>
+                  <label>신청 건수<input id="trendTotal" type="number" min="0" max="100000" step="1" placeholder="비우면 지움" /></label>
+                  <button class="primary-button" type="submit">저장</button>
+                </form>
+              </details>
+            </section>
             <section id="adminArchivePanel" class="hidden payment-panel">
               <p class="admin-meta">기자단이 올린 활동 사진 · 영상은 구글 드라이브 ‘하이하이 활동 아카이브’에 담겨요. 활동 폴더는 활동을 등록할 때 자동으로 만들어져요. 여기는 드라이브와 잇는 값을 처음 한 번만 넣는 곳이에요.</p>
               <p id="archiveStatus" class="archive-status" role="status"></p>

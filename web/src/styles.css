@@ -1639,3 +1639,19 @@ img { height: auto; }
   .admin-view .season-confirm input { flex: 1 1 120px; min-width: 0; }
 }
 @media (max-width: 600px) { .monthly-table { min-width: 0; } } /* 칸이 3개라 폰에서도 옆으로 안 밀고 다 보임 */
+
+/* 임원진: 기수별 신청 추이(막대그래프) */
+.trend-panel { display: grid; gap: 12px; }
+.trend-summary { margin: 0; font-size: 15px; color: var(--ink-muted); word-break: keep-all; }
+.trend-summary b { color: var(--ink); }
+.trend-chart { margin: 0; padding: 14px 10px 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.trend-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.trend-axis { stroke: var(--line); stroke-width: 1; }
+.trend-bar { fill: var(--green-200); }
+.live .trend-bar { fill: var(--green-700); }
+.trend-value { font-size: 14px; font-weight: 800; fill: var(--ink); text-anchor: middle; }
+.trend-label { font-size: 12.5px; font-weight: 600; fill: var(--ink-muted); text-anchor: middle; }
+.live .trend-label { fill: var(--green-800); font-weight: 800; }
+.trend-chart g:hover .trend-bar { filter: brightness(.94); }
+.trend-manual summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--ink-muted); }
+.trend-manual[open] summary { margin-bottom: 8px; }

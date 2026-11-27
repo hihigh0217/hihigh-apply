@@ -106,3 +106,35 @@ test('창구를 부를 때마다 지금 기수를 함께 보낸다(요청에 기
   assert.equal(sent[0].action, 'ensureFolder');
   assert.equal(sent[1].season, 14);
 });
+
+// ---------- 기수별 신청 추이 ----------
+import { SEASON_STATS_PK } from '../../admin-season-reset.mjs';
+const statsEv = (method, body) => ({ httpMethod: method, resource: '/admin/season/stats', body: body ? JSON.stringify(body) : null, requestContext: { authorizer: { adminName: '회장' } } });
+
+test('추이: 리셋 때 이번 기수 신청 건수(취소 · 대타 필요 빼고, 지난 활동만)를 남기고 다음 기수로', async () => {
+  const db = fakeDb();
+  db.tables.apps.push({ activityId: 'old1', applicantKey: 'z1', status: 'CANCELLED' }, { activityId: 'old1', applicantKey: 'z2', status: 'REPLACEMENT_NEEDED' });
+  const h = createResetHandler(db, tbl, () => NOW, async () => {});
+  const before = JSON.parse((await h(statsEv('GET'))).body);
+  assert.equal(before.season, 12);
+  assert.equal(before.current, db.tables.apps.filter((a) => !['CANCELLED', 'REPLACEMENT_NEEDED'].includes(a.status)).length);
+  assert.deepEqual(before.history, []);
+  const res = JSON.parse((await h({ ...admin({ confirm: '리셋', backupConfirmed: true }) })).body);
+  const pastCounted = 1; // old1 의 a (취소 · 대타 필요 2건 제외, 앞으로의 활동 next 는 다음 기수 몫)
+  assert.equal(res.seasonTotal, pastCounted);
+  assert.equal(db.settings[SEASON_STATS_PK].totals[12].total, pastCounted);
+  const after = JSON.parse((await h(statsEv('GET'))).body);
+  assert.equal(after.season, 13);
+  assert.deepEqual(after.history.map((r) => [r.season, r.total, r.source]), [[12, pastCounted, 'reset']]);
+  assert.equal(after.current, db.tables.apps.length); // 남은 'next' 신청이 13기 몫
+});
+
+test('추이: 지난 기수 숫자를 손으로 넣고 고치고 지우기 — 지금 기수 이후는 거절', async () => {
+  const db = fakeDb(); const h = createResetHandler(db, tbl, () => NOW, async () => {});
+  assert.equal((await h(statsEv('PUT', { season: 12, total: 5 }))).statusCode, 400); // 지금 기수(12)
+  assert.equal((await h(statsEv('PUT', { season: 11, total: -1 }))).statusCode, 400);
+  let r = JSON.parse((await h(statsEv('PUT', { season: 11, total: 518 }))).body);
+  assert.deepEqual(r.history.map((x) => [x.season, x.total, x.source]), [[11, 518, 'manual']]);
+  r = JSON.parse((await h(statsEv('PUT', { season: 11, total: null }))).body);
+  assert.deepEqual(r.history, []);
+});

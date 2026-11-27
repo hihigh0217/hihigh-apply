@@ -5,9 +5,13 @@
 // - 부원 명단 · 임원진 비밀번호 · 알림 설정은 그대로.
 // - 기수가 1 올라간다(설정 표의 ARCHIVE_SEASON, 처음 값 12). 아카이브에 새 기수 폴더('13기' + 부서 폴더)를 만든다 — 그 뒤 등록하는 활동의 사진은 새 기수 폴더로 간다.
 //   폴더를 못 만들어도 리셋은 끝난 것이다(새 기수의 첫 활동을 등록할 때 만들어진다). 화면이 보낸 fromSeason 이 지금 기수와 다르면 거절한다(두 번 눌러 두 기수가 올라가지 않게).
+// - 기수별 신청 추이: 리셋 직전에 이번 기수 신청 건수(지울 지난 활동의 신청 중 취소 · 대타 필요 빼고)를 설정 표 SEASON_STATS 에 저장한다.
+//   GET /admin/season/stats → { season, current(지금 남은 신청 중 취소 빼고 — 진행 중인 기수), history: [{ season, total, source }] }
+//   PUT /admin/season/stats { season, total } → 시스템 전 기수 숫자를 손으로 넣거나 고친다(total: null 이면 지움). 지금 기수보다 앞만.
+//   한 신청은 그 활동이 지워지는 기수에 한 번만 센다(리셋 때 남는 앞으로의 활동 신청은 다음 기수 몫).
 // - { dryRun: true } 면 지울 개수와 지금 기수(season) · 다음 기수(nextSeason)만 돌려준다. 실제로 지우려면 { confirm: '리셋', backupConfirmed: true } (화면에서 엑셀 백업을 먼저 받아야 버튼이 눌린다).
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { BatchWriteCommand, DynamoDBDocumentClient, ScanCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
 import { createGateway, loadGatewayConfig, loadSeason, saveSeason } from './media.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
@@ -42,6 +46,22 @@ const deleteAll = async (client, TableName, keys, sleep) => {
   return keys.length;
 };
 
+// ---------- 기수별 신청 추이 ----------
+export const SEASON_STATS_PK = 'SEASON_STATS';
+const NOT_COUNTED = new Set(['CANCELLED', 'REPLACEMENT_NEEDED']);
+export const countable = (application) => !NOT_COUNTED.has(application.status);
+export const loadSeasonStats = async (client, settingsTable) => {
+  const found = await client.send(new GetCommand({ TableName: settingsTable, Key: { pk: SEASON_STATS_PK } }));
+  return found.Item?.totals && typeof found.Item.totals === 'object' ? found.Item.totals : {};
+};
+const saveSeasonStats = (client, settingsTable, totals, updatedBy, updatedAt) => client.send(new PutCommand({
+  TableName: settingsTable, Item: { pk: SEASON_STATS_PK, totals, updatedAt, updatedBy }
+}));
+const statsHistory = (totals) => Object.entries(totals)
+  .map(([season, v]) => ({ season: Number(season), total: Number(v?.total) || 0, source: v?.source === 'manual' ? 'manual' : 'reset', savedAt: v?.savedAt || null }))
+  .filter((r) => Number.isInteger(r.season))
+  .sort((a, b) => a.season - b.season);
+
 export const todayKst = (nowMs) => new Date(nowMs + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 export const planReset = ({ activities, applications, adjustments, today }) => {
@@ -65,10 +85,33 @@ export const createHandler = (
   if (!adminName) return jsonResponse(401, { message: '임원진 로그인이 필요해요.' });
   let body = {};
   try { body = JSON.parse(event.body || '{}'); } catch { return jsonResponse(400, { message: '요청 형식이 올바르지 않아요.' }); }
+  // ---------- 기수별 신청 추이 ----------
+  if (String(event?.resource || event?.path || '').endsWith('/admin/season/stats')) {
+    if (!tables.settings) return jsonResponse(500, { message: '서버 설정 오류가 발생했습니다.' });
+    try {
+      const [season, totals] = await Promise.all([loadSeason(client, tables.settings), loadSeasonStats(client, tables.settings)]);
+      if (event.httpMethod === 'PUT') {
+        const target = Number(body.season);
+        if (!Number.isInteger(target) || target < 1 || target >= season) return jsonResponse(400, { message: `지난 기수(1~${season - 1}기)만 넣을 수 있어요.` });
+        if (body.total === null) delete totals[target];
+        else {
+          const total = Number(body.total);
+          if (!Number.isInteger(total) || total < 0 || total > 100000) return jsonResponse(400, { message: '신청 건수는 0 이상 정수로 넣어 주세요.' });
+          totals[target] = { total, source: 'manual', savedAt: new Date(now()).toISOString() };
+        }
+        await saveSeasonStats(client, tables.settings, totals, adminName, new Date(now()).toISOString());
+      }
+      const applications = await scanAll(client, tables.applications, 'activityId, #s', { '#s': 'status' });
+      return jsonResponse(200, { season, current: applications.filter(countable).length, history: statsHistory(totals), ...(event.httpMethod === 'PUT' ? { message: '저장했어요.' } : {}) });
+    } catch (error) {
+      console.error('season stats failed', error);
+      return jsonResponse(500, { message: '추이를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' });
+    }
+  }
   try {
     const [activities, applications, adjustments] = await Promise.all([
       scanAll(client, tables.activities, 'activityId, activityDate'),
-      scanAll(client, tables.applications, 'activityId, applicantKey'),
+      scanAll(client, tables.applications, 'activityId, applicantKey, #s', { '#s': 'status' }),
       tables.adjustments ? scanAll(client, tables.adjustments, 'adjustmentId') : Promise.resolve([])
     ]);
     const today = todayKst(now());
@@ -81,6 +124,18 @@ export const createHandler = (
     }
     if (season && body.fromSeason !== undefined && Number(body.fromSeason) !== season) {
       return jsonResponse(409, { message: `이미 ${season}기로 넘어가 있어요. 화면을 새로 고쳐 주세요.` });
+    }
+    // 지우기 전에 이번 기수 신청 건수를 남긴다(추이 그래프). 중간에 멈춰 다시 누르면 남은 것만 세므로 더 큰 값을 지킨다
+    if (season) {
+      const past = new Set(plan.activityKeys.map((k) => k.activityId));
+      const total = applications.filter((a) => past.has(a.activityId) && countable(a)).length;
+      const totals = await loadSeasonStats(client, tables.settings);
+      const before = totals[season]?.source === 'reset' ? Number(totals[season].total) || 0 : -1;
+      if (total > before) {
+        totals[season] = { total, source: 'reset', savedAt: new Date(now()).toISOString() };
+        await saveSeasonStats(client, tables.settings, totals, adminName, new Date(now()).toISOString());
+      }
+      counts.seasonTotal = Math.max(total, before);
     }
     // 신청 기록 → 활동 → 보정 순서(중간에 멈춰도 활동 없는 신청이 남지 않게)
     await deleteAll(client, tables.applications, plan.applicationKeys, sleep);

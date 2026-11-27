@@ -2146,7 +2146,7 @@ const submitMembersUpload = async (event) => {
   finally { button.disabled = membersState.rows.length === 0; if (!membersState.rows.length) button.textContent = '올리기'; }
 };
 
-const ADMIN_TITLES = { applications: '신청자 관리', activities: '활동 관리', members: '명단', monthly: '활동 횟수 · MVP', payment: '회비 계좌', archive: '사진 아카이브', season: '기수 리셋' };
+const ADMIN_TITLES = { applications: '신청자 관리', activities: '활동 관리', members: '명단', monthly: '활동 횟수 · MVP', payment: '회비 계좌', archive: '사진 아카이브', season: '기수 리셋', trend: '기수별 추이' };
 const setAdminTitle = (title) => { const h = $('adminPageTitle'); if (h) h.textContent = title; document.title = `${title} · HI-HIGH 임원진`; };
 // 임원진 메뉴 열고 닫기(폰)
 const setAdminMenu = (open) => {
@@ -2253,6 +2253,52 @@ $('paymentClearButton').addEventListener('click', (event) => {
   savePaymentAccount({ bank: '', accountNo: '', holder: '' }, event.currentTarget);
 });
 
+
+// ---------- 기수별 신청 추이 (임원진) ----------
+// 막대 하나 = 한 기수의 신청 건수. 지난 기수는 리셋 때 저장한 값, 이번 기수(진하게)는 지금까지 쌓인 값.
+const renderSeasonTrend = (data) => {
+  trendData = data;
+  const rows = [...(data.history || []).filter((r) => r.season < data.season), { season: data.season, total: data.current, live: true }].slice(-8);
+  const prev = rows.length > 1 ? rows[rows.length - 2] : null;
+  const pct = prev && prev.total > 0 ? Math.round((data.current / prev.total) * 100) : null;
+  $('trendSummary').innerHTML = `<b>${data.season}기 진행 중 ${data.current.toLocaleString('ko-KR')}건</b>${prev ? ` · ${prev.season}기 ${prev.total.toLocaleString('ko-KR')}건${pct !== null ? `의 ${pct}%` : ''}` : ' · 지난 기수 숫자가 아직 없어요'}`;
+  // 그래프 폭 = 실제 칸 폭(글자가 폰에서 작아지지 않게 viewBox 를 화면 px 와 같게)
+  const W = Math.max(280, Math.round($('trendChart').clientWidth || 640)); const H = W < 480 ? 220 : 260; const top = 30; const bottom = 34; const side = 12;
+  const max = Math.max(1, ...rows.map((r) => r.total));
+  const slot = (W - side * 2) / rows.length;
+  const bw = Math.min(64, slot * 0.56);
+  const y = (v) => top + (H - top - bottom) * (1 - v / max);
+  const bars = rows.map((r, i) => {
+    const cx = side + slot * i + slot / 2; const yy = y(r.total); const h = Math.max(2, H - bottom - yy);
+    const label = `${r.season}기 ${r.total.toLocaleString('ko-KR')}건${r.live ? ' (진행 중)' : ''}`;
+    return `<g class="${r.live ? 'live' : ''}"><title>${escapeHtml(label)}</title>
+      <path d="M${cx - bw / 2},${H - bottom} v${-(h - 4)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${h - 4} z" class="trend-bar" />
+      <text x="${cx}" y="${yy - 8}" class="trend-value">${r.total.toLocaleString('ko-KR')}</text>
+      <text x="${cx}" y="${H - bottom + 20}" class="trend-label">${r.season}기${r.live ? ' · 진행 중' : ''}</text></g>`;
+  }).join('');
+  $('trendChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="기수별 신청 건수 막대그래프" preserveAspectRatio="xMidYMid meet">
+    <line x1="${side}" x2="${W - side}" y1="${H - bottom}" y2="${H - bottom}" class="trend-axis" />${bars}</svg>`;
+  $('trendTable').textContent = rows.map((r) => `${r.season}기 ${r.total}건${r.live ? '(진행 중)' : ''}`).join(', ');
+  $('trendSeason').max = String(data.season - 1);
+  if (!$('trendSeason').value) $('trendSeason').value = String(Math.max(1, data.season - 1));
+};
+let trendData = null;
+window.addEventListener('resize', () => { if (trendData && !$('adminTrendPanel').classList.contains('hidden')) renderSeasonTrend(trendData); });
+const loadSeasonTrend = async () => {
+  $('trendMessage').textContent = '불러오는 중이에요.';
+  try { renderSeasonTrend(await adminRequest('/admin/season/stats')); $('trendMessage').textContent = ''; }
+  catch (error) { $('trendMessage').textContent = error.message; }
+};
+$('trendForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const raw = $('trendTotal').value.trim();
+  const button = event.submitter; if (button) button.disabled = true;
+  try {
+    const data = await adminRequest('/admin/season/stats', { method: 'PUT', body: JSON.stringify({ season: Number($('trendSeason').value), total: raw === '' ? null : Number(raw) }) });
+    renderSeasonTrend(data); $('trendTotal').value = ''; $('trendMessage').textContent = data.message || '저장했어요.';
+  } catch (error) { $('trendMessage').textContent = error.message; }
+  finally { if (button) button.disabled = false; }
+});
 const switchAdminTab = (tab) => {
   setAdminTitle(ADMIN_TITLES[tab] || '임원진 관리');
   setAdminMenu(false);
@@ -2265,6 +2311,8 @@ const switchAdminTab = (tab) => {
   $('adminSeasonPanel').classList.toggle('hidden', tab !== 'season');
   $('adminPaymentPanel').classList.toggle('hidden', tab !== 'payment');
   $('adminArchivePanel').classList.toggle('hidden', tab !== 'archive');
+  $('adminTrendPanel').classList.toggle('hidden', tab !== 'trend');
+  if (tab === 'trend') loadSeasonTrend();
   if (tab === 'payment') loadPaymentAccount();
   if (tab === 'archive') loadArchiveSettings();
   if (tab === 'season') loadSeasonPreview();

@@ -1244,7 +1244,7 @@ Resources:
                 - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
                 - !GetAtt ApplicationsTable.Arn
                 - !GetAtt ActivityAdjustmentsTable.Arn
-            # 기수를 올리고(ARCHIVE_SEASON) 새 기수 폴더를 만들 때 올리기 창구 설정을 읽는다
+            # 기수를 올리고(ARCHIVE_SEASON) 새 기수 폴더를 만들 때 올리기 창구 설정을 읽는다 · 기수별 신청 건수(SEASON_STATS)
             - Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:PutItem]
               Resource: !GetAtt AdminSettingsTable.Arn
@@ -1254,6 +1254,20 @@ Resources:
           Properties:
             Path: /admin/season/reset
             Method: post
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminSeasonStats:
+          Type: Api
+          Properties:
+            Path: /admin/season/stats
+            Method: get
+            Auth:
+              Authorizer: ClubAdminAuthorizer
+        AdminSeasonStatsSave:
+          Type: Api
+          Properties:
+            Path: /admin/season/stats
+            Method: put
             Auth:
               Authorizer: ClubAdminAuthorizer
 
