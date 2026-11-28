@@ -950,9 +950,13 @@ Resources:
       CodeUri: hello-world/
       Handler: cancellation.lambdaHandler
       Description: Cancels an application and promotes the earliest member waitlist entry
+      # 대기자가 확정되면 그 부원 기기에 푸시를 보낸다(최대 4초 기다림)
+      Timeout: 10
       Environment:
         Variables:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
+          ADDON_TABLE: !Ref AddonTable
+          SITE_URL: !Sub 'https://${WebDistribution.DomainName}'
       Policies:
         - Statement:
             - Effect: Allow
@@ -963,8 +967,13 @@ Resources:
               Resource: !GetAtt ApplicationsTable.Arn
             - Effect: Allow
               Action:
+                - dynamodb:GetItem
                 - dynamodb:UpdateItem
               Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+            # 대기 → 확정 알림(promotion-notify.mjs): 푸시 키 · 알림을 켠 기기 읽기
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Query]
+              Resource: !GetAtt AddonTable.Arn
       Events:
         CancelApplication:
           Type: Api
@@ -1011,9 +1020,13 @@ Resources:
       CodeUri: hello-world/
       Handler: admin-application-cancellation.lambdaHandler
       Description: Cancels an application on behalf of an applicant and keeps activity counts consistent
+      # 대기자가 확정되면 그 부원 기기에 푸시를 보낸다(최대 4초 기다림)
+      Timeout: 10
       Environment:
         Variables:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
+          ADDON_TABLE: !Ref AddonTable
+          SITE_URL: !Sub 'https://${WebDistribution.DomainName}'
       Policies:
         - Statement:
             - Effect: Allow
@@ -1024,8 +1037,13 @@ Resources:
               Resource: !GetAtt ApplicationsTable.Arn
             - Effect: Allow
               Action:
+                - dynamodb:GetItem
                 - dynamodb:UpdateItem
               Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+            # 대기 → 확정 알림(promotion-notify.mjs): 푸시 키 · 알림을 켠 기기 읽기
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Query]
+              Resource: !GetAtt AddonTable.Arn
       Events:
         CancelAdminApplication:
           Type: Api
@@ -1357,6 +1375,8 @@ Resources:
         Variables:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
           ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
+          ADDON_TABLE: !Ref AddonTable
+          SITE_URL: !Sub 'https://${WebDistribution.DomainName}'
       Policies:
         - Statement:
             - Effect: Allow
@@ -1376,6 +1396,10 @@ Resources:
             - Effect: Allow
               Action: [dynamodb:GetItem]
               Resource: !GetAtt AdminSettingsTable.Arn
+            # 대기 → 확정 알림(promotion-notify.mjs): 푸시 키 · 알림을 켠 기기 읽기
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Query]
+              Resource: !GetAtt AddonTable.Arn
       Events:
         ListAdminActivities:
           Type: Api

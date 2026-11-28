@@ -1,6 +1,7 @@
 // FN-S03 푸시 받기 — 사이트의 서비스 워커(sw.js) 맨 아래에 한 줄로 붙인다:
 //   importScripts("/addon/sw-push.js");
-// 서버는 내용 없는 푸시만 보낸다. 여기서 GET {apiBase}/push/recent 로 문구를 받아 알림을 띄운다.
+// 모두에게 가는 알림은 내용 없이 온다 → GET {apiBase}/push/recent 로 문구를 받아 띄운다.
+// 한 사람에게 가는 알림(대기 → 확정)은 암호화된 내용이 함께 온다 → 그대로 띄운다.
 // (아이폰은 푸시를 받고 알림을 안 띄우는 일이 반복되면 등록을 끊으므로, 못 받아도 기본 알림을 반드시 하나 띄운다)
 
 // 알림 그림. icon = 알림 안의 손바닥(투명 배경 PNG), badge = 상태 표시줄의 작은 그림(흰색 실루엣 PNG).
@@ -53,9 +54,30 @@ async function addonNotShownYet(list) {
   }
 }
 
+// 한 사람에게 온 알림(대기 → 확정 등)은 내용이 암호화돼 함께 온다 — 브라우저가 풀어서 event.data 로 준다
+function addonPersonal(event) {
+  try {
+    const n = event.data ? event.data.json() : null;
+    return n && typeof n.title === "string" ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 self.addEventListener("push", (event) => {
+  const personal = addonPersonal(event);
   event.waitUntil(
     (async () => {
+      if (personal) {
+        await self.registration.showNotification(String(personal.title).slice(0, 80), {
+          body: String(personal.body || "").slice(0, 200),
+          tag: String(personal.id || "hihigh-personal"),
+          icon: ADDON_ICON,
+          badge: ADDON_BADGE,
+          data: { url: typeof personal.url === "string" && personal.url.startsWith("/") ? personal.url : "/" },
+        });
+        return;
+      }
       const { list, icon = ADDON_ICON, badge = ADDON_BADGE } = await addonRecent();
       const fresh = await addonNotShownYet(list);
       // 새 알림이 없으면(같은 알림의 푸시가 또 온 경우) 가장 최근 것을 같은 번호로 다시 띄운다 — 같은 번호는 겹쳐서 하나로 보인다.
@@ -85,6 +107,8 @@ self.addEventListener("notificationclick", (event) => {
       const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
       if (open) {
         await open.focus();
+        // 알림이 가리키는 화면(예: /#my 나의 활동)으로 옮긴다 — 못 옮기는 브라우저면 열린 화면 그대로
+        if (open.url !== url && "navigate" in open) await open.navigate(url).catch(() => {});
         return;
       }
       await self.clients.openWindow(url);
