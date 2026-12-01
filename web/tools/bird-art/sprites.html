@@ -245,7 +245,7 @@ function crackSvg(i){const [c,p,k]=EGGS[i];
   +`<path d="M74 104 C 80 84, 120 84, 126 104 l-9 -6 l-8 7 l-9 -8 l-9 8 l-8 -7 z" fill="${c}"/>`;
  const face=`<ellipse cx="87" cy="122" rx="5.5" ry="6.5" fill="${D}"/><ellipse cx="113" cy="122" rx="5.5" ry="6.5" fill="${D}"/><circle cx="89" cy="119.5" r="2.3" fill="#fff"/><circle cx="115" cy="119.5" r="2.3" fill="#fff"/><path d="M93 129 L107 129 L100 137 Z" fill="#F59A2A"/><ellipse cx="78" cy="131" rx="5" ry="3" fill="#FF8E8E" opacity=".8"/><ellipse cx="122" cy="131" rx="5" ry="3" fill="#FF8E8E" opacity=".8"/>`;
  return wrap(1,inner+face);}
-const SPECIES=['chamsae','byeong','penguin','ori','buong','aengmu','kkachi'];
+const SPECIES=['chamsae','byeong','penguin','ori','dongbak','aengmu','kkachi'];
 const S={};
 EGGS.forEach((_,i)=>{S[`egg-${i}`]=eggSvg(i);S[`crack-${i}`]=crackSvg(i);});
 for(const sp of SPECIES)for(const s of [2,3,4])S[`${sp}-${s}`]=wrap(s,B2[sp](s));

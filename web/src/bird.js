@@ -7,7 +7,7 @@ export const SPECIES = {
   byeong: { name: '꼬꼬' },
   penguin: { name: '펭펭이' },
   ori: { name: '꽥꽥이' },
-  buong: { name: '부엉이' },
+  dongbak: { name: '동박이' },
   aengmu: { name: '앵무새' },
   kkachi: { name: '까치' }
 };

@@ -4,7 +4,10 @@
 // 저장: 부원 표(members)의 bird 지도 { egg, species, items, equip, opened, dry, seen, earned, peak, v } (예전 shards 값은 쓰지 않음) + 운영진이 준 상자 birdGifts(숫자)
 // 기수 리셋으로 참여 횟수가 0이 돼도 새 단계(peak)와 받은 상자(earned)는 줄지 않는다
 export const EGG_COUNT = 7;
-export const SPECIES = ['chamsae', 'byeong', 'penguin', 'ori', 'buong', 'aengmu', 'kkachi'];
+export const SPECIES = ['chamsae', 'byeong', 'penguin', 'ori', 'dongbak', 'aengmu', 'kkachi'];
+// 2026-12-01 부엉이(buong) → 동박이(dongbak). 이미 저장된 buong 은 보여 줄 때 동박이로 바꾼다(DB는 그대로)
+const LEGACY_SPECIES = { buong: 'dongbak' };
+export const speciesOf = (species) => LEGACY_SPECIES[species] || species;
 export const SLOTS = ['head', 'face', 'body', 'bg'];
 // tier: 0 일반 · 1 희귀 · 2 전설
 export const ITEMS = [
@@ -111,7 +114,7 @@ export const publicBird = (bird, participated, gifts = 0) => {
   return {
     egg: bird.egg,
     stage,
-    ...(stage >= 2 ? { species: bird.species } : {}),
+    ...(stage >= 2 ? { species: speciesOf(bird.species) } : {}),
     items: bird.items || [],
     equip: stage >= 2 ? bird.equip || {} : {},
     boxes: collectedAll(bird) ? 0 : boxesAvailable(bird, participated, gifts),
@@ -124,5 +127,5 @@ export const publicBird = (bird, participated, gifts = 0) => {
 export const forestBird = (bird, count) => {
   if (!bird) return null;
   const stage = stageNow(bird, count);
-  return { egg: bird.egg, stage, ...(stage >= 2 ? { species: bird.species, equip: bird.equip || {} } : {}) };
+  return { egg: bird.egg, stage, ...(stage >= 2 ? { species: speciesOf(bird.species), equip: bird.equip || {} } : {}) };
 };
