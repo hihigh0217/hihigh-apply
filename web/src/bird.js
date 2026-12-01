@@ -8,8 +8,8 @@ export const SPECIES = {
   penguin: { name: '펭펭이' },
   ori: { name: '꽥꽥이' },
   dongbak: { name: '동박이' },
-  aengmu: { name: '앵무새' },
-  kkachi: { name: '까치' }
+  aengmu: { name: '앵뭉이' },
+  kkachi: { name: '깨치' }
 };
 export const SLOTS = [['head', '머리'], ['face', '얼굴'], ['body', '몸'], ['bg', '배경']];
 export const TIERS = ['일반', '희귀', '전설'];
