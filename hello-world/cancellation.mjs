@@ -8,6 +8,7 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import { applicantKeyFor, legacyApplicantKey } from './applicant-key.mjs';
 import { memberFromEvent } from './member-context.mjs';
+import { createPromotionNotifier } from './promotion-notify.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -269,7 +270,8 @@ export const createCancellationHandler = (
   documentClient = dynamo,
   activitiesTable = process.env.ACTIVITIES_TABLE,
   applicationsTable = process.env.APPLICATIONS_TABLE,
-  now = () => new Date()
+  now = () => new Date(),
+  notifyPromoted = createPromotionNotifier({ client: documentClient }) // 대기 → 확정 푸시(실패해도 취소는 성공)
 ) => async (event) => {
   if (!activitiesTable || !applicationsTable) {
     console.error('Required table environment variable is missing');
@@ -413,6 +415,7 @@ export const createCancellationHandler = (
         replacement,
         cancelledAt
       }));
+      await notifyPromoted(activityId, [replacement]);
       return jsonResponse(200, {
         message: '신청이 취소되었고 첫 번째 대기자가 자동으로 확정되었습니다.',
         status: 'CANCELLED',

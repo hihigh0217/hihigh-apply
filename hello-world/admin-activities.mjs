@@ -11,6 +11,7 @@ import {
 import { newestActivityFirst } from './activity-order.mjs';
 import { normalizeFee } from './payment.mjs';
 import { createGateway, ensureActivityFolder, loadGatewayConfig } from './media.mjs';
+import { createPromotionNotifier } from './promotion-notify.mjs';
 
 // 활동 종류: 봉사 · 버킷 · 행사(FN-S10)
 export const ACTIVITY_TYPES = ['VOLUNTEER', 'BUCKET', 'EVENT'];
@@ -209,7 +210,7 @@ const listWaitlistedMembers = async (documentClient, applicationsTable, activity
         ':member': 'MEMBER',
         ':waitlisted': 'WAITLISTED'
       },
-      ProjectionExpression: 'activityId, applicantKey, applicationId, createdAt',
+      ProjectionExpression: 'activityId, applicantKey, applicationId, createdAt, memberId',
       ConsistentRead: true,
       ExclusiveStartKey: lastEvaluatedKey
     }));
@@ -230,7 +231,8 @@ export const createAdminActivitiesHandler = (
   now = () => new Date(),
   randomFactory = () => randomBytes(3).toString('hex').toUpperCase(),
   applicationsTable = process.env.APPLICATIONS_TABLE,
-  ensureFolder = null // (activity) => 폴더 ID 또는 null. 새 활동의 아카이브 폴더를 만든다(FN-S11)
+  ensureFolder = null, // (activity) => 폴더 ID 또는 null. 새 활동의 아카이브 폴더를 만든다(FN-S11)
+  notifyPromoted = createPromotionNotifier({ client: documentClient, activitiesTable: tableName }) // 대기 → 확정 푸시
 ) => async (event) => {
   if (!tableName) {
     console.error('ACTIVITIES_TABLE environment variable is missing');
@@ -500,6 +502,7 @@ export const createAdminActivitiesHandler = (
       activityId,
       promotedWaitlistedMembers: promoted.length
     });
+    if (promoted.length) await notifyPromoted(activityId, promoted);
     return jsonResponse(200, {
       message: promoted.length
         ? `활동이 수정되었고 대기자 ${promoted.length}명이 확정으로 승격되었습니다.`

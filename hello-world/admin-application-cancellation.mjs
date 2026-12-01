@@ -5,6 +5,7 @@ import {
   QueryCommand,
   TransactWriteCommand
 } from '@aws-sdk/lib-dynamodb';
+import { createPromotionNotifier } from './promotion-notify.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -203,7 +204,8 @@ export const createAdminApplicationCancellationHandler = (
   documentClient = dynamo,
   activitiesTable = process.env.ACTIVITIES_TABLE,
   applicationsTable = process.env.APPLICATIONS_TABLE,
-  now = () => new Date()
+  now = () => new Date(),
+  notifyPromoted = createPromotionNotifier({ client: documentClient }) // 대기 → 확정 푸시(실패해도 취소는 성공)
 ) => async (event) => {
   if (!activitiesTable || !applicationsTable) {
     return jsonResponse(500, { message: '서버 설정 오류가 발생했습니다.' });
@@ -271,6 +273,7 @@ export const createAdminApplicationCancellationHandler = (
         cancelledAt,
         adminEmail
       }));
+      await notifyPromoted(activityId, [replacement]);
       return jsonResponse(200, {
         message: `${application.name}님의 신청을 취소하고 첫 번째 대기자를 자동 확정했습니다.`,
         status: 'CANCELLED',

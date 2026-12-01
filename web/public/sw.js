@@ -12,4 +12,5 @@ self.addEventListener('fetch', (event) => {
 });
 
 // 푸시 알림 받기(신청 시작 전 알림). 내용 없는 푸시를 받아 /push/recent 에서 문구를 읽어 띄운다.
+// 2026-11-28: 대기 → 확정 개인 알림(암호화 내용) 받기 추가
 importScripts('/addon/sw-push.js');

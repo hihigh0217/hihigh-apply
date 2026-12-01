@@ -1,5 +1,6 @@
-// FN-S03 Web Push 보내기 — 표준 VAPID(RFC 8292) 서명만 쓰고 내용은 싣지 않는다(외부 패키지 없음, Node 기본 crypto).
-// 휴대폰의 서비스 워커(sw-push.js)가 깨어나 GET /push/recent 로 문구를 받아 알림을 띄운다.
+// FN-S03 Web Push 보내기 — 표준 VAPID(RFC 8292) 서명(외부 패키지 없음, Node 기본 crypto).
+// 모두에게 가는 알림은 내용 없이 보내고, 서비스 워커(sw-push.js)가 GET /push/recent 로 문구를 받는다.
+// 한 사람에게 가는 알림(대기 → 확정)은 body 에 암호화한 내용(push-payload.mjs)을 싣는다.
 import { createHash, createPrivateKey, generateKeyPairSync, sign } from "node:crypto";
 
 const b64url = (buf) => Buffer.from(buf).toString("base64url");
@@ -51,10 +52,10 @@ export function vapidAuthorization(endpoint, vapid, nowSeconds = Math.floor(Date
 }
 
 /**
- * 한 기기에 내용 없는 푸시를 보낸다.
+ * 한 기기에 푸시를 보낸다. body(암호화한 내용, aes128gcm)가 없으면 내용 없는 푸시.
  * @returns {"ok" | "gone" | "failed"} gone = 등록이 사라짐(404 · 410) → 저장소에서 지운다
  */
-export async function sendPush(endpoint, { vapid, ttlSeconds = 600, fetchImpl = fetch, cache, onFailure }) {
+export async function sendPush(endpoint, { vapid, ttlSeconds = 600, fetchImpl = fetch, cache, onFailure, body = null }) {
   const origin = new URL(endpoint).origin;
   let authorization = cache?.get(origin);
   if (!authorization) {
@@ -64,7 +65,10 @@ export async function sendPush(endpoint, { vapid, ttlSeconds = 600, fetchImpl = 
   try {
     const res = await fetchImpl(endpoint, {
       method: "POST",
-      headers: { Authorization: authorization, TTL: String(ttlSeconds), Urgency: "high", "Content-Length": "0" },
+      headers: body
+        ? { Authorization: authorization, TTL: String(ttlSeconds), Urgency: "high", "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream" } // 길이는 fetch 가 붙인다
+        : { Authorization: authorization, TTL: String(ttlSeconds), Urgency: "high", "Content-Length": "0" },
+      ...(body ? { body } : {}),
       signal: AbortSignal.timeout(10000),
     });
     if (res.status === 404 || res.status === 410) return "gone";

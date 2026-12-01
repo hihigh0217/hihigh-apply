@@ -1,14 +1,15 @@
 // 내 새(도트 그림) — 서버 hello-world/bird.mjs 와 같은 값(새 · 아이템 id · 단계 기준)
 // 그림: public/bird/*.png (128×128, web/tools/bird-art 에서 만든다). 몸 · 아이템 · 배경을 같은 칸에 겹쳐 그린다
 export const EGG_COUNT = 7;
+// 이름은 알에서 깨어날 때부터 어른까지 하나(단계는 옆의 '아기 · 청소년 · 어른' 표시로 보여 준다)
 export const SPECIES = {
-  chamsae: { name: '짹짹이', stages: { 2: '짹짹', 3: '짹짹이', 4: '대장짹' } },
-  byeong: { name: '꼬꼬', stages: { 2: '삐약', 3: '꼬꼬롱', 4: '대장꼬꼬' } },
-  penguin: { name: '펭펭이', stages: { 2: '펭콩', 3: '펭펭이', 4: '대장펭' } },
-  ori: { name: '꽥꽥이', stages: { 2: '꽥꽥', 3: '꽥꽥이', 4: '대장꽥' } },
-  buong: { name: '부엉이', stages: { 2: '부엉콩', 3: '부엉롱', 4: '박사부엉' } },
-  aengmu: { name: '앵무새', stages: { 2: '앵콩', 3: '앵앵이', 4: '대장앵무' } },
-  kkachi: { name: '까치', stages: { 2: '깍깍', 3: '깍깍이', 4: '대장까치' } }
+  chamsae: { name: '짹짹이' },
+  byeong: { name: '꼬꼬' },
+  penguin: { name: '펭펭이' },
+  ori: { name: '꽥꽥이' },
+  dongbak: { name: '동박이' },
+  aengmu: { name: '앵뭉이' },
+  kkachi: { name: '깨치' }
 };
 export const SLOTS = [['head', '머리'], ['face', '얼굴'], ['body', '몸'], ['bg', '배경']];
 export const TIERS = ['일반', '희귀', '전설'];
@@ -40,13 +41,13 @@ const src = (name) => `/bird/${name}.png`;
 const img = (name, cls = '') => `<img src="${src(name)}" alt="" class="${cls}" width="128" height="128" draggable="false">`;
 
 // 이 새 이름(단계별). 부화 전이면 '수수께끼 알'
-export const birdName = (bird, stage = bird?.stage) => (bird?.species && stage >= 2 ? SPECIES[bird.species].stages[stage] : '수수께끼 알');
+export const birdName = (bird, stage = bird?.stage) => (bird?.species && stage >= 2 ? SPECIES[bird.species].name : '수수께끼 알');
 export const speciesName = (bird) => (bird?.species ? SPECIES[bird.species].name : '');
 
 // 겹친 그림. bird 가 없으면(아직 알을 안 골랐으면) 빈 알 자리
 export const birdArt = (bird, { stage = bird?.stage, equip = bird?.equip, preview = null, label = '' } = {}) => {
   if (!bird) return `<span class="bird bird-none" role="img" aria-label="아직 고른 알이 없어요"><span>?</span></span>`;
-  const aria = label || (bird.species && stage >= 2 ? `${birdName(bird, stage)}(${speciesName(bird)})` : '금이 간 수수께끼 알');
+  const aria = label || (bird.species && stage >= 2 ? birdName(bird, stage) : '금이 간 수수께끼 알');
   if (!bird.species || stage < 2) return `<span class="bird is-egg" role="img" aria-label="${aria}">${img(`crack-${bird.egg}`)}</span>`;
   const wear = { ...(equip || {}), ...(preview ? { [ITEM[preview].slot]: preview } : {}) };
   const layers = [

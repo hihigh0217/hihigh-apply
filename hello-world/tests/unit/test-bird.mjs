@@ -162,3 +162,11 @@ test('기수 리셋으로 참여 횟수가 줄어도 단계 · 받은 상자는 
   assert.equal(boxesAvailable(b, 2), 8);
   assert.equal(syncBird(b, 0).changed, false);
 });
+
+test('예전 부엉이(buong)는 동박이(dongbak)로 보여 준다 · 새로 고르는 새에 부엉이는 없다', async () => {
+  const { SPECIES, speciesOf } = await import('../../bird.mjs');
+  assert.equal(speciesOf('buong'), 'dongbak');
+  assert.equal(speciesOf('ori'), 'ori');
+  assert.ok(SPECIES.includes('dongbak'));
+  assert.ok(!SPECIES.includes('buong'));
+});

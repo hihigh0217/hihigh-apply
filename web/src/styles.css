@@ -1,5 +1,6 @@
 :root {
-  font-family: Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", Inter, system-ui, sans-serif;
+  /* 불러오는 글꼴 이름은 'Pretendard Variable'(index.html) — 이 이름이 먼저 와야 실제로 Pretendard 가 나온다 */
+  font-family: 'Pretendard Variable', Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", Inter, system-ui, sans-serif;
   color: #171A18;
   background: #F7F7F2;
   font-synthesis: none;
@@ -1067,7 +1068,8 @@ body.admin-app main { width: 100%; max-width: none; margin: 0; }
   .act-info { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
   .act-top { display: contents; }
   .act-info h3 { flex-basis: 100%; order: 2; }
-  .act-sub { flex-basis: 100%; order: 3; }
+  /* 장소가 "서…"처럼 잘려 안 보이던 것: 두 줄까지 보여 주고 그 뒤만 줄임 */
+  .act-sub { flex-basis: 100%; order: 3; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .act-links { flex-basis: 100%; order: 4; gap: 14px; margin: 6px 0 0; }
   .act-date small, .act-type, .act-roster, .act-btn.ghost, .act-dday, .act-hot { font-size: 12px; }
   .act-dday, .act-hot { padding: 2px 7px; }
@@ -1655,3 +1657,4 @@ img { height: auto; }
 .trend-chart g:hover .trend-bar { filter: brightness(.94); }
 .trend-manual summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--ink-muted); }
 .trend-manual[open] summary { margin-bottom: 8px; }
+.nowrap { white-space: nowrap; }
