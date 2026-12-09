@@ -16,6 +16,11 @@ Parameters:
     Type: String
     Default: hihigh-test-applications
     Description: DynamoDB applications table name
+  ApplyReaderSecret:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Shared secret (32+ chars) with the HI-HIGH promo site. It signs the read-only token for GET /reader/activities. Empty = that route answers 503.
   SiteDomain:
     Type: String
     Default: ''
@@ -109,6 +114,49 @@ Resources:
       KeySchema:
         - AttributeName: adjustmentId
           KeyType: HASH
+
+  # Summaries of past activities, written by the season reset right before it deletes them. Kept forever (Retain).
+  ActivityArchiveTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: activityId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: activityId
+          KeyType: HASH
+
+  # Read-only activity list for the promo site (live + archived). Own signed token, valid only on this route.
+  ReaderActivitiesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: reader-activities.lambdaHandler
+      Description: Read-only activity list for the HI-HIGH promo site (signed reader token)
+      Timeout: 10
+      Environment:
+        Variables:
+          ACTIVITY_ARCHIVE_TABLE: !Ref ActivityArchiveTable
+          READER_SECRET: !Ref ApplyReaderSecret
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:Scan
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ActivitiesTableName}'
+                - !GetAtt ActivityArchiveTable.Arn
+      Events:
+        ReaderActivities:
+          Type: Api
+          Properties:
+            Path: /reader/activities
+            Method: get
+      Tags:
+        Project: VolunteerClub
+        Environment: !Ref EnvName
 
   AdminAdjustmentsFunction:
     Type: AWS::Serverless::Function
@@ -1276,8 +1324,13 @@ Resources:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
           ADJUSTMENTS_TABLE: !Ref ActivityAdjustmentsTable
           ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
+          ACTIVITY_ARCHIVE_TABLE: !Ref ActivityArchiveTable
       Policies:
         - Statement:
+            # Summaries of the activities about to be deleted are kept here first
+            - Effect: Allow
+              Action: [dynamodb:BatchWriteItem, dynamodb:PutItem]
+              Resource: !GetAtt ActivityArchiveTable.Arn
             - Effect: Allow
               Action: [dynamodb:Scan, dynamodb:BatchWriteItem, dynamodb:DeleteItem]
               Resource:

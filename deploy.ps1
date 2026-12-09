@@ -41,7 +41,16 @@ if (-not $WebOnly) {
   Step '2/4 서버 배포 - 변경 목록이 나오면 스택 이름 · 바뀌는 것을 확인하고 y'
   $overrides = @('EnvName=prod', 'ActivitiesTableName=hihigh-apply-activities', 'ApplicationsTableName=hihigh-apply-applications')
   if ($SiteDomain) { $overrides += "SiteDomain=$SiteDomain"; $overrides += "SiteCertificateArn=$CertArn" }
-  sam deploy --config-env prod --profile $AwsProfile --parameter-overrides @overrides
+  # 홍보 사이트가 일정을 읽을 때 쓰는 비밀값(GET /reader/activities). 파일은 레포 밖에 두고 화면에 찍지 않는다.
+  # 이 파일이 없으면 값이 빈 채로 배포돼 그 경로가 503을 돌려준다(홍보 사이트 연결 전 상태).
+  $readerFile = Join-Path $HOME '.hihigh-secrets\apply-reader-secret.txt'
+  if (Test-Path $readerFile) {
+    $readerSecret = (Get-Content $readerFile -Raw).Trim()
+    if ($readerSecret.Length -lt 32) { throw 'apply-reader-secret.txt 는 32자 이상이어야 해요.' }
+    $overrides += "ApplyReaderSecret=$readerSecret"
+  } else { Write-Host '(읽기 연결 비밀값 파일이 없어 홍보 사이트 읽기 경로는 꺼진 채로 배포해요)' -ForegroundColor Yellow }
+  # sam 이 파라미터 값을 그대로 출력하므로 비밀값이 든 줄은 걸러서 보여 준다
+  sam deploy --config-env prod --profile $AwsProfile --parameter-overrides @overrides 2>&1 | Where-Object { $_ -notmatch 'ApplyReaderSecret' }
   Check 'sam deploy'
 }
 
