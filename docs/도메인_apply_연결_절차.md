@@ -72,10 +72,10 @@ aws acm describe-certificate --region us-east-1 --profile hihigh-club --certific
 | 인증서 갱신 실패 | 3의 CNAME을 지우지 않았는지 |
 
 ## 진행 체크
-- [ ] 1 인증서 요청 (ARN: ____)
-- [ ] 3 확인 CNAME 추가
-- [ ] 4 ISSUED
-- [ ] 5 CloudFront 연결
-- [ ] 6 apply CNAME 추가
-- [ ] 7 확인
+- [x] 1 인증서 요청 (ARN: arn:aws:acm:us-east-1:<공용 계정 번호>:certificate/4f75a9a4-fa3c-4cb7-b164-ae92a044dad5)
+- [x] 3 확인 CNAME 추가
+- [x] 4 ISSUED
+- [x] 5 CloudFront 연결
+- [x] 6 apply CNAME 추가
+- [x] 7 확인
 - [ ] 8 연결 바꾸기
