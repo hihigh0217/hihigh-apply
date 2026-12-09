@@ -1,13 +1,13 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Volunteer club activity application API (TEST copy - fully separate from the live stack)
+Description: HI-HIGH activity application site (API + web). Use EnvName=prod for the live stack, test-* for a test copy.
 
 Parameters:
   EnvName:
     Type: String
     Default: test
     AllowedPattern: '^[a-z0-9-]+$'
-    Description: Environment name. Use test-* only, never dev (live)
+    Description: Environment name. prod = live stack in the shared account, test = test copy (the demo seeder is created only when EnvName is test).
   ActivitiesTableName:
     Type: String
     Default: hihigh-test-activities
@@ -16,6 +16,20 @@ Parameters:
     Type: String
     Default: hihigh-test-applications
     Description: DynamoDB applications table name
+  SiteDomain:
+    Type: String
+    Default: ''
+    Description: Custom domain for the web site (for example apply.hi-high.kr). Empty = use the CloudFront domain only.
+  SiteCertificateArn:
+    Type: String
+    Default: ''
+    Description: ACM certificate ARN for SiteDomain. Must be issued in us-east-1. Required when SiteDomain is set.
+
+Conditions:
+  HasSiteDomain: !And
+    - !Not [!Equals [!Ref SiteDomain, '']]
+    - !Not [!Equals [!Ref SiteCertificateArn, '']]
+  IsTestEnv: !Equals [!Ref EnvName, test]
 
 Globals:
   Api:
@@ -63,11 +77,11 @@ Globals:
         ACTIVITIES_TABLE: !Ref ActivitiesTableName
 
 Resources:
-  # TEST: the live stack uses a hand-made activities table; here the template creates it (key activityId). Deleted with the stack.
+  # TEST: the live stack uses a hand-made activities table; here the template creates it (key activityId). Kept (Retain) when the stack is deleted.
   ActivitiesTable:
     Type: AWS::DynamoDB::Table
-    DeletionPolicy: Delete
-    UpdateReplacePolicy: Delete
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: !Ref ActivitiesTableName
       BillingMode: PAY_PER_REQUEST
@@ -85,8 +99,8 @@ Resources:
 
   ActivityAdjustmentsTable:
     Type: AWS::DynamoDB::Table
-    DeletionPolicy: Delete
-    UpdateReplacePolicy: Delete
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
@@ -128,8 +142,8 @@ Resources:
   # 설정 · 푸시 키 · 알림을 켠 기기 · 보낸 기록. 보낸 기록만 expiresAt 을 가져 30일 뒤 자동 삭제된다.
   AddonTable:
     Type: AWS::DynamoDB::Table
-    DeletionPolicy: Delete
-    UpdateReplacePolicy: Delete
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
@@ -157,7 +171,7 @@ Resources:
       Environment:
         Variables:
           ADDON_TABLE: !Ref AddonTable
-          SITE_URL: !Sub 'https://${WebDistribution.DomainName}'
+          SITE_URL: !If [HasSiteDomain, !Sub 'https://${SiteDomain}', !Sub 'https://${WebDistribution.DomainName}']
       Policies:
         - Statement:
             - Effect: Allow
@@ -247,7 +261,7 @@ Resources:
       Environment:
         Variables:
           ADDON_TABLE: !Ref AddonTable
-          SITE_URL: !Sub 'https://${WebDistribution.DomainName}'
+          SITE_URL: !If [HasSiteDomain, !Sub 'https://${SiteDomain}', !Sub 'https://${WebDistribution.DomainName}']
       Policies:
         - Statement:
             - Effect: Allow
@@ -344,6 +358,13 @@ Resources:
       DistributionConfig:
         Comment: Volunteer club application website
         Enabled: true
+        Aliases: !If [HasSiteDomain, [!Ref SiteDomain], !Ref 'AWS::NoValue']
+        ViewerCertificate: !If
+          - HasSiteDomain
+          - AcmCertificateArn: !Ref SiteCertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - !Ref 'AWS::NoValue'
         HttpVersion: http2and3
         IPV6Enabled: true
         PriceClass: PriceClass_100
@@ -398,8 +419,8 @@ Resources:
   # Admin login settings: shared password hash, token signing key, login-failure counters (TTL)
   AdminSettingsTable:
     Type: AWS::DynamoDB::Table
-    DeletionPolicy: Delete
-    UpdateReplacePolicy: Delete
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
@@ -420,8 +441,8 @@ Resources:
   # Who changed what (admin name + method + path), kept about 13 months
   AdminAuditTable:
     Type: AWS::DynamoDB::Table
-    DeletionPolicy: Delete
-    UpdateReplacePolicy: Delete
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
@@ -473,8 +494,8 @@ Resources:
   # Member roster. Key = HMAC(server secret, phone number); the raw phone number is never stored (only last 4 digits).
   MembersTable:
     Type: AWS::DynamoDB::Table
-    DeletionPolicy: Delete
-    UpdateReplacePolicy: Delete
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
@@ -492,8 +513,8 @@ Resources:
   # 이스터에그 미니게임 기간별 최고 점수(board = 게임#기간, memberId)
   GameScoresTable:
     Type: AWS::DynamoDB::Table
-    DeletionPolicy: Delete
-    UpdateReplacePolicy: Delete
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
@@ -683,8 +704,8 @@ Resources:
 
   ApplicationsTable:
     Type: AWS::DynamoDB::Table
-    DeletionPolicy: Delete
-    UpdateReplacePolicy: Delete
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: !Ref ApplicationsTableName
       BillingMode: PAY_PER_REQUEST
@@ -822,9 +843,10 @@ Resources:
         Project: VolunteerClub
         Environment: !Ref EnvName
 
-  # TEST ONLY: fills demo activities + my applications. No API route; invoked by seed-demo.ps1. Remove before moving to live.
+  # TEST ONLY: fills demo activities + my applications. No API route; invoked by seed-demo.ps1. Created only when EnvName=test (not in prod).
   DemoSeedFunction:
     Type: AWS::Serverless::Function
+    Condition: IsTestEnv
     Properties:
       CodeUri: hello-world/
       Handler: demo-seed.lambdaHandler
@@ -956,7 +978,7 @@ Resources:
         Variables:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
           ADDON_TABLE: !Ref AddonTable
-          SITE_URL: !Sub 'https://${WebDistribution.DomainName}'
+          SITE_URL: !If [HasSiteDomain, !Sub 'https://${SiteDomain}', !Sub 'https://${WebDistribution.DomainName}']
       Policies:
         - Statement:
             - Effect: Allow
@@ -1026,7 +1048,7 @@ Resources:
         Variables:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
           ADDON_TABLE: !Ref AddonTable
-          SITE_URL: !Sub 'https://${WebDistribution.DomainName}'
+          SITE_URL: !If [HasSiteDomain, !Sub 'https://${SiteDomain}', !Sub 'https://${WebDistribution.DomainName}']
       Policies:
         - Statement:
             - Effect: Allow
@@ -1376,7 +1398,7 @@ Resources:
           APPLICATIONS_TABLE: !Ref ApplicationsTable
           ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
           ADDON_TABLE: !Ref AddonTable
-          SITE_URL: !Sub 'https://${WebDistribution.DomainName}'
+          SITE_URL: !If [HasSiteDomain, !Sub 'https://${SiteDomain}', !Sub 'https://${WebDistribution.DomainName}']
       Policies:
         - Statement:
             - Effect: Allow
@@ -1443,6 +1465,9 @@ Outputs:
   WebUrl:
     Description: Public HTTPS URL for the volunteer club web application
     Value: !Sub 'https://${WebDistribution.DomainName}'
+  SiteUrl:
+    Description: Address members use (custom domain when set, otherwise the CloudFront address)
+    Value: !If [HasSiteDomain, !Sub 'https://${SiteDomain}', !Sub 'https://${WebDistribution.DomainName}']
   ActivitiesApiUrl:
     Description: GET activities API endpoint
     Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/activities'
@@ -1474,6 +1499,7 @@ Outputs:
     Description: Function to invoke for an emergency admin password reset (reset-admin-password.ps1)
     Value: !Ref AdminAuthFunction
   DemoSeedFunctionName:
+    Condition: IsTestEnv
     Description: TEST ONLY - invoked by seed-demo.ps1
     Value: !Ref DemoSeedFunction
   MembersTableName:
