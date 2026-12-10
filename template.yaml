@@ -140,9 +140,17 @@ Resources:
       Environment:
         Variables:
           ACTIVITY_ARCHIVE_TABLE: !Ref ActivityArchiveTable
+          ADMIN_SETTINGS_TABLE: !Ref AdminSettingsTable
           READER_SECRET: !Ref ApplyReaderSecret
       Policies:
         - Statement:
+            # Current season number only (item ARCHIVE_SEASON). No other item of the settings table can be read.
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt AdminSettingsTable.Arn
+              Condition:
+                ForAllValues:StringEquals:
+                  dynamodb:LeadingKeys: [ARCHIVE_SEASON]
             - Effect: Allow
               Action: dynamodb:Scan
               Resource:

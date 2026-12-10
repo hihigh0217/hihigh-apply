@@ -41,6 +41,7 @@ const fakeClient = (tables) => ({
   send: async (cmd) => {
     const name = cmd.constructor.name;
     if (name === 'ScanCommand') return { Items: (tables[cmd.input.TableName] || []).map((x) => ({ ...x })) };
+    if (name === 'GetCommand') return { Item: (tables[cmd.input.TableName] || []).find((x) => x.pk === cmd.input.Key.pk) };
     if (name === 'BatchWriteCommand') {
       for (const [t, reqs] of Object.entries(cmd.input.RequestItems)) {
         for (const r of reqs) {
@@ -86,10 +87,34 @@ describe('GET /reader/activities', () => {
     const { activities } = JSON.parse(res.body);
     const keys = new Set(activities.flatMap((a) => Object.keys(a)));
     assert.equal(keys.has('secretNote'), false);
-    assert.equal(keys.has('season'), false);
+    assert.equal(activities.find((a) => a.activityId === 'old1').season, 13); // 보관분은 보관할 때의 기수를 준다
+    assert.equal('season' in activities.find((a) => a.activityId === 'live1'), false); // 설정 표가 없으면 지금 활동에는 기수를 붙이지 않는다
     assert.equal(keys.has('archivedAt'), false);
     assert.equal(res.headers['Cache-Control'], 'no-store');
     assert.equal(res.headers['Access-Control-Allow-Origin'], undefined);
+  });
+});
+
+describe('GET /reader/activities — 기수', () => {
+  it('지금 활동은 설정 표의 지금 기수, 보관된 활동은 보관할 때의 기수를 붙인다', async () => {
+    const tables = {
+      acts: [{ activityId: 'live1', name: '지금', activityDate: '2027-03-10' }],
+      arch: [{ activityId: 'old1', name: '지난', activityDate: '2026-12-20', season: 13, archivedAt: 'x' }, { activityId: 'old0', name: '기수 모름', activityDate: '2026-12-01' }],
+      set: [{ pk: 'ARCHIVE_SEASON', season: 14 }, { pk: 'ADMIN_PASSWORD', passwordHash: 'secret' }]
+    };
+    const res = await createHandler(fakeClient(tables), { activities: 'acts', archive: 'arch', settings: 'set' }, SECRET, () => NOW)({ headers: { authorization: `Bearer ${sign()}` } });
+    const byId = Object.fromEntries(JSON.parse(res.body).activities.map((a) => [a.activityId, a]));
+    assert.equal(byId.live1.season, 14);
+    assert.equal(byId.old1.season, 13);
+    assert.equal('season' in byId.old0, false);
+    assert.equal(res.body.includes('secret'), false);
+  });
+  it('기수를 못 읽어도 목록은 준다(기수 없이)', async () => {
+    const base = fakeClient({ acts: [{ activityId: 'live1', name: '지금', activityDate: '2027-03-10' }] });
+    const client = { send: async (cmd) => { if (cmd.constructor.name === 'GetCommand') throw new Error('권한 없음'); return base.send(cmd); } };
+    const res = await createHandler(client, { activities: 'acts', settings: 'set' }, SECRET, () => NOW)({ headers: { Authorization: `Bearer ${sign()}` } });
+    assert.equal(res.statusCode, 200);
+    assert.equal('season' in JSON.parse(res.body).activities[0], false);
   });
 });
 
