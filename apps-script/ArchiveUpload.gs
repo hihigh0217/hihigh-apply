@@ -30,11 +30,9 @@ const ARCHIVE_DEPT = { VOLUNTEER: '봉사부', BUCKET: '문화부', EVENT: '공�
 const ARCHIVE_SEASON_DEPTS = ['홍보부', '봉사부', '문화부', '공통'];
 // 사이트가 기수를 알려 주지 않을 때 쓰는 기수
 const ARCHIVE_DEFAULT_SEASON = 12;
-// 올리기를 허락하는 사이트 주소(브라우저의 Origin). localhost 는 시험용.
+// 올리기를 허락하는 사이트 주소(브라우저의 Origin).
 const ARCHIVE_ORIGINS = [
-  'https://d3p76ppeizu0pc.cloudfront.net',
-  'https://d1uxffzku5enxk.cloudfront.net',
-  'http://localhost:8787',
+  'https://apply.hi-high.kr',
 ];
 // 아래 한도는 hello-world/media.mjs 와 같은 값이어야 한다
 const ARCHIVE_IMAGE = ['image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/webp'];

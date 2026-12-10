@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Hi-high 테스트",
-  "short_name": "Hi-high 테스트",
+  "name": "HI-HIGH 활동 신청",
+  "short_name": "HI-HIGH 신청",
   "lang": "ko",
   "description": "하이하이 동아리 활동 신청과 참여 관리",
   "start_url": "/",

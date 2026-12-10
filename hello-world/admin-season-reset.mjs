@@ -1,4 +1,5 @@
 // 임원진: 기수 리셋  POST /admin/season/reset  (ClubAdminAuthorizer)
+// (지우기 전에 지난 활동의 요약(제목 · 날짜 · 장소 등)을 보관 표에 남긴다 — 홍보 사이트 일정이 기수를 넘어 남게. 보관에 실패하면 아무것도 지우지 않는다)
 // 새 기수를 시작할 때 사이트를 가볍게: 지난 활동(활동 날짜가 오늘(한국 시간)보다 앞)과 그 신청 기록, 수동 보정 기록을 지운다.
 // - 오늘 이후 활동과 그 신청은 남긴다(새 기수 활동).
 // - 나무 · 나무숲 · 활동 횟수는 신청 기록으로 세기 때문에, 지우면 모두 씨앗부터 다시 시작한다.
@@ -15,6 +16,7 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
 import { createGateway, loadGatewayConfig, loadSeason, saveSeason } from './media.mjs';
+import { archiveActivities, summarizeActivity } from './activity-archive.mjs';
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 export const RESET_WORD = '리셋';
@@ -70,6 +72,7 @@ export const planReset = ({ activities, applications, adjustments, today }) => {
   const past = new Set(activities.filter((a) => String(a.activityDate || '') < today).map((a) => a.activityId));
   return {
     activityKeys: [...past].map((activityId) => ({ activityId })),
+    archiveItems: activities.filter((a) => past.has(a.activityId)),
     applicationKeys: applications.filter((a) => past.has(a.activityId)).map((a) => ({ activityId: a.activityId, applicantKey: a.applicantKey })),
     adjustmentKeys: adjustments.map((a) => ({ adjustmentId: a.adjustmentId })),
     keepActivities: activities.length - past.size
@@ -78,7 +81,7 @@ export const planReset = ({ activities, applications, adjustments, today }) => {
 
 export const createHandler = (
   client = dynamo,
-  tables = { activities: process.env.ACTIVITIES_TABLE, applications: process.env.APPLICATIONS_TABLE, adjustments: process.env.ADJUSTMENTS_TABLE },
+  tables = { activities: process.env.ACTIVITIES_TABLE, applications: process.env.APPLICATIONS_TABLE, adjustments: process.env.ADJUSTMENTS_TABLE, archive: process.env.ACTIVITY_ARCHIVE_TABLE },
   now = () => Date.now(),
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
   gateway = null // 올리기 창구 호출(새 기수 폴더 만들기). tables.settings 가 없으면 기수를 다루지 않는다
@@ -126,7 +129,7 @@ export const createHandler = (
   }
   try {
     const [activities, applications, adjustments] = await Promise.all([
-      scanAll(client, tables.activities, 'activityId, activityDate'),
+      scanAll(client, tables.activities, 'activityId, activityDate, #n, #t, startTime, place, publicStatus, activityStatus, memberRecruitmentStatus', { '#n': 'name', '#t': 'type' }),
       scanAll(client, tables.applications, 'activityId, applicantKey, #s', { '#s': 'status' }),
       tables.adjustments ? scanAll(client, tables.adjustments, 'adjustmentId') : Promise.resolve([])
     ]);
@@ -152,6 +155,12 @@ export const createHandler = (
         await saveSeasonStats(client, tables.settings, totals, adminName, new Date(now()).toISOString());
       }
       counts.seasonTotal = Math.max(total, before);
+    }
+    // 지울 활동의 요약을 먼저 보관한다(실패하면 여기서 멈춰 아무것도 지우지 않는다)
+    if (tables.archive && plan.archiveItems.length) {
+      const archivedAt = new Date(now()).toISOString();
+      await archiveActivities(client, tables.archive, plan.archiveItems.map((a) => summarizeActivity(a, { season, archivedAt })), sleep);
+      counts.archived = plan.archiveItems.length;
     }
     // 신청 기록 → 활동 → 보정 순서(중간에 멈춰도 활동 없는 신청이 남지 않게)
     await deleteAll(client, tables.applications, plan.applicationKeys, sleep);
@@ -179,7 +188,7 @@ export const createHandler = (
 
 export const lambdaHandler = createHandler(
   dynamo,
-  { activities: process.env.ACTIVITIES_TABLE, applications: process.env.APPLICATIONS_TABLE, adjustments: process.env.ADJUSTMENTS_TABLE, settings: process.env.ADMIN_SETTINGS_TABLE },
+  { activities: process.env.ACTIVITIES_TABLE, applications: process.env.APPLICATIONS_TABLE, adjustments: process.env.ADJUSTMENTS_TABLE, settings: process.env.ADMIN_SETTINGS_TABLE, archive: process.env.ACTIVITY_ARCHIVE_TABLE },
   undefined, undefined,
   createGateway(() => loadGatewayConfig(dynamo, process.env.ADMIN_SETTINGS_TABLE), globalThis.fetch, 20000)
 );
