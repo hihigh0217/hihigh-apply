@@ -1,4 +1,4 @@
-﻿# 운영 신청 사이트 배포 (공용 AWS 계정 <공용 계정 번호>, 스택 hihigh-apply)
+﻿# 운영 신청 사이트 배포 (공용 AWS 계정(끝자리 3161), 스택 hihigh-apply)
 # 사용법: 이 폴더에서  powershell -ExecutionPolicy Bypass -File .\deploy.ps1
 #   처음(주소는 CloudFront 기본 주소):          .\deploy.ps1
 #   도메인 연결(인증서 발급 뒤):                .\deploy.ps1 -SiteDomain apply.hi-high.kr -CertArn arn:aws:acm:us-east-1:...
@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 $StackName   = 'hihigh-apply'
 $AwsProfile  = 'hihigh-club'
 $Region      = 'ap-northeast-2'
-$AccountTail = '3161'   # 공용 계정 <공용 계정 번호>
+$AccountTail = '3161'   # 공용 계정 끝자리
 
 function Step($msg) { Write-Host "`n== $msg ==" -ForegroundColor Cyan }
 function Check($what) { if ($LASTEXITCODE -ne 0) { throw "$what 실패 (종료 코드 $LASTEXITCODE)" } }

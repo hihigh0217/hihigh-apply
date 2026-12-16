@@ -55,7 +55,7 @@ region = "ap-northeast-2"
 parameter_overrides = "EnvName=\"test\" ActivitiesTableName=\"hihigh-test-activities\" ApplicationsTableName=\"hihigh-test-applications\""
 image_repositories = []
 
-# PROD (shared AWS account <공용 계정 번호>). Use: sam deploy --config-env prod  (or deploy.ps1, which also sets the parameters)
+# PROD (shared AWS account (see deploy.ps1)). Use: sam deploy --config-env prod  (or deploy.ps1, which also sets the parameters)
 # The profile is NOT set here on purpose: deploy.ps1 passes --profile hihigh-club and checks the account id first.
 [prod.global.parameters]
 stack_name = "hihigh-apply"
